@@ -164,6 +164,8 @@ mod private
     /// When `true` (default), version is shown in help text.
     /// Set to `false` to hide version from help output.
     pub show_version_in_help : bool,
+    /// Describes the shape of this command's successful result, if declared.
+    pub output_schema : Option< StaticOutputSchema >,
   }
 
   impl StaticCommandDefinition
@@ -209,6 +211,7 @@ mod private
         auto_help_enabled : true, // Default: enable automatic .command.help generation
         category : "", // Default: no specific category
         show_version_in_help : true, // Default: show version in help output
+        output_schema : None, // Default: no declared output schema
       }
     }
 
@@ -338,11 +341,22 @@ mod private
       self.show_version_in_help = show;
       self
     }
+
+    /// Sets the output schema for the command.
+    #[ must_use ]
+    pub const fn with_output_schema( mut self, output_schema : StaticOutputSchema ) -> Self
+    {
+      self.output_schema = Some( output_schema );
+      self
+    }
   }
 
 
   mod argument_types;
   pub use argument_types::{ StaticArgumentDefinition, StaticArgumentAttributes };
+
+  mod output_schema;
+  pub use output_schema::{ StaticOutputSchema, StaticOutputFieldDefinition };
 
   ///
   /// Static, const-compatible version of Kind.
@@ -418,6 +432,8 @@ mod_interface::mod_interface!
   exposed use private::StaticKind;
   exposed use private::StaticValidationRule;
   exposed use private::StaticCommandMap;
+  exposed use private::StaticOutputSchema;
+  exposed use private::StaticOutputFieldDefinition;
 
   prelude use private::StaticCommandDefinition;
   prelude use private::StaticArgumentDefinition;
@@ -425,4 +441,6 @@ mod_interface::mod_interface!
   prelude use private::StaticKind;
   prelude use private::StaticValidationRule;
   prelude use private::StaticCommandMap;
+  prelude use private::StaticOutputSchema;
+  prelude use private::StaticOutputFieldDefinition;
 }

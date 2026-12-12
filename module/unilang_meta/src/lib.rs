@@ -306,6 +306,23 @@ mod impl_core
       .unwrap_or_default();
     let hint_lit = syn::LitStr::new( &hint_str, proc_macro2::Span::call_site() );
 
+    // output_schema: infer from the return type when it maps to a supported scalar
+    // Kind (same list as parameter types). Anything else (custom struct, Vec<T>,
+    // Result<T,E>) or no return type leaves output_schema unset, same as the
+    // builder DSL default — richer output shapes require the builder explicitly.
+    let output_schema_stmt = match &func.sig.output
+    {
+      syn::ReturnType::Type( _, ty ) => match type_to_kind_and_inner( ty )
+      {
+        Ok( ( kind_tokens, _, _ ) ) => qt!
+        {
+          def = def.with_output_schema( ::unilang::data::OutputSchema::new( #kind_tokens ) );
+        },
+        Err( _ ) => qt! {},
+      },
+      syn::ReturnType::Default => qt! {},
+    };
+
     let output = qt!
     {
       // --- Original user function kept unchanged ---
@@ -339,6 +356,7 @@ mod impl_core
             .arguments( vec![ #( #arg_defs ),* ] )
             .end();
           def.namespace = #namespace_lit.to_string();
+          #output_schema_stmt
           def
         })
       }

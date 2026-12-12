@@ -111,16 +111,19 @@ impl MultiYamlAggregator
         content.push_str( &Self::generate_string_array( values, &enum_values_name ) );
         format!( "StaticKind::Enum( &{} )", enum_values_name )
       }
-      Kind::List( _, delim ) =>
+      Kind::List( item_kind, delim ) =>
       {
         let delim_str = match delim
         {
           Some( c ) => format!( "Some( '{}' )", c ),
           None => "None".to_string(),
         };
-        format!( "StaticKind::List( &StaticKind::String, {} )", delim_str )
+        // Recurses so a List's item Kind (e.g. Object, Enum, or a nested List) survives
+        // codegen instead of being discarded in favor of a hardcoded placeholder.
+        let item_kind_str = Self::generate_kind_string( item_kind, const_name_base, arg_idx, content );
+        format!( "StaticKind::List( &( {} ), {} )", item_kind_str, delim_str )
       }
-      Kind::Map( _, _, entry_delim, kv_delim ) =>
+      Kind::Map( key_kind, value_kind, entry_delim, kv_delim ) =>
       {
         let entry_delim_str = match entry_delim
         {
@@ -132,10 +135,63 @@ impl MultiYamlAggregator
           Some( c ) => format!( "Some( '{}' )", c ),
           None => "None".to_string(),
         };
-        format!( "StaticKind::Map( &StaticKind::String, &StaticKind::String, {}, {} )", entry_delim_str, kv_delim_str )
+        let key_kind_str = Self::generate_kind_string( key_kind, const_name_base, arg_idx, content );
+        let value_kind_str = Self::generate_kind_string( value_kind, const_name_base, arg_idx, content );
+        format!( "StaticKind::Map( &( {} ), &( {} ), {}, {} )", key_kind_str, value_kind_str, entry_delim_str, kv_delim_str )
       }
-      Kind::Object => "StaticKind::JsonString".to_string(),
+      Kind::Object => "StaticKind::Object".to_string(),
     }
+  }
+
+  /// Generate output schema const declaration with any nested const definitions.
+  ///
+  /// Mirrors `generate_kind_string`'s pattern of emitting extra `const` declarations
+  /// for nested data before the inline value; uses an `_OUT`-suffixed const-name base
+  /// so its own nested `Kind` consts (e.g. an `Enum`'s value array) can never collide
+  /// with the command's argument-side consts, which share the same bare `const_name_base`.
+  fn generate_output_schema_const(
+    schema : &OutputSchema,
+    const_name_base : &str,
+    const_name : &str,
+  ) -> String
+  {
+    let mut content = String::new();
+    let output_base = format!( "{}_OUT", const_name_base );
+
+    let kind_str = Self::generate_kind_string( &schema.kind, &output_base, 0, &mut content );
+
+    let fields_expr = if schema.fields.is_empty()
+    {
+      "&[]".to_string()
+    }
+    else
+    {
+      let fields_const_name = format!( "{}_FIELDS", const_name );
+      let mut fields_body = String::new();
+      for ( idx, field ) in schema.fields.iter().enumerate()
+      {
+        let field_kind_str = Self::generate_kind_string( &field.kind, &output_base, idx + 1, &mut content );
+        fields_body.push_str( &format!(
+          "  StaticOutputFieldDefinition::new( \"{}\", {} ).with_description( \"{}\" ).with_optional( {} ),\n",
+          Self::escape_string( &field.name ),
+          field_kind_str,
+          Self::escape_string( &field.description ),
+          field.optional,
+        ) );
+      }
+      content.push_str( &format!( "const {}: &[StaticOutputFieldDefinition] = &[\n{}];\n", fields_const_name, fields_body ) );
+      fields_const_name
+    };
+
+    content.push_str( &format!(
+      "const {}: StaticOutputSchema = StaticOutputSchema::new( {} ).with_description( \"{}\" ).with_fields( {} );\n\n",
+      const_name,
+      kind_str,
+      Self::escape_string( &schema.description ),
+      fields_expr,
+    ) );
+
+    content
   }
 
   /// Generate command definition body with all its fields
@@ -146,6 +202,7 @@ impl MultiYamlAggregator
     aliases_const_name : &str,
     permissions_const_name : &str,
     examples_const_name : &str,
+    output_schema_const_name : Option< &str >,
   ) -> String
   {
     let mut content = String::new();
@@ -235,6 +292,13 @@ impl MultiYamlAggregator
     // show_version_in_help: controls whether version is displayed in help output
     content.push_str( &format!( "  show_version_in_help: {},\n", cmd.show_version_in_help() ) );
 
+    // output_schema: describes the shape of this command's successful result, if declared
+    match output_schema_const_name
+    {
+      Some( name ) => content.push_str( &format!( "  output_schema: Some( {} ),\n", name ) ),
+      None => content.push_str( "  output_schema: None,\n" ),
+    }
+
     content
   }
 
@@ -273,6 +337,14 @@ impl MultiYamlAggregator
     if !cmd.permissions().is_empty() { code.push_str( &Self::generate_string_array( cmd.permissions(), &permissions_const_name ) ); }
     if !cmd.examples().is_empty() { code.push_str( &Self::generate_string_array( cmd.examples(), &examples_const_name ) ); }
 
+    // Output schema, if declared
+    let output_schema_const_name = cmd.output_schema().map( | schema |
+    {
+      let name = format!( "{}_OUTPUT_SCHEMA", const_name_base );
+      code.push_str( &Self::generate_output_schema_const( schema, &const_name_base, &name ) );
+      name
+    } );
+
     // Command definition static
     let const_name = format!( "{}_CMD", const_name_base );
     code.push_str( &format!( "\nstatic {}: StaticCommandDefinition = StaticCommandDefinition {{\n", const_name ) );
@@ -283,6 +355,7 @@ impl MultiYamlAggregator
       &aliases_const_name,
       &permissions_const_name,
       &examples_const_name,
+      output_schema_const_name.as_deref(),
     ) );
     code.push_str( "};\n\n" );
 

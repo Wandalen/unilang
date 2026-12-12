@@ -18,3 +18,5 @@ Behavioral feature requirements (FR-*) that define what the unilang framework mu
 | 003 | [Pipeline](003_pipeline.md) | FR-PIPE-1 through FR-PIPE-4: execution pipeline | ✅ |
 | 004 | [Help System](004_help_system.md) | FR-HELP-1 through FR-HELP-8: help generation, auto-help, ?? parameter, self-exclusion | ✅ |
 | 005 | [REPL Interactive](005_repl_interactive.md) | FR-REPL-1, FR-INTERACTIVE-1, FR-MOD-WASM-REPL: modality support | ✅ |
+| 006 | [Web API Modality](006_web_api_modality.md) | FR-SCHEMA-1 through FR-SCHEMA-4, FR-WEBAPI-1 through FR-WEBAPI-7, FR-MCP-1 through FR-MCP-5: output schema, OpenAPI, MCP | ⚫ |
+| 007 | [Structured Query](007_structured_query.md) | FR-QUERY-1 through FR-QUERY-4: JMESPath `query::` argument | ⚫ |

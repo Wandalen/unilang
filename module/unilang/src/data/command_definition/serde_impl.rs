@@ -5,6 +5,7 @@ use super::super::namespace_type::NamespaceType;
 use super::super::version_type::VersionType;
 use super::super::command_status::CommandStatus;
 use super::super::argument_types::ArgumentDefinition;
+use super::super::output_schema::OutputSchema;
 use super::core::CommandDefinition;
 
 impl serde::Serialize for CommandDefinition
@@ -15,7 +16,7 @@ impl serde::Serialize for CommandDefinition
   {
     use serde::ser::SerializeStruct;
 
-    let mut state = serializer.serialize_struct( "CommandDefinition", 22 )?;
+    let mut state = serializer.serialize_struct( "CommandDefinition", 23 )?;
 
     state.serialize_field( "name", &self.name )?;
     state.serialize_field( "description", &self.description )?;
@@ -39,6 +40,7 @@ impl serde::Serialize for CommandDefinition
     state.serialize_field( "priority", &self.priority )?;
     state.serialize_field( "group", &self.group )?;
     state.serialize_field( "show_version_in_help", &self.show_version_in_help )?;
+    state.serialize_field( "output_schema", &self.output_schema )?;
 
     state.end()
   }
@@ -79,6 +81,7 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
       Priority,
       Group,
       ShowVersionInHelp,
+      OutputSchema,
     }
 
     struct CommandDefinitionVisitor;
@@ -119,6 +122,7 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
         let mut priority : Option< i32 > = None;
         let mut group : Option< String > = None;
         let mut show_version_in_help : Option< bool > = None;
+        let mut output_schema : Option< Option< OutputSchema > > = None;
 
         while let Some( key ) = map.next_key()?
         {
@@ -300,6 +304,14 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
               }
               show_version_in_help = Some( map.next_value()? );
             },
+            Field::OutputSchema =>
+            {
+              if output_schema.is_some()
+              {
+                return Err( de::Error::duplicate_field( "output_schema" ) );
+              }
+              output_schema = Some( map.next_value()? );
+            },
           }
         }
 
@@ -383,6 +395,7 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
         let priority = priority.unwrap_or( 0 );
         let group = group.unwrap_or_default();
         let show_version_in_help = show_version_in_help.unwrap_or( true );
+        let output_schema = output_schema.unwrap_or( None );
 
         Ok( CommandDefinition
         {
@@ -408,6 +421,7 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
           priority,
           group,
           show_version_in_help,
+          output_schema,
         })
       }
     }
@@ -435,6 +449,7 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
       "priority",
       "group",
       "show_version_in_help",
+      "output_schema",
     ];
 
     deserializer.deserialize_struct( "CommandDefinition", FIELDS, CommandDefinitionVisitor )

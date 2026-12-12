@@ -18,8 +18,10 @@ The public API exposes the following data structures to integrators:
 - **CommandDefinition**: Command metadata — name, description, arguments, aliases, status, examples, auto-help flag, and per-command version-in-help visibility.
 - **ArgumentDefinition**: Argument metadata — name, kind, validation rules, optional/required attributes.
 - **ArgumentAttributes**: Behavioral flags for arguments — optional, multiple, sensitive, interactive.
-- **Kind**: Data type enum for arguments — String, Integer, Float, Boolean, Path, File, Directory, Enum, Url, DateTime, Pattern, List, Map, JsonString, Object.
+- **Kind**: Data type enum for arguments — String, Integer, Float, Boolean, Path, File, Directory, Enum, Url, DateTime, Pattern, List, Map, JsonString, Object. Its flat-string grammar and serialize/deserialize asymmetry are a cross-cutting contract — see [007_kind_description_language.md](../invariant/007_kind_description_language.md).
 - **ValidationRule**: Constraint for argument validation — Min, Max, MinLength, MaxLength, Pattern, MinItems.
+- **OutputSchema**: Optional, declared description of a command's successful result shape — a `Kind` plus, for record-shaped results (`Kind::Object`) or list-of-records results (`Kind::List(Box::new(Kind::Object), _)`), a list of `OutputFieldDefinition`s describing the record (or each list item). Set via `CommandDefinition::with_output_schema()`; `None` by default.
+- **OutputFieldDefinition**: One named field within a record-shaped `OutputSchema` — name, kind, description, and whether it may be absent from a given result.
 - **OutputData**: Standardized result for successful command execution — content, format, and optional execution timing (auto-populated by the Interpreter).
 - **ErrorData**: Standardized error structure — typed `ErrorCode` enum and human-readable message.
 - **Value**: Runtime argument value union type matching the `Kind` enum variants.
@@ -29,6 +31,8 @@ The public API exposes the following data structures to integrators:
 - **StaticArgumentAttributes**: Const-compatible version of `ArgumentAttributes` for static argument definitions.
 - **StaticKind**: Const-compatible version of `Kind` for static argument definitions.
 - **StaticValidationRule**: Const-compatible version of `ValidationRule` for static argument definitions.
+- **StaticOutputSchema**: Const-compatible version of `OutputSchema` for static command definitions; converts to `OutputSchema` via `From<&StaticOutputSchema>`.
+- **StaticOutputFieldDefinition**: Const-compatible version of `OutputFieldDefinition` for static output schemas.
 - **VerifiedCommand**: Validated command output from the semantic analyzer — contains bound, typed argument values.
 - **Pipeline**: High-level orchestration object for the Parse → SemanticAnalysis → Interpret flow.
 - **CommandRegistry**: Runtime registry for command definitions and their associated routines.
@@ -99,6 +103,7 @@ All API errors are returned as `unilang::Error` wrapping an `ErrorData` struct w
 | File | Relationship |
 |------|--------------|
 | [002_non_functional_requirements.md](../invariant/002_non_functional_requirements.md) | NFRs that govern API performance |
+| [007_kind_description_language.md](../invariant/007_kind_description_language.md) | `Kind`'s flat-string grammar and the Serialize/Deserialize asymmetry hazard |
 
 ### Types
 

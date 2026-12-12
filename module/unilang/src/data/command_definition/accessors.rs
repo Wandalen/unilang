@@ -4,6 +4,7 @@ use super::super::command_name::CommandName;
 use super::super::version_type::VersionType;
 use super::super::command_status::CommandStatus;
 use super::super::argument_types::ArgumentDefinition;
+use super::super::output_schema::OutputSchema;
 use super::core::CommandDefinition;
 
 impl CommandDefinition
@@ -164,6 +165,13 @@ impl CommandDefinition
   pub fn show_version_in_help( &self ) -> bool
   {
     self.show_version_in_help
+  }
+
+  /// Returns the output schema, if declared
+  #[ must_use ]
+  pub fn output_schema( &self ) -> Option< &OutputSchema >
+  {
+    self.output_schema.as_ref()
   }
 
   // ===================================================================
@@ -343,6 +351,14 @@ impl CommandDefinition
   pub fn with_show_version_in_help( mut self, show : bool ) -> Self
   {
     self.show_version_in_help = show;
+    self
+  }
+
+  /// Sets the output schema
+  #[ must_use ]
+  pub fn with_output_schema( mut self, schema : OutputSchema ) -> Self
+  {
+    self.output_schema = Some( schema );
     self
   }
 }

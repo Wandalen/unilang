@@ -97,6 +97,10 @@ impl MultiYamlAggregator
   http_method_hint: "GET"
   examples: []
   auto_help_enabled: true
+  output_schema:
+    kind: "String"
+    description: "The example result"
+    fields: []
 "#,
       module_name
     )

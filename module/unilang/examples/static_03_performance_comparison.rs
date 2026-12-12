@@ -54,6 +54,7 @@ const TEST_COMMAND_0000: StaticCommandDefinition = StaticCommandDefinition
   auto_help_enabled: true,
   category: "",
   show_version_in_help: true,
+  output_schema: None,
 };
 
 /// Static commands array for performance testing

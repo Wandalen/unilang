@@ -84,6 +84,7 @@ fn from_static_preserves_show_version_true()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
+    output_schema : None,
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -119,6 +120,7 @@ fn from_static_preserves_show_version_false()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : false,
+    output_schema : None,
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();

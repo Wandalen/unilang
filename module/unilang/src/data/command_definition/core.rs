@@ -102,6 +102,7 @@ use super::super::command_name::CommandName;
 use super::super::version_type::VersionType;
 use super::super::command_status::{ CommandStatus, construct_full_command_name };
 use super::super::argument_types::ArgumentDefinition;
+use super::super::output_schema::OutputSchema;
 use super::builder::{ CommandDefinitionBuilder, NotSet };
 
 ///
@@ -162,6 +163,8 @@ pub struct CommandDefinition
   pub(in super) group : String,
   /// Control whether version is displayed in help output
   pub(in super) show_version_in_help : bool,
+  /// Describes the shape of this command's successful result, if declared.
+  pub(in super) output_schema : Option< OutputSchema >,
 }
 
 impl CommandDefinition
@@ -240,6 +243,7 @@ impl CommandDefinition
       priority : 0,
       group : String::new(),
       show_version_in_help : true,
+      output_schema : None,
     }
   }
 
@@ -362,6 +366,7 @@ impl CommandDefinition
       priority : 999, // Low priority (shown last if visible)
       group : String::new(),
       show_version_in_help : true, // Inherit default behavior
+      output_schema : None, // Help text isn't a REST/MCP-consumed resource
     }
   }
 }

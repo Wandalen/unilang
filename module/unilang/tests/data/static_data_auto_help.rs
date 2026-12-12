@@ -57,6 +57,7 @@ fn test_auto_help_enabled_conversion_preserves_true()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
+    output_schema : None,
   };
 
   let dynamic_cmd : unilang::data::CommandDefinition = ( &STATIC_CMD_WITH_HELP ).into();
@@ -105,6 +106,7 @@ fn test_auto_help_enabled_conversion_preserves_false()
     auto_help_enabled : false,
     category : "",
     show_version_in_help : true,
+    output_schema : None,
   };
 
   let dynamic_cmd : unilang::data::CommandDefinition = ( &STATIC_HELP_CMD ).into();

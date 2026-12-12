@@ -45,7 +45,10 @@ use super::*;
         auto_help_enabled,
         category,
         show_version_in_help,
+        output_schema,
       } = static_cmd;
+
+      let output_schema = output_schema.map( | schema | ( &schema ).into() );
 
       let cmd_status = if deprecation_message.is_empty()
       {
@@ -62,7 +65,7 @@ use super::*;
         }
       };
 
-      crate::data::CommandDefinition::new(
+      let cmd = crate::data::CommandDefinition::new(
         CommandName::new( name ).expect( "valid static command name" ),
         description.to_string(),
       )
@@ -85,7 +88,16 @@ use super::*;
       .with_hidden_from_list( false )
       .with_priority( 0 )
       .with_group( "" )
-      .with_show_version_in_help( show_version_in_help )
+      .with_show_version_in_help( show_version_in_help );
+
+      if let Some( schema ) = output_schema
+      {
+        cmd.with_output_schema( schema )
+      }
+      else
+      {
+        cmd
+      }
     }
   }
 
@@ -148,6 +160,37 @@ use super::*;
           crate::data::Kind::Map( Box::new( ( *key_kind ).into() ), Box::new( ( *value_kind ).into() ), *entry_delimiter, *kv_delimiter ),
         StaticKind::JsonString => crate::data::Kind::JsonString,
         StaticKind::Object => crate::data::Kind::Object,
+      }
+    }
+  }
+
+  impl From< &StaticOutputSchema > for crate::data::OutputSchema
+  {
+    fn from( static_schema : &StaticOutputSchema ) -> Self
+    {
+      // Destructure by reference so the compiler errors if StaticOutputSchema gains a new field.
+      let StaticOutputSchema { kind, fields, description } = static_schema;
+      crate::data::OutputSchema
+      {
+        kind : kind.into(),
+        fields : fields.iter().map( core::convert::Into::into ).collect(),
+        description : description.to_string(),
+      }
+    }
+  }
+
+  impl From< &StaticOutputFieldDefinition > for crate::data::OutputFieldDefinition
+  {
+    fn from( static_field : &StaticOutputFieldDefinition ) -> Self
+    {
+      // Destructure by reference so the compiler errors if StaticOutputFieldDefinition gains a new field.
+      let StaticOutputFieldDefinition { name, kind, description, optional } = static_field;
+      crate::data::OutputFieldDefinition
+      {
+        name : name.to_string(),
+        kind : kind.into(),
+        description : description.to_string(),
+        optional : *optional,
       }
     }
   }

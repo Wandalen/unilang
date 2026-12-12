@@ -222,6 +222,7 @@ fn test_static_to_dynamic_conversion_preserves_attributes()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
+    output_schema : None,
   };
 
   let dynamic_cmd : CommandDefinition = ( &GREET_CMD ).into();
@@ -553,6 +554,7 @@ fn test_ap15_static_command_map_get_and_contains_key_match_len_and_is_empty()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
+    output_schema : None,
   };
 
   static PHF_MAP : unilang::phf::Map< &'static str, &'static StaticCommandDefinition > = unilang::phf::phf_map!

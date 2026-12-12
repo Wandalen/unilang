@@ -155,6 +155,7 @@ pub mod cmd1_cli_static {
   auto_help_enabled: true,
   category: "",
   show_version_in_help: true,
+  output_schema: None,
  };
 
   /// Static multiply command definition
@@ -177,6 +178,7 @@ pub mod cmd1_cli_static {
   auto_help_enabled: true,
   category: "",
   show_version_in_help: true,
+  output_schema: None,
  };
 
   static COMMANDS: &[&StaticCommandDefinition] = &[&ADD_COMMAND, &MULTIPLY_COMMAND];

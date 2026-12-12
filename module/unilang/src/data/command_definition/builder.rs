@@ -2,6 +2,7 @@
 
 use std::marker::PhantomData;
 use super::super::argument_types::ArgumentDefinition;
+use super::super::output_schema::OutputSchema;
 
 // Type-state markers for compile-time enforcement
 
@@ -99,6 +100,7 @@ pub struct CommandDefinitionBuilder< Name, Description, Namespace, Hint, Status,
   pub( super ) priority : i32,
   pub( super ) group : String,
   pub( super ) show_version_in_help : bool,
+  pub( super ) output_schema : Option< OutputSchema >,
   _marker : PhantomData< ( Name, Description, Namespace, Hint, Status, Version ) >,
 }
 
@@ -140,6 +142,7 @@ impl CommandDefinitionBuilder< NotSet, NotSet, NotSet, NotSet, NotSet, NotSet >
       priority : 0,
       group : String::new(),
       show_version_in_help : true,
+      output_schema : None,
       _marker : PhantomData,
     }
   }
@@ -188,6 +191,7 @@ impl< Desc, Ns, Hint, Status, Version >
       priority : self.priority,
       group : self.group,
       show_version_in_help : self.show_version_in_help,
+      output_schema : self.output_schema,
       _marker : PhantomData,
     }
   }
@@ -227,6 +231,7 @@ impl< Name, Ns, Hint, Status, Version >
       priority : self.priority,
       group : self.group,
       show_version_in_help : self.show_version_in_help,
+      output_schema : self.output_schema,
       _marker : PhantomData,
     }
   }
@@ -266,6 +271,7 @@ impl< Name, Desc, Hint, Status, Version >
       priority : self.priority,
       group : self.group,
       show_version_in_help : self.show_version_in_help,
+      output_schema : self.output_schema,
       _marker : PhantomData,
     }
   }
@@ -305,6 +311,7 @@ impl< Name, Desc, Ns, Status, Version >
       priority : self.priority,
       group : self.group,
       show_version_in_help : self.show_version_in_help,
+      output_schema : self.output_schema,
       _marker : PhantomData,
     }
   }
@@ -344,6 +351,7 @@ impl< Name, Desc, Ns, Hint, Version >
       priority : self.priority,
       group : self.group,
       show_version_in_help : self.show_version_in_help,
+      output_schema : self.output_schema,
       _marker : PhantomData,
     }
   }
@@ -383,6 +391,7 @@ impl< Name, Desc, Ns, Hint, Status >
       priority : self.priority,
       group : self.group,
       show_version_in_help : self.show_version_in_help,
+      output_schema : self.output_schema,
       _marker : PhantomData,
     }
   }

@@ -8,6 +8,7 @@ Core domain types for command definitions, arguments, namespaces, and validated 
 |------|----------------|
 | `command_definition/` | `CommandDefinition` struct, builder, and serde support |
 | `argument_types.rs` | `ArgumentDefinition`, `ArgumentAttributes`, `ValidationRule` |
+| `output_schema.rs` | `OutputSchema`, `OutputFieldDefinition` — declared result shape |
 | `kind.rs` | `Kind` enum and its parse/conversion/format impls |
 | `command_status.rs` | `CommandStatus` enum (active, deprecated, etc.) |
 | `error_types.rs` | Domain-specific error variants for data operations |

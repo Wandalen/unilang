@@ -59,6 +59,7 @@ fn main() -> Result< (), unilang::error::Error >
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   };
 
   println!( "📋 Static Command Definition:" );

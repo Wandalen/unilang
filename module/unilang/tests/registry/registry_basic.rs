@@ -34,6 +34,7 @@ const TEST_STATIC_COMMANDS_INTERNAL: phf::Map<&'static str, &'static StaticComma
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   },
 };
 

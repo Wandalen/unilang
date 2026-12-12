@@ -54,6 +54,7 @@ fn create_test_static_command() -> &'static StaticCommandDefinition
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   }
 }
 
@@ -80,6 +81,7 @@ const TEST_STATIC_MAP_INTERNAL: phf::Map<&'static str, &'static StaticCommandDef
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   },
   "another_command" => &StaticCommandDefinition
   {
@@ -101,6 +103,7 @@ const TEST_STATIC_MAP_INTERNAL: phf::Map<&'static str, &'static StaticCommandDef
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   },
 };
 
@@ -520,6 +523,7 @@ static COMPLEX_COMMAND: StaticCommandDefinition = StaticCommandDefinition
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   };
 
 #[test]

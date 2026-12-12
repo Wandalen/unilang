@@ -124,21 +124,38 @@ The project has successfully completed Phase 4 (Zero-Overhead Static Command Reg
     *   **Deliverable:** Opinionated defaults strategy where only Approach #2 (Multi-YAML Build-Time Static) is enabled by default.
     *   **Completed:** 2025_10_19. Reduced default from 21 approaches to 1. All tests pass (513 total with --features full).
 
-### Phase 8: Advanced Features - Web Modality
-*   **Goal:** To implement a full Web API modality, building on the now stable, performant, and modular architecture.
-*   **Outcome:** A versatile, multi-modal framework that can serve its command registry as a RESTful API.
+### Phase 8: Advanced Features - Web API, MCP & Query Modalities
+*   **Goal:** To make every command self-describing (inputs and outputs), then build REST (OpenAPI), MCP, and structured-query modalities on top of that description — each in its own small satellite crate, keeping `unilang` itself a stable execution engine rather than a growing bundle of generators.
+*   **Outcome:** A versatile, multi-modal framework that can serve its command registry as a RESTful API or an MCP server, and let callers query any command's output with SQL-comparable completeness — without `unilang` core gaining a single new dependency.
 
-*   [⚫] **M8.1: modality_design_web_api:**
-    *   **Deliverable:** A plan for mapping `unilang` commands to HTTP endpoints.
-*   [⚫] **M8.2: generator_implement_openapi:**
+*   [✅] **M8.1: modality_design_web_api:**
+    *   **Deliverable:** A design covering: target crate layout (`unilang_schema_export`, `unilang_openapi`, `unilang_mcp`, `unilang_query`, each small and single-purpose); the `OutputSchema` type; the `Kind` description-language invariant (grammar + the serialize/deserialize asymmetry hazard); the JMESPath-based query language; and how the dormant `http_method_hint`/`idempotent`/`permissions` fields map onto REST and MCP.
+    *   **Completed:** 2026_12_12. Design captured in `docs/feature/006_web_api_modality.md`, `docs/feature/007_structured_query.md`, and `docs/invariant/007_kind_description_language.md`. Supersedes an earlier draft that placed all generator code inside `unilang` itself and omitted the query language entirely.
+*   [✅] **M8.2a: type_implement_output_schema:**
     *   **Prerequisites:** M8.1
-    *   **Deliverable:** A function that generates an OpenAPI v3+ specification from the `CommandRegistry`.
-*   [⚫] **M8.3: mapper_implement_http_to_command:**
+    *   **Deliverable:** `OutputSchema`/`OutputFieldDefinition`, landing in `unilang` core, with full plumbing across the builder, serde, static-data, codegen, and proc-macro authoring paths (FR-SCHEMA-1).
+    *   **Completed:** 2026_12_12. Lands in `src/data/output_schema.rs` + full plumbing (builder/accessors/serde/static-data/`conversions.rs`/both YAML codegen paths/`#[command]` macro scalar inference). Covered by `tests/data/output_schema_field_*.rs`, `tests/data/kind_serde_asymmetry.rs`, and `module/unilang_meta/tests/smoke_test.rs`'s output_schema-inference tests. **Follow-up (same day):** documented and tested the third `kind`/`fields` interpretation — a list of records (`Kind::List(Box::new(Kind::Object), _)`) — and fixed two `generate_kind_string()` codegen bugs it exposed (List/Map silently discarded their item/key/value `Kind`; `Object` mismapped to `StaticKind::JsonString`). See `docs/feature/006_web_api_modality.md` FR-SCHEMA-1.
+*   [⚫] **M8.2b: crate_create_schema_export:**
     *   **Prerequisites:** M8.1
-    *   **Deliverable:** A utility/adapter that converts an incoming HTTP request into a `unilang` command invocation.
+    *   **Deliverable:** New `unilang_schema_export` crate — the shared `Kind`/`ArgumentDefinition`/`OutputSchema` → JSON Schema translation core (FR-SCHEMA-2..4).
+*   [⚫] **M8.3: crate_create_openapi:**
+    *   **Prerequisites:** M8.1, M8.2b
+    *   **Deliverable:** New `unilang_openapi` crate — OpenAPI v3+ document generation (FR-WEBAPI-1..4) and HTTP-request-to-command mapping (FR-WEBAPI-5..6), bundled in one crate.
 *   [⚫] **M8.4: example_create_web_api:**
     *   **Prerequisites:** M8.3
-    *   **Deliverable:** An example application that serves a `unilang` registry as a REST API.
+    *   **Deliverable:** A standalone example application (own `Cargo.toml`, empty `[workspace]`) that serves a `unilang` registry as a REST API (FR-WEBAPI-7).
+*   [⚫] **M8.5: crate_create_mcp:**
+    *   **Prerequisites:** M8.1, M8.2b
+    *   **Deliverable:** New `unilang_mcp` crate — MCP tool-list generation (FR-MCP-1..2) and `tools/call` mapping (FR-MCP-3..4), bundled in one crate.
+*   [⚫] **M8.6: example_create_mcp_server:**
+    *   **Prerequisites:** M8.5
+    *   **Deliverable:** A standalone example application, same isolation as M8.4, that serves a `unilang` registry as an MCP server (FR-MCP-5).
+*   [⚫] **M8.7: crate_create_query:**
+    *   **Prerequisites:** M8.1
+    *   **Deliverable:** New `unilang_query` crate — JMESPath-based `query::` argument support (FR-QUERY-1..4). Independent of M8.2b/M8.3/M8.5; needs no JSON Schema translation.
+*   [⚫] **M8.8: example_create_query:**
+    *   **Prerequisites:** M8.7
+    *   **Deliverable:** A worked example or test demonstrating `query::` against a list-shaped command's output.
 
 ### Phase 9: Advanced Features - Developer Experience 🏁
 *   **Goal:** To significantly improve the developer experience by providing procedural macros that reduce boilerplate code.
@@ -159,8 +176,8 @@ The project has successfully completed Phase 4 (Zero-Overhead Static Command Reg
 *   [⚫] **M10.1: guide_write_core_concepts:**
     *   **Deliverable:** A comprehensive guide in the documentation explaining the core architecture and philosophy of `unilang`.
 *   [⚫] **M10.2: tutorial_write_modality:**
-    *   **Prerequisites:** M8.4
-    *   **Deliverable:** Tutorials for building a CLI, REPL, and a Web API with `unilang`.
+    *   **Prerequisites:** M8.4, M8.6
+    *   **Deliverable:** Tutorials for building a CLI, REPL, a Web API, and an MCP server with `unilang`.
 *   [⚫] **M10.3: api_conduct_final_review:**
     *   **Deliverable:** A final review of the public API, with any necessary breaking changes made before the 1.0 release.
 *   [⚫] **M10.4: release_publish_v1_candidate:**

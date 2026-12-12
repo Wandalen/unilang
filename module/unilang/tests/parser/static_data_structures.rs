@@ -32,6 +32,7 @@ fn test_static_command_definition_creation()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   };
 
   assert_eq!( static_cmd.name, "test_command" );
@@ -165,6 +166,7 @@ fn test_conversion_static_to_dynamic_command()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   };
 
   let dynamic_cmd: CommandDefinition = ( &STATIC_CMD ).into();
@@ -381,6 +383,7 @@ fn test_phf_map_compatibility()
       auto_help_enabled: true,
       category: "",
       show_version_in_help: true,
+      output_schema: None,
     },
   };
 
@@ -443,6 +446,7 @@ fn test_static_command_with_arguments()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   };
 
   // Test the command structure
@@ -483,6 +487,7 @@ fn test_static_command_serialization_roundtrip()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   };
 
   // Convert to dynamic and verify data integrity
@@ -531,6 +536,7 @@ fn test_static_command_map_wrapper()
       auto_help_enabled: true,
       category: "",
       show_version_in_help: true,
+      output_schema: None,
     },
     "cmd2" => &StaticCommandDefinition
     {
@@ -552,6 +558,7 @@ fn test_static_command_map_wrapper()
       auto_help_enabled: true,
       category: "",
       show_version_in_help: true,
+      output_schema: None,
     },
   };
 

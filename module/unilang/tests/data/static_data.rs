@@ -104,6 +104,7 @@ fn test_in2_static_data_type_conversion_accessible()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   };
 
   let dynamic_cmd: unilang::data::CommandDefinition = (&STATIC_CMD).into();
@@ -349,6 +350,7 @@ fn test_static_command_definition_with_empty_arrays()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    output_schema: None,
   };
 
   let dynamic_cmd: unilang::data::CommandDefinition = (&STATIC_CMD).into();

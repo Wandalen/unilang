@@ -49,17 +49,27 @@ pub fn generate_static_commands( dest_path : &Path, command_definitions : &[ ser
   }
   else
   {
-    // Check if we have any commands with arguments
+    // Check if we have any commands with arguments, output schemas, or output schema fields
     let has_arguments = command_definitions.iter()
       .any( | cmd | cmd[ "arguments" ].as_sequence().is_some_and( | args | !args.is_empty() ) );
+    let has_output_schema = command_definitions.iter()
+      .any( | cmd | !cmd[ "output_schema" ].is_null() );
+    let has_output_fields = command_definitions.iter()
+      .any( | cmd | cmd[ "output_schema" ][ "fields" ].as_sequence().is_some_and( | fields | !fields.is_empty() ) );
 
-    if has_arguments
+    let mut types = vec![ "StaticCommandDefinition" ];
+    if has_arguments { types.push( "StaticArgumentDefinition" ); types.push( "StaticArgumentAttributes" ); }
+    if has_arguments || has_output_schema { types.push( "StaticKind" ); }
+    if has_output_schema { types.push( "StaticOutputSchema" ); }
+    if has_output_fields { types.push( "StaticOutputFieldDefinition" ); }
+
+    if types.len() == 1
     {
-      writeln!( f, "use ::unilang::static_data::{{StaticCommandDefinition, StaticArgumentDefinition, StaticArgumentAttributes, StaticKind}};" ).unwrap();
+      writeln!( f, "use ::unilang::static_data::StaticCommandDefinition;" ).unwrap();
     }
     else
     {
-      writeln!( f, "use ::unilang::static_data::StaticCommandDefinition;" ).unwrap();
+      writeln!( f, "use ::unilang::static_data::{{{}}};", types.join( ", " ) ).unwrap();
     }
   }
   writeln!( f ).unwrap();
@@ -257,6 +267,13 @@ fn generate_command_const( f : &mut BufWriter< File >, index : usize, cmd_value 
   let category = cmd_value[ "category" ].as_str().unwrap_or( "" );
   // Extract show_version_in_help from YAML (defaults to true)
   let show_version_in_help = cmd_value[ "show_version_in_help" ].as_bool().unwrap_or( true );
+  // Extract output_schema from YAML (optional; absent key => None, same as the builder DSL default)
+  let output_schema_value = &cmd_value[ "output_schema" ];
+  let has_output_schema = !output_schema_value.is_null();
+  if has_output_schema
+  {
+    generate_output_schema_const( f, index, output_schema_value );
+  }
 
   // Generate arguments array
   if let Some( arguments ) = cmd_value[ "arguments" ].as_sequence()
@@ -328,7 +345,75 @@ fn generate_command_const( f : &mut BufWriter< File >, index : usize, cmd_value 
   writeln!( f, "  category: \"{}\",", escape_string( category ) ).unwrap();
   // Include show_version_in_help field in generated PHF const
   writeln!( f, "  show_version_in_help: {show_version_in_help}," ).unwrap();
+  // output_schema: describes the shape of this command's successful result, if declared
+  if has_output_schema
+  {
+    writeln!( f, "  output_schema: Some( CMD_{index}_OUTPUT_SCHEMA )," ).unwrap();
+  }
+  else
+  {
+    writeln!( f, "  output_schema: None," ).unwrap();
+  }
   writeln!( f, "}};" ).unwrap();
+  writeln!( f ).unwrap();
+}
+
+/// Maps a flat-string `Kind` name (the same grammar `generate_argument_const` accepts) to its
+/// `StaticKind::*` token. Shared so argument kinds and output-schema kinds stay in sync.
+#[cfg(feature = "static_registry")]
+fn kind_str_to_static_kind_token( kind_str : &str ) -> &'static str
+{
+  match kind_str
+  {
+    "Integer" => "StaticKind::Integer",
+    "Float" => "StaticKind::Float",
+    "Boolean" => "StaticKind::Boolean",
+    "Path" => "StaticKind::Path",
+    "File" => "StaticKind::File",
+    "Directory" => "StaticKind::Directory",
+    "Url" => "StaticKind::Url",
+    "DateTime" => "StaticKind::DateTime",
+    "Pattern" => "StaticKind::Pattern",
+    "JsonString" => "StaticKind::JsonString",
+    "Object" => "StaticKind::Object",
+    _ => "StaticKind::String", // Default fallback, includes "String"
+  }
+}
+
+#[cfg(feature = "static_registry")]
+fn generate_output_schema_const( f : &mut BufWriter< File >, cmd_index : usize, schema_value : &serde_yaml_ng::Value )
+{
+  let kind_str = schema_value[ "kind" ].as_str().unwrap_or( "String" );
+  let description = schema_value[ "description" ].as_str().unwrap_or( "" );
+  let static_kind = kind_str_to_static_kind_token( kind_str );
+
+  let fields = schema_value[ "fields" ].as_sequence();
+  let has_fields = fields.is_some_and( | fields | !fields.is_empty() );
+
+  if has_fields
+  {
+    writeln!( f, "const CMD_{cmd_index}_OUTPUT_FIELDS: &[StaticOutputFieldDefinition] = &[" ).unwrap();
+    for field_value in fields.unwrap()
+    {
+      let field_name = field_value[ "name" ].as_str().unwrap_or( "" );
+      let field_kind = kind_str_to_static_kind_token( field_value[ "kind" ].as_str().unwrap_or( "String" ) );
+      let field_description = field_value[ "description" ].as_str().unwrap_or( "" );
+      let field_optional = field_value[ "optional" ].as_bool().unwrap_or( false );
+      writeln!(
+        f,
+        "  StaticOutputFieldDefinition::new( \"{}\", {field_kind} ).with_description( \"{}\" ).with_optional( {field_optional} ),",
+        escape_string( field_name ),
+        escape_string( field_description ),
+      ).unwrap();
+    }
+    writeln!( f, "];" ).unwrap();
+  }
+
+  let fields_expr = if has_fields { format!( "CMD_{cmd_index}_OUTPUT_FIELDS" ) } else { "&[]".to_string() };
+
+  writeln!( f, "const CMD_{cmd_index}_OUTPUT_SCHEMA: StaticOutputSchema = StaticOutputSchema::new( {static_kind} )" ).unwrap();
+  writeln!( f, "  .with_description( \"{}\" )", escape_string( description ) ).unwrap();
+  writeln!( f, "  .with_fields( {fields_expr} );" ).unwrap();
   writeln!( f ).unwrap();
 }
 
@@ -383,21 +468,7 @@ fn generate_argument_const( f : &mut BufWriter< File >, cmd_index : usize, arg_i
   writeln!( f, "}};" ).unwrap();
 
   // Generate kind
-  let static_kind = match kind_str
-  {
-    "Integer" => "StaticKind::Integer",
-    "Float" => "StaticKind::Float",
-    "Boolean" => "StaticKind::Boolean",
-    "Path" => "StaticKind::Path",
-    "File" => "StaticKind::File",
-    "Directory" => "StaticKind::Directory",
-    "Url" => "StaticKind::Url",
-    "DateTime" => "StaticKind::DateTime",
-    "Pattern" => "StaticKind::Pattern",
-    "JsonString" => "StaticKind::JsonString",
-    "Object" => "StaticKind::Object",
-    _ => "StaticKind::String", // Default fallback, includes "String"
-  };
+  let static_kind = kind_str_to_static_kind_token( kind_str );
 
   // Generate the argument const
   writeln!( f, "const CMD_{cmd_index}_ARG_{arg_index}: StaticArgumentDefinition = StaticArgumentDefinition {{" ).unwrap();

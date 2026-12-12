@@ -25,3 +25,8 @@ Tests for serialization, validation, and consistency of core data structures.
 | `category_field_edge_cases.rs` | Edge cases in category field handling |
 | `category_field_unit.rs` | Category field unit-level behavior |
 | `config_extraction.rs` | Configuration value extraction from command definitions |
+| `kind_serde_asymmetry.rs` | Regression-pins `Kind`'s Serialize/Deserialize asymmetry |
+| `output_schema_field_backward_compat.rs` | `output_schema` absence stays backward compatible |
+| `output_schema_field_codegen.rs` | `output_schema` code generation correctness |
+| `output_schema_field_conversion.rs` | `output_schema` static-to-dynamic conversion fidelity |
+| `output_schema_field_unit.rs` | `OutputSchema`/`OutputFieldDefinition` unit-level behavior |

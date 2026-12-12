@@ -56,6 +56,7 @@ fn test_category_conversion_preserves_non_empty_value()
     auto_help_enabled : true,
     category : "deployment_operations",
     show_version_in_help : true,
+    output_schema : None,
   };
 
   let dynamic_cmd : unilang::data::CommandDefinition = ( &STATIC_CMD ).into();
@@ -98,6 +99,7 @@ fn test_category_conversion_preserves_empty_string()
     auto_help_enabled : false,
     category : "",
     show_version_in_help : true,
+    output_schema : None,
   };
 
   let dynamic_cmd : unilang::data::CommandDefinition = ( &STATIC_CMD ).into();
@@ -140,6 +142,7 @@ fn test_category_conversion_preserves_special_characters()
     auto_help_enabled : true,
     category : "Git Operations / Advanced",
     show_version_in_help : true,
+    output_schema : None,
   };
 
   let dynamic_cmd : unilang::data::CommandDefinition = ( &STATIC_CMD ).into();

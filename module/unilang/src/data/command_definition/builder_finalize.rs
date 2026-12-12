@@ -54,6 +54,7 @@ impl< Namespace, Hint, Status, Version > CommandDefinitionBuilder< Set, Set, Nam
       priority : self.priority,
       group : self.group,
       show_version_in_help : self.show_version_in_help,
+      output_schema : self.output_schema,
     }
   }
 }
@@ -131,6 +132,7 @@ impl CommandDefinitionBuilder< Set, Set, Set, Set, Set, Set >
       priority : self.priority,
       group : self.group,
       show_version_in_help : self.show_version_in_help,
+      output_schema : self.output_schema,
     }
   }
 }

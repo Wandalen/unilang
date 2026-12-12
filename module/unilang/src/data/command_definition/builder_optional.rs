@@ -1,6 +1,7 @@
 //! Optional-field setter methods for CommandDefinitionBuilder.
 
 use crate::data::argument_types::ArgumentDefinition;
+use crate::data::output_schema::OutputSchema;
 use super::builder::CommandDefinitionBuilder;
 
 // Methods for optional fields - available on all states
@@ -119,6 +120,13 @@ impl< Name, Desc, Ns, Hint, Status, Version >
   pub fn show_version_in_help( mut self, show : bool ) -> Self
   {
     self.show_version_in_help = show;
+    self
+  }
+
+  /// Sets the output schema (optional field, defaults to None).
+  pub fn output_schema( mut self, output_schema : OutputSchema ) -> Self
+  {
+    self.output_schema = Some( output_schema );
     self
   }
 }
