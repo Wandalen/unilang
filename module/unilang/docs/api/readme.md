@@ -15,3 +15,4 @@ Public programmatic interfaces exposed to external callers of the `unilang` crat
 |----|------|---------|--------|
 | 001 | [Public Types](001_public_types.md) | Public data structures, API reference, and environment variables | ✅ |
 | 002 | [Error Codes](002_error_codes.md) | Typed ErrorCode enum values and their meaning | ✅ |
+| 003 | [Current State Overview](003_current_state_overview.md) | Full enumeration of every public struct/enum/trait/fn in src/, by module | ✅ |
