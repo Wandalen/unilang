@@ -60,15 +60,20 @@ mod type_hints;
 mod validation;
 #[cfg(feature = "static_registry")]
 mod error;
-// The runtime's own `Kind` and `OutputSchema`, compiled in unchanged so a build-time
-// `output_schema` is parsed and checked exactly as a runtime-loaded one (FR-SCHEMA-1, FR-SCHEMA-5).
+// The runtime's own `Kind`, `OutputSchema` and `ValidationRule`, compiled in unchanged so a
+// build-time manifest's kinds, schemas and rules are parsed and checked exactly as a
+// runtime-loaded one (FR-SCHEMA-1, FR-SCHEMA-5, BUG-123).
 #[cfg(feature = "static_registry")]
+#[allow(dead_code)] // Builder-style and shape-comparison helpers the build script doesn't call
 #[path = "../src/data/kind.rs"]
 mod kind;
 #[cfg(feature = "static_registry")]
 #[allow(dead_code)] // Builder-style helpers the build script doesn't call
 #[path = "../src/data/output_schema.rs"]
 mod output_schema;
+#[cfg(feature = "static_registry")]
+#[path = "../src/data/validation_rule.rs"]
+mod validation_rule;
 // The runtime's reserved parameter name, so the build rejects exactly what registration
 // rejects (FR-HELP-14).
 #[cfg(feature = "static_registry")]

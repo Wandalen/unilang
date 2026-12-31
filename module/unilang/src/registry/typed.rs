@@ -15,8 +15,9 @@ use super::traits::CommandRoutine;
 /// Checks `command`'s declared schema against `T`'s and, when they match, wraps `routine`
 /// as an ordinary `CommandRoutine` that converts each result with `into_output()`.
 ///
-/// Kind, field names, field kinds, and field optionality are compared; descriptions and
-/// field order aren't, since neither changes what a consumer receives.
+/// Kinds all the way down — record field names, kinds, optionality and sensitivity — are
+/// compared; descriptions and field order aren't, since neither changes what a consumer
+/// receives.
 ///
 /// # Errors
 ///
@@ -41,16 +42,9 @@ where
   Ok( Box::new( move | verified, context | routine( verified, context ).map( T::into_output ) ) )
 }
 
-/// One-line schema summary for mismatch messages: the kind, then each field as
-/// `name: Kind`, with `?` marking an optional field.
+/// One-line schema summary for mismatch messages: the kind's text form, which names each
+/// record field and marks an optional one with `?`.
 fn describe( schema : &OutputSchema ) -> String
 {
-  if schema.fields.is_empty()
-  {
-    return format!( "'{}'", schema.kind );
-  }
-  let fields : Vec< String > = schema.fields.iter()
-    .map( | field | format!( "{}: {}{}", field.name, field.kind, if field.optional { "?" } else { "" } ) )
-    .collect();
-  format!( "'{}' {{ {} }}", schema.kind, fields.join( ", " ) )
+  format!( "'{}'{}", schema.kind, if schema.sensitive { " (sensitive)" } else { "" } )
 }

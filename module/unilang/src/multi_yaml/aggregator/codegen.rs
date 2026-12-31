@@ -45,7 +45,10 @@ impl MultiYamlAggregator
     }
 
     // Generate attributes
-    content.push_str( &format!( "const {}: StaticArgumentAttributes = StaticArgumentAttributes::new()\n", attrs_const_name ) );
+    content.push_str( &format!(
+      "const {}: ::unilang::static_data::StaticArgumentAttributes = ::unilang::static_data::StaticArgumentAttributes::new()\n",
+      attrs_const_name
+    ) );
     content.push_str( &format!( "  .with_optional( {} )\n", arg.attributes.optional ) );
     content.push_str( &format!( "  .with_sensitive( {} )\n", arg.attributes.sensitive ) );
     content.push_str( &format!( "  .with_interactive( {} )\n", arg.attributes.interactive ) );
@@ -56,21 +59,29 @@ impl MultiYamlAggregator
     }
     content.push_str( ";\n\n" );
 
-    // Generate kind
-    let kind_str = Self::generate_kind_string( &arg.kind, const_name_base, arg_idx, &mut content );
-
-    // Generate argument definition
+    // Generate argument definition; the kind (records and enums included) is one inline
+    // constant expression, so nothing nested needs a const of its own
     content.push_str( &format!(
-      "const {}: StaticArgumentDefinition = StaticArgumentDefinition::new(\n",
+      "const {}: ::unilang::static_data::StaticArgumentDefinition = ::unilang::static_data::StaticArgumentDefinition::new(\n",
       arg_const_name
     ) );
     content.push_str( &format!( "  \"{}\",\n", Self::escape_string( &arg.name ) ) );
-    content.push_str( &format!( "  {},\n", kind_str ) );
+    content.push_str( &format!( "  {},\n", arg.kind.static_expr() ) );
     content.push_str( &format!( "  \"{}\",\n", Self::escape_string( &arg.description ) ) );
     content.push_str( ")\n" );
     content.push_str( &format!( ".with_hint( \"{}\" )\n", Self::escape_string( &arg.hint ) ) );
     content.push_str( &format!( ".with_attributes( {} )", attrs_const_name ) );
 
+    // Fix(BUG-146): an argument's validation rules are generated with it
+    // Root cause: this generator wrote name, kind, description, hint, attributes, aliases and
+    // tags, but never `validation_rules`, so `StaticArgumentDefinition::new` left them empty
+    // Pitfall: a builder chain that starts from `new()` silently defaults every field the chain
+    // forgets; check generated consts field by field against the source definition
+    if !arg.validation_rules.is_empty()
+    {
+      let rules : Vec< String > = arg.validation_rules.iter().map( ValidationRule::static_expr ).collect();
+      content.push_str( &format!( "\n.with_validation_rules( &[ {} ] )", rules.join( ", " ) ) );
+    }
     if !arg.aliases.is_empty()
     {
       content.push_str( &format!( "\n.with_aliases( {} )", aliases_const_name ) );
@@ -84,114 +95,17 @@ impl MultiYamlAggregator
     content
   }
 
-  /// Generate kind string representation with any additional const definitions
-  fn generate_kind_string(
-    kind : &Kind,
-    const_name_base : &str,
-    arg_idx : usize,
-    content : &mut String,
-  ) -> String
+  /// Generate the output schema const: one struct literal whose kind is a single constant
+  /// expression, so records nested at any depth need no consts of their own.
+  fn generate_output_schema_const( schema : &OutputSchema, const_name : &str ) -> String
   {
-    match kind
-    {
-      Kind::String => "StaticKind::String".to_string(),
-      Kind::Integer => "StaticKind::Integer".to_string(),
-      Kind::Float => "StaticKind::Float".to_string(),
-      Kind::Boolean => "StaticKind::Boolean".to_string(),
-      Kind::Path => "StaticKind::Path".to_string(),
-      Kind::File => "StaticKind::File".to_string(),
-      Kind::Directory => "StaticKind::Directory".to_string(),
-      Kind::Url => "StaticKind::Url".to_string(),
-      Kind::DateTime => "StaticKind::DateTime".to_string(),
-      Kind::Pattern => "StaticKind::Pattern".to_string(),
-      Kind::JsonString => "StaticKind::JsonString".to_string(),
-      Kind::Enum( ref values ) =>
-      {
-        let enum_values_name = format!( "{}_{}_ENUM_VALUES", const_name_base, arg_idx );
-        content.push_str( &Self::generate_string_array( values, &enum_values_name ) );
-        format!( "StaticKind::Enum( &{} )", enum_values_name )
-      }
-      Kind::List( item_kind, delim ) =>
-      {
-        let delim_str = match delim
-        {
-          Some( c ) => format!( "Some( '{}' )", c ),
-          None => "None".to_string(),
-        };
-        // Recurses so a List's item Kind (e.g. Object, Enum, or a nested List) survives
-        // codegen instead of being discarded in favor of a hardcoded placeholder.
-        let item_kind_str = Self::generate_kind_string( item_kind, const_name_base, arg_idx, content );
-        format!( "StaticKind::List( &( {} ), {} )", item_kind_str, delim_str )
-      }
-      Kind::Map( key_kind, value_kind, entry_delim, kv_delim ) =>
-      {
-        let entry_delim_str = match entry_delim
-        {
-          Some( c ) => format!( "Some( '{}' )", c ),
-          None => "None".to_string(),
-        };
-        let kv_delim_str = match kv_delim
-        {
-          Some( c ) => format!( "Some( '{}' )", c ),
-          None => "None".to_string(),
-        };
-        let key_kind_str = Self::generate_kind_string( key_kind, const_name_base, arg_idx, content );
-        let value_kind_str = Self::generate_kind_string( value_kind, const_name_base, arg_idx, content );
-        format!( "StaticKind::Map( &( {} ), &( {} ), {}, {} )", key_kind_str, value_kind_str, entry_delim_str, kv_delim_str )
-      }
-      Kind::Object => "StaticKind::Object".to_string(),
-    }
-  }
-
-  /// Generate output schema const declaration with any nested const definitions.
-  ///
-  /// Mirrors `generate_kind_string`'s pattern of emitting extra `const` declarations
-  /// for nested data before the inline value; uses an `_OUT`-suffixed const-name base
-  /// so its own nested `Kind` consts (e.g. an `Enum`'s value array) can never collide
-  /// with the command's argument-side consts, which share the same bare `const_name_base`.
-  fn generate_output_schema_const(
-    schema : &OutputSchema,
-    const_name_base : &str,
-    const_name : &str,
-  ) -> String
-  {
-    let mut content = String::new();
-    let output_base = format!( "{}_OUT", const_name_base );
-
-    let kind_str = Self::generate_kind_string( &schema.kind, &output_base, 0, &mut content );
-
-    let fields_expr = if schema.fields.is_empty()
-    {
-      "&[]".to_string()
-    }
-    else
-    {
-      let fields_const_name = format!( "{}_FIELDS", const_name );
-      let mut fields_body = String::new();
-      for ( idx, field ) in schema.fields.iter().enumerate()
-      {
-        let field_kind_str = Self::generate_kind_string( &field.kind, &output_base, idx + 1, &mut content );
-        fields_body.push_str( &format!(
-          "  StaticOutputFieldDefinition::new( \"{}\", {} ).with_description( \"{}\" ).with_optional( {} ),\n",
-          Self::escape_string( &field.name ),
-          field_kind_str,
-          Self::escape_string( &field.description ),
-          field.optional,
-        ) );
-      }
-      content.push_str( &format!( "const {}: &[StaticOutputFieldDefinition] = &[\n{}];\n", fields_const_name, fields_body ) );
-      fields_const_name
-    };
-
-    content.push_str( &format!(
-      "const {}: StaticOutputSchema = StaticOutputSchema::new( {} ).with_description( \"{}\" ).with_fields( {} );\n\n",
+    format!(
+      "const {}: ::unilang::static_data::StaticOutputSchema = ::unilang::static_data::StaticOutputSchema {{ kind : {}, description : \"{}\", sensitive : {} }};\n\n",
       const_name,
-      kind_str,
+      schema.kind.static_expr(),
       Self::escape_string( &schema.description ),
-      fields_expr,
-    ) );
-
-    content
+      schema.sensitive,
+    )
   }
 
   /// Generate command definition body with all its fields
@@ -314,7 +228,7 @@ impl MultiYamlAggregator
     if !cmd.arguments().is_empty()
     {
       let args_array_name = format!( "{}_ARGS", const_name_base );
-      code.push_str( &format!( "const {}: &[StaticArgumentDefinition] = &[", args_array_name ) );
+      code.push_str( &format!( "const {}: &[::unilang::static_data::StaticArgumentDefinition] = &[", args_array_name ) );
       for arg_idx in 0..cmd.arguments().len()
       {
         code.push_str( &format!( "{}_{}_ARG, ", const_name_base, arg_idx ) );
@@ -335,7 +249,7 @@ impl MultiYamlAggregator
 
     // Output schema (every command has one)
     let output_schema_const_name = format!( "{}_OUTPUT_SCHEMA", const_name_base );
-    code.push_str( &Self::generate_output_schema_const( cmd.output_schema(), &const_name_base, &output_schema_const_name ) );
+    code.push_str( &Self::generate_output_schema_const( cmd.output_schema(), &output_schema_const_name ) );
 
     // Command definition static
     let const_name = format!( "{}_CMD", const_name_base );
@@ -383,7 +297,14 @@ impl MultiYamlAggregator
     //   paths, requiring every downstream crate to add phf as a direct Cargo.toml dependency
     // Pitfall: phf::phf_map! works via re-export only with phf >= 0.11 ($crate:: hygiene)
     source_code.push_str( "use unilang::phf::{self, Map};\n" );
-    source_code.push_str( "use unilang::static_data::{StaticCommandDefinition, StaticArgumentDefinition, StaticArgumentAttributes, StaticKind};\n\n" );
+    // Fix(BUG-145): one import, everything else by absolute path
+    // Root cause: the import list named argument types and `StaticKind` but not
+    // `StaticOutputSchema`/`StaticOutputFieldDefinition`, which every command's schema const
+    // uses, so the generated file couldn't compile; and it imported argument types even when no
+    // command has arguments
+    // Pitfall: no test compiled this output, only grepped it — a generated file is only
+    // checked by compiling it (`tests/build/aggregated_source_compiles.rs`)
+    source_code.push_str( "use unilang::static_data::StaticCommandDefinition;\n\n" );
 
     // Generate each command
     for ( cmd_name, cmd ) in &self.commands

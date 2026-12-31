@@ -1,0 +1,5 @@
+error: unknown output option; the one option is `sensitive`
+ --> tests/ui/32_derive_unknown_output_option_fails.rs:4:14
+  |
+4 |   #[ output( secret ) ]
+  |              ^^^^^^

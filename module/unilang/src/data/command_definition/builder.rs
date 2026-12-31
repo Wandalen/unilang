@@ -307,7 +307,7 @@ impl< Name, Desc, Ns, Hint, Status, Version >
   ///
   /// # Examples
   /// ```
-  /// use unilang::data::{ CommandDefinition, Kind, OutputFieldDefinition, OutputSchema };
+  /// use unilang::data::{ CommandDefinition, FieldDefinition, Kind, OutputSchema };
   ///
   /// let greet = CommandDefinition::former()
   ///   .name( ".greet" )
@@ -319,11 +319,11 @@ impl< Name, Desc, Ns, Hint, Status, Version >
   /// let status = CommandDefinition::former()
   ///   .name( ".status" )
   ///   .description( "Reports service status" )
-  ///   .output_schema( OutputSchema::new( Kind::Object ).with_fields( vec![
-  ///     OutputFieldDefinition::new( "healthy", Kind::Boolean ),
-  ///   ]))
+  ///   .output_schema( OutputSchema::new( Kind::Record( vec![
+  ///     FieldDefinition::new( "healthy", Kind::Boolean ).with_description( "Every check passed" ),
+  ///   ])))
   ///   .end();
-  /// assert_eq!( status.output_schema().fields.len(), 1 );
+  /// assert_eq!( status.output_schema().kind.to_string(), "Record(healthy:Boolean)" );
   /// ```
   pub fn output_schema( self, output_schema : impl Into< OutputSchema > )
     -> CommandDefinitionBuilder< Name, Desc, Ns, Hint, Status, Version, Set >

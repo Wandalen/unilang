@@ -154,6 +154,10 @@ use super::*;
           crate::data::Kind::Map( Box::new( ( *key_kind ).into() ), Box::new( ( *value_kind ).into() ), *entry_delimiter, *kv_delimiter ),
         StaticKind::JsonString => crate::data::Kind::JsonString,
         StaticKind::Object => crate::data::Kind::Object,
+        StaticKind::Bytes => crate::data::Kind::Bytes,
+        StaticKind::Nullable( inner ) => crate::data::Kind::Nullable( Box::new( ( *inner ).into() ) ),
+        StaticKind::Union( members ) => crate::data::Kind::Union( members.iter().map( core::convert::Into::into ).collect() ),
+        StaticKind::Record( fields ) => crate::data::Kind::Record( fields.iter().map( core::convert::Into::into ).collect() ),
       }
     }
   }
@@ -163,28 +167,29 @@ use super::*;
     fn from( static_schema : &StaticOutputSchema ) -> Self
     {
       // Destructure by reference so the compiler errors if StaticOutputSchema gains a new field.
-      let StaticOutputSchema { kind, fields, description } = static_schema;
+      let StaticOutputSchema { kind, description, sensitive } = static_schema;
       crate::data::OutputSchema
       {
         kind : kind.into(),
-        fields : fields.iter().map( core::convert::Into::into ).collect(),
         description : description.to_string(),
+        sensitive : *sensitive,
       }
     }
   }
 
-  impl From< &StaticOutputFieldDefinition > for crate::data::OutputFieldDefinition
+  impl From< &StaticFieldDefinition > for crate::data::FieldDefinition
   {
-    fn from( static_field : &StaticOutputFieldDefinition ) -> Self
+    fn from( static_field : &StaticFieldDefinition ) -> Self
     {
-      // Destructure by reference so the compiler errors if StaticOutputFieldDefinition gains a new field.
-      let StaticOutputFieldDefinition { name, kind, description, optional } = static_field;
-      crate::data::OutputFieldDefinition
+      // Destructure by reference so the compiler errors if StaticFieldDefinition gains a new field.
+      let StaticFieldDefinition { name, kind, description, optional, sensitive } = static_field;
+      crate::data::FieldDefinition
       {
         name : name.to_string(),
         kind : kind.into(),
         description : description.to_string(),
         optional : *optional,
+        sensitive : *sensitive,
       }
     }
   }

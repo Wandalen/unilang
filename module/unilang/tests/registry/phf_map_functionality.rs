@@ -56,7 +56,7 @@ fn create_test_static_command() -> &'static StaticCommandDefinition
     show_version_in_help: true,
     // A struct literal rather than `StaticOutputSchema::new()`: this value is returned by
     // reference, and only constant expressions without const fn calls get promoted to 'static
-    output_schema: StaticOutputSchema { kind: StaticKind::String, fields: &[], description: "" },
+    output_schema: StaticOutputSchema { kind: StaticKind::String, description: "", sensitive: false },
   }
 }
 

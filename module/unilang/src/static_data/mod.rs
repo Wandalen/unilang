@@ -352,7 +352,7 @@ mod private
   pub use argument_types::{ StaticArgumentDefinition, StaticArgumentAttributes };
 
   mod output_schema;
-  pub use output_schema::{ StaticOutputSchema, StaticOutputFieldDefinition };
+  pub use output_schema::StaticOutputSchema;
 
   ///
   /// Static, const-compatible version of Kind.
@@ -388,8 +388,70 @@ mod private
     Map( &'static StaticKind, &'static StaticKind, Option< char >, Option< char > ),
     /// A JSON string.
     JsonString,
-    /// A generic object.
+    /// Any JSON object, its fields undescribed.
     Object,
+    /// Binary data, base64 as text.
+    Bytes,
+    /// A value of the inner kind, or null.
+    Nullable( &'static StaticKind ),
+    /// A value of any one of the member kinds, tried in order.
+    Union( &'static [ StaticKind ] ),
+    /// An object with named, typed fields.
+    Record( &'static [ StaticFieldDefinition ] ),
+  }
+
+  ///
+  /// Static, const-compatible version of `FieldDefinition`: one field of a `StaticKind::Record`.
+  ///
+  /// Generated code builds it as a struct literal, which stays a constant expression however
+  /// deeply records nest.
+  #[ derive( Debug, Clone, Copy ) ]
+  pub struct StaticFieldDefinition
+  {
+    /// The field's name.
+    pub name : &'static str,
+    /// The field's data type.
+    pub kind : StaticKind,
+    /// A human-readable description of the field.
+    pub description : &'static str,
+    /// When `true`, the field may be absent or null.
+    pub optional : bool,
+    /// When `true`, the field holds a secret.
+    pub sensitive : bool,
+  }
+
+  impl StaticFieldDefinition
+  {
+    /// Creates a required, non-sensitive field with an empty description.
+    #[ must_use ]
+    pub const fn new( name : &'static str, kind : StaticKind ) -> Self
+    {
+      Self { name, kind, description : "", optional : false, sensitive : false }
+    }
+
+    /// Sets the description for the field.
+    #[ must_use ]
+    pub const fn with_description( mut self, description : &'static str ) -> Self
+    {
+      self.description = description;
+      self
+    }
+
+    /// Marks the field optional.
+    #[ must_use ]
+    pub const fn with_optional( mut self, optional : bool ) -> Self
+    {
+      self.optional = optional;
+      self
+    }
+
+    /// Marks the field sensitive.
+    #[ must_use ]
+    pub const fn with_sensitive( mut self, sensitive : bool ) -> Self
+    {
+      self.sensitive = sensitive;
+      self
+    }
   }
 
   ///
@@ -429,7 +491,7 @@ mod_interface::mod_interface!
   exposed use private::StaticValidationRule;
   exposed use private::StaticCommandMap;
   exposed use private::StaticOutputSchema;
-  exposed use private::StaticOutputFieldDefinition;
+  exposed use private::StaticFieldDefinition;
 
   prelude use private::StaticCommandDefinition;
   prelude use private::StaticArgumentDefinition;
@@ -438,5 +500,5 @@ mod_interface::mod_interface!
   prelude use private::StaticValidationRule;
   prelude use private::StaticCommandMap;
   prelude use private::StaticOutputSchema;
-  prelude use private::StaticOutputFieldDefinition;
+  prelude use private::StaticFieldDefinition;
 }

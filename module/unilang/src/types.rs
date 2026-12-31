@@ -7,6 +7,9 @@
 mod private
 {
   use crate::data::Kind;
+  #[ cfg( feature = "json_parser" ) ]
+  use crate::data::FieldDefinition;
+  use base64::Engine as _;
   use std::path::PathBuf; // Removed `Path`
   // Removed strs_tools dependencies - using standard Rust string operations
   use url::Url;
@@ -53,6 +56,12 @@ pub enum Value
   /// **Requires feature**: `json_parser`
   #[ cfg( feature = "json_parser" ) ]
   Object( serde_json::Value ),
+  /// Binary data (`Kind::Bytes`), decoded from base64.
+  Bytes( Vec< u8 > ),
+  /// No value (`Kind::Nullable`).
+  Null,
+  /// A record's fields by name (`Kind::Record`); an optional field that wasn't given is absent.
+  Record( HashMap< String, Value > ),
 }
 
 impl Value
@@ -98,9 +107,11 @@ impl PartialEq for Value
       ( Self::DateTime( l ), Self::DateTime( r ) ) => l == r,
       ( Self::Pattern( l ), Self::Pattern( r ) ) => l.as_str() == r.as_str(),
       ( Self::List( l ), Self::List( r ) ) => l == r,
-      ( Self::Map( l ), Self::Map( r ) ) => l == r,
+      ( Self::Map( l ), Self::Map( r ) ) | ( Self::Record( l ), Self::Record( r ) ) => l == r,
       #[ cfg( feature = "json_parser" ) ]
       ( Self::Object( l ), Self::Object( r ) ) => l == r,
+      ( Self::Bytes( l ), Self::Bytes( r ) ) => l == r,
+      ( Self::Null, Self::Null ) => true,
       _ => false,
     }
   }
@@ -121,9 +132,11 @@ impl fmt::Display for Value
       Value::DateTime( dt ) => write!( f, "{}", dt.to_rfc3339() ),
       Value::Pattern( r ) => write!( f, "{}", r.as_str() ),
       Value::List( l ) => write!( f, "{l:?}" ),
-      Value::Map( m ) => write!( f, "{m:?}" ),
+      Value::Map( m ) | Value::Record( m ) => write!( f, "{m:?}" ),
       #[ cfg( feature = "json_parser" ) ]
       Value::Object( o ) => write!( f, "{o}" ),
+      Value::Bytes( bytes ) => f.write_str( &base64::engine::general_purpose::STANDARD.encode( bytes ) ),
+      Value::Null => f.write_str( "null" ),
     }
   }
 }
@@ -153,13 +166,50 @@ pub fn parse_value( input : &str, kind : &Kind ) -> Result< Value, TypeError >
     Kind::Url | Kind::DateTime | Kind::Pattern => parse_url_datetime_pattern_value( input, kind ),
     Kind::List( .. ) => parse_list_value( input, kind ),
     Kind::Map( .. ) => parse_map_value( input, kind ),
+    Kind::Bytes => base64::engine::general_purpose::STANDARD.decode( input.trim() ).map( Value::Bytes ).map_err( | error | TypeError
+    {
+      expected_kind : kind.clone(),
+      reason : format!( "expected standard, padded base64: {error}" ),
+    }),
+    Kind::Nullable( _ ) if input.trim() == "null" => Ok( Value::Null ),
+    Kind::Nullable( inner ) => parse_value( input, inner ),
+    Kind::Union( members ) => parse_union_value( input, kind, members ),
     #[ cfg( feature = "json_parser" ) ]
-    Kind::JsonString | Kind::Object => parse_json_value( input, kind ),
+    Kind::JsonString | Kind::Object | Kind::Record( _ ) => parse_json_value( input, kind ),
     #[ cfg( not( feature = "json_parser" ) ) ]
-    Kind::JsonString | Kind::Object => Err( TypeError {
+    Kind::JsonString | Kind::Object | Kind::Record( _ ) => Err( TypeError {
       expected_kind: kind.clone(),
       reason: "JSON support requires the 'json_parser' feature".to_string(),
     }),
+  }
+}
+
+/// A union's value is the first member's parse that succeeds.
+fn parse_union_value( input : &str, kind : &Kind, members : &[ Kind ] ) -> Result< Value, TypeError >
+{
+  let mut reasons = Vec::new();
+  for member in members
+  {
+    match parse_value( input, member )
+    {
+      Ok( value ) => return Ok( value ),
+      Err( error ) => reasons.push( format!( "not {member}: {}", error.reason ) ),
+    }
+  }
+  Err( TypeError { expected_kind : kind.clone(), reason : reasons.join( "; " ) } )
+}
+
+/// `true` for item kinds whose values are JSON objects, which a list takes as one JSON array
+/// (`[{...},{...}]`) rather than delimiter-separated text.
+#[ cfg( feature = "json_parser" ) ]
+fn takes_json_items( kind : &Kind ) -> bool
+{
+  match kind
+  {
+    Kind::Record( _ ) | Kind::Object => true,
+    Kind::Nullable( inner ) => takes_json_items( inner ),
+    Kind::Union( members ) => members.iter().any( takes_json_items ),
+    _ => false,
   }
 }
 
@@ -291,6 +341,16 @@ fn parse_list_value( input : &str, kind : &Kind ) -> Result< Value, TypeError >
   if input.is_empty() {
     return Ok(Value::List(Vec::new()));
   }
+  #[ cfg( feature = "json_parser" ) ]
+  if takes_json_items( item_kind ) && input.trim_start().starts_with( '[' )
+  {
+    let json = serde_json::from_str::< serde_json::Value >( input ).map_err( | error | TypeError
+    {
+      expected_kind : kind.clone(),
+      reason : format!( "Invalid JSON: {error}" ),
+    })?;
+    return json_to_value( &json, kind );
+  }
   let delimiter = delimiter_opt.unwrap_or(',');
   // Use standard Rust string splitting for better performance
   let parts: Vec<String> = input
@@ -390,8 +450,100 @@ fn parse_json_value( input : &str, kind : &Kind ) -> Result< Value, TypeError >
           })
       }
     }
+    Kind::Record( _ ) =>
+    {
+      let json = serde_json::from_str::< serde_json::Value >( input ).map_err( | error | TypeError
+      {
+        expected_kind : kind.clone(),
+        reason : format!( "Invalid JSON: {error}" ),
+      })?;
+      json_to_value( &json, kind )
+    }
     _ => unreachable!( "Called parse_json_value with non-JSON kind: {:?}", kind ),
   }
+}
+
+/// Names a JSON value's type, so mismatch messages never echo the value itself.
+#[ cfg( feature = "json_parser" ) ]
+fn json_type_name( json : &serde_json::Value ) -> &'static str
+{
+  match json
+  {
+    serde_json::Value::Null => "null",
+    serde_json::Value::Bool( _ ) => "a boolean",
+    serde_json::Value::Number( _ ) => "a number",
+    serde_json::Value::String( _ ) => "a string",
+    serde_json::Value::Array( _ ) => "an array",
+    serde_json::Value::Object( _ ) => "an object",
+  }
+}
+
+/// Converts a parsed JSON value to the `Value` of `kind`, recursing through lists, maps,
+/// records, nullables and unions. A JSON string standing for a scalar (a path, a URL, an
+/// enum choice, base64 bytes) is parsed exactly as argument text is.
+#[ cfg( feature = "json_parser" ) ]
+fn json_to_value( json : &serde_json::Value, kind : &Kind ) -> Result< Value, TypeError >
+{
+  use serde_json::Value as Json;
+
+  let mismatch = || TypeError { expected_kind : kind.clone(), reason : format!( "expected {kind}, found {}", json_type_name( json ) ) };
+  match ( kind, json )
+  {
+    ( Kind::Nullable( _ ), Json::Null ) => Ok( Value::Null ),
+    ( Kind::Nullable( inner ), _ ) => json_to_value( json, inner ),
+    ( Kind::Union( members ), _ ) => members.iter().find_map( | member | json_to_value( json, member ).ok() ).ok_or_else( mismatch ),
+    ( Kind::Integer, Json::Number( number ) ) => number.as_i64().map( Value::Integer ).ok_or_else( mismatch ),
+    ( Kind::Float, Json::Number( number ) ) => number.as_f64().map( Value::Float ).ok_or_else( mismatch ),
+    ( Kind::Boolean, Json::Bool( flag ) ) => Ok( Value::Boolean( *flag ) ),
+    ( Kind::JsonString, _ ) => Ok( Value::JsonString( json.to_string() ) ),
+    ( Kind::Object, Json::Object( _ ) ) => Ok( Value::Object( json.clone() ) ),
+    ( Kind::List( item, _ ), Json::Array( elements ) ) => elements.iter()
+      .map( | element | json_to_value( element, item ) )
+      .collect::< Result< Vec< _ >, _ > >()
+      .map( Value::List ),
+    ( Kind::Map( _, value_kind, .. ), Json::Object( entries ) ) => entries.iter()
+      .map( | ( key, entry ) | json_to_value( entry, value_kind ).map( | value | ( key.clone(), value ) ) )
+      .collect::< Result< HashMap< _, _ >, _ > >()
+      .map( Value::Map ),
+    ( Kind::Record( fields ), Json::Object( entries ) ) => record_from_json( fields, entries, kind ),
+    ( Kind::String | Kind::Path | Kind::File | Kind::Directory | Kind::Url | Kind::DateTime | Kind::Pattern | Kind::Enum( _ ) | Kind::Bytes, Json::String( text ) ) =>
+      parse_value( text, kind ),
+    _ => Err( mismatch() ),
+  }
+}
+
+/// Builds a record from a JSON object: every required field present, no undeclared field,
+/// each value of its field's kind. A sensitive field's problem never shows its value.
+#[ cfg( feature = "json_parser" ) ]
+fn record_from_json( fields : &[ FieldDefinition ], entries : &serde_json::Map< String, serde_json::Value >, kind : &Kind ) -> Result< Value, TypeError >
+{
+  let error = | reason : String | TypeError { expected_kind : kind.clone(), reason };
+  if let Some( undeclared ) = entries.keys().find( | key | !fields.iter().any( | field | &field.name == *key ) )
+  {
+    return Err( error( format!( "field '{undeclared}' isn't part of the record" ) ) );
+  }
+  let mut record = HashMap::new();
+  for field in fields
+  {
+    match entries.get( &field.name )
+    {
+      None | Some( serde_json::Value::Null ) if field.optional => {},
+      None => return Err( error( format!( "required field '{}' is missing", field.name ) ) ),
+      Some( entry ) =>
+      {
+        let value = json_to_value( entry, &field.kind ).map_err( | problem | error( if field.sensitive
+        {
+          format!( "field '{}' isn't a valid {} (value redacted — sensitive field)", field.name, field.kind )
+        }
+        else
+        {
+          format!( "field '{}': {}", field.name, problem.reason )
+        }))?;
+        record.insert( field.name.clone(), value );
+      },
+    }
+  }
+  Ok( Value::Record( record ) )
 }
 
 }

@@ -17,7 +17,7 @@
 //! - `integration/end_to_end.rs` - Complete execution workflows
 
 
-use unilang::data::{ ArgumentDefinition, CommandDefinition, Kind, ArgumentAttributes, OutputData, OutputFieldDefinition, OutputSchema };
+use unilang::data::{ ArgumentDefinition, CommandDefinition, Kind, ArgumentAttributes, OutputData, FieldDefinition, OutputSchema };
 use unilang::registry::CommandRegistry;
 use unilang::semantic::{ SemanticAnalyzer, VerifiedCommand };
 use unilang::interpreter::{ ExecutionContext, Interpreter };
@@ -374,11 +374,11 @@ fn test_execution_performance()
 fn test_execution_output_formats()
 {
   let mut registry = CommandRegistry::new();
-  let cmd = create_test_command( ".format" ).with_output_schema( OutputSchema::new( Kind::Object ).with_fields( vec!
+  let cmd = create_test_command( ".format" ).with_output_schema( OutputSchema::new( Kind::Record( vec!
   [
-    OutputFieldDefinition::new( "message", Kind::String ),
-    OutputFieldDefinition::new( "status", Kind::String ),
-  ]));
+    FieldDefinition::new( "message", Kind::String ),
+    FieldDefinition::new( "status", Kind::String ),
+  ])));
 
   let format_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
     Ok( OutputData {

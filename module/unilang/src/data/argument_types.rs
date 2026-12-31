@@ -1,11 +1,10 @@
 //! Argument type definitions and validation
 //!
-//! Provides type-safe argument definition structures including ArgumentAttributes,
-//! ArgumentDefinition, Kind enum for type specification, and ValidationRule for
-//! runtime validation constraints.
+//! Provides type-safe argument definition structures: `ArgumentAttributes` and
+//! `ArgumentDefinition`, typed by `Kind` and constrained by `ValidationRule`s.
 
-use crate::error::Error;
 use super::kind::Kind;
+use super::validation_rule::ValidationRule;
 
   ///
   /// Holds attributes and configuration for a specific argument within a command.
@@ -248,83 +247,5 @@ use super::kind::Kind;
     {
       self.attributes.interactive = interactive;
       self
-    }
-  }
-
-  /// Validation rule for argument values.
-  #[ derive( Debug, Clone, PartialEq, serde::Serialize ) ]
-  pub enum ValidationRule
-  {
-    /// Minimum value for numeric types.
-    Min( f64 ),
-    /// Maximum value for numeric types.
-    Max( f64 ),
-    /// Minimum length for string types.
-    MinLength( usize ),
-    /// Maximum length for string types.
-    MaxLength( usize ),
-    /// Pattern that string values must match.
-    Pattern( String ),
-    /// Minimum number of items for collection types.
-    MinItems( usize ),
-  }
-
-  impl core::str::FromStr for ValidationRule
-  {
-    type Err = Error;
-
-    fn from_str( s : &str ) -> Result< Self, Self::Err >
-    {
-      let s = s.trim();
-      if s.starts_with( "min:" )
-      {
-        let value_str = s.strip_prefix( "min:" ).unwrap();
-        let value : f64 = value_str.parse().map_err( | e | Error::Registration( format!( "Invalid min value: {e}" ) ) )?;
-        Ok( ValidationRule::Min( value ) )
-      }
-      else if s.starts_with( "max:" )
-      {
-        let value_str = s.strip_prefix( "max:" ).unwrap();
-        let value : f64 = value_str.parse().map_err( | e | Error::Registration( format!( "Invalid max value: {e}" ) ) )?;
-        Ok( ValidationRule::Max( value ) )
-      }
-      else if s.starts_with( "minlength:" )
-      {
-        let value_str = s.strip_prefix( "minlength:" ).unwrap();
-        let value : usize = value_str.parse().map_err( | e | Error::Registration( format!( "Invalid minlength value: {e}" ) ) )?;
-        Ok( ValidationRule::MinLength( value ) )
-      }
-      else if s.starts_with( "maxlength:" )
-      {
-        let value_str = s.strip_prefix( "maxlength:" ).unwrap();
-        let value : usize = value_str.parse().map_err( | e | Error::Registration( format!( "Invalid maxlength value: {e}" ) ) )?;
-        Ok( ValidationRule::MaxLength( value ) )
-      }
-      else if s.starts_with( "pattern:" )
-      {
-        let pattern = s.strip_prefix( "pattern:" ).unwrap();
-        Ok( ValidationRule::Pattern( pattern.to_string() ) )
-      }
-      else if s.starts_with( "minitems:" )
-      {
-        let value_str = s.strip_prefix( "minitems:" ).unwrap();
-        let value : usize = value_str.parse().map_err( | e | Error::Registration( format!( "Invalid minitems value: {e}" ) ) )?;
-        Ok( ValidationRule::MinItems( value ) )
-      }
-      else
-      {
-        Err( Error::Registration( format!( "Unknown validation rule: {s}" ) ) )
-      }
-    }
-  }
-
-  impl< 'de > serde::Deserialize< 'de > for ValidationRule
-  {
-    fn deserialize< D >( deserializer : D ) -> Result< Self, D::Error >
-    where
-      D : serde::Deserializer< 'de >,
-    {
-      let s = String::deserialize( deserializer )?;
-      s.parse().map_err( serde::de::Error::custom )
     }
   }

@@ -57,3 +57,5 @@ auto-generated snapshots of expected compiler error output.
 | 30_derive_field_without_output_value_fails.stderr | snapshot | Expected error for T30 |
 | 31_help_param_fails.rs | compile_fail | Parameter named `help` produces error |
 | 31_help_param_fails.stderr | snapshot | Expected error for T31 |
+| 32_derive_unknown_output_option_fails.rs | compile_fail | Unknown `#[ output( ... ) ]` option produces error |
+| 32_derive_unknown_output_option_fails.stderr | snapshot | Expected error for T32 |

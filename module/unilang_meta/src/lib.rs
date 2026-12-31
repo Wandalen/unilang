@@ -404,6 +404,28 @@ mod impl_core
       .join( " " )
   }
 
+  /// Reads a field's `#[ output( sensitive ) ]`; any other `output` option is an error.
+  fn output_field_sensitive( attrs : &[ syn::Attribute ] ) -> macro_tools::Result< bool >
+  {
+    let mut sensitive = false;
+    for attr in attrs.iter().filter( | attr | attr.path().is_ident( "output" ) )
+    {
+      attr.parse_nested_meta( | meta |
+      {
+        if meta.path.is_ident( "sensitive" )
+        {
+          sensitive = true;
+          Ok( () )
+        }
+        else
+        {
+          Err( meta.error( "unknown output option; the one option is `sensitive`" ) )
+        }
+      })?;
+    }
+    Ok( sensitive )
+  }
+
   pub fn command_output_impl( input : proc_macro2::TokenStream ) -> macro_tools::Result< proc_macro2::TokenStream >
   {
     let item : syn::DeriveInput = syn::parse2( input )?;
@@ -439,11 +461,13 @@ mod impl_core
       let field_ty = &field.ty;
       let name_lit = syn::LitStr::new( &field_name, field_ident.span() );
       let doc_lit = syn::LitStr::new( &doc_text( &field.attrs ), field_ident.span() );
+      let sensitive = output_field_sensitive( &field.attrs )?;
       field_defs.push( qt!
       {
-        ::unilang::data::OutputFieldDefinition::new( #name_lit, < #field_ty as ::unilang::data::OutputValue >::output_kind() )
+        ::unilang::data::FieldDefinition::new( #name_lit, < #field_ty as ::unilang::data::OutputValue >::output_kind() )
           .with_description( #doc_lit )
           .with_optional( < #field_ty as ::unilang::data::OutputValue >::is_optional() )
+          .with_sensitive( #sensitive )
       });
       // Field names are Rust identifiers, so the JSON key needs no escaping.
       let key_lit = syn::LitStr::new( &format!( "{}\"{}\":", if index == 0 { "" } else { "," }, field_name ), field_ident.span() );
@@ -459,14 +483,28 @@ mod impl_core
     {
       impl ::unilang::data::OutputValue for #ident
       {
+        /// The record, every field named. A record that contains itself (a tree) can't be
+        /// spelled out by value, so its nested occurrences are an undescribed `Object`.
         fn output_kind() -> ::unilang::data::Kind
         {
-          ::unilang::data::Kind::Object
-        }
-
-        fn record_fields() -> ::std::vec::Vec< ::unilang::data::OutputFieldDefinition >
-        {
-          ::std::vec![ #( #field_defs ),* ]
+          ::std::thread_local!
+          {
+            static DESCRIBING : ::core::cell::Cell< bool > = const { ::core::cell::Cell::new( false ) };
+          }
+          struct Done;
+          impl ::core::ops::Drop for Done
+          {
+            fn drop( &mut self )
+            {
+              DESCRIBING.with( | describing | describing.set( false ) );
+            }
+          }
+          if DESCRIBING.with( | describing | describing.replace( true ) )
+          {
+            return ::unilang::data::Kind::Object;
+          }
+          let _done = Done;
+          ::unilang::data::Kind::Record( ::std::vec![ #( #field_defs ),* ] )
         }
 
         fn write_json( &self, out : &mut ::std::string::String )
@@ -481,9 +519,8 @@ mod impl_core
       {
         fn output_schema() -> ::unilang::data::OutputSchema
         {
-          ::unilang::data::OutputSchema::new( ::unilang::data::Kind::Object )
+          ::unilang::data::OutputSchema::new( < Self as ::unilang::data::OutputValue >::output_kind() )
             .with_description( #struct_doc_lit )
-            .with_fields( < Self as ::unilang::data::OutputValue >::record_fields() )
         }
 
         fn into_output( self ) -> ::unilang::data::OutputData
@@ -500,11 +537,14 @@ mod impl_core
 ///
 /// Derives `unilang::data::CommandOutput` and `unilang::data::OutputValue` for a record.
 ///
-/// The struct becomes a `Kind::Object` output schema with one field per struct field, in
+/// The struct becomes a `Kind::Record` output schema with one field per struct field, in
 /// declaration order: the field's name (without `r#`), its kind from the field type's
-/// `OutputValue` impl, its `///` comment as the description, and `optional` when the type
-/// is `Option< T >`. The struct's own `///` comment becomes the schema's description. Values
-/// are written as a JSON object with format `"json"`; a `None` field is written as `null`.
+/// `OutputValue` impl, its `///` comment as the description, `optional` when the type is
+/// `Option< T >`, and `sensitive` when the field carries `#[ output( sensitive ) ]`. A field
+/// that is itself a derived record is described all the way down; a record that contains
+/// itself describes its nested occurrences as `Object`. The struct's own `///` comment
+/// becomes the schema's description. Values are written as a JSON object with format
+/// `"json"`; a `None` field is written as `null`.
 ///
 /// Only non-generic structs with at least one named field are accepted. Every field type
 /// must implement `unilang::data::OutputValue`: `String`, `&'static str`, the integer
@@ -528,11 +568,11 @@ mod impl_core
 /// {
 ///   vec![ Target { name : "app".into(), size : Some( 1024 ) } ]
 /// }
-/// // .targets declares List(Object) { name: String, size: Integer? } and returns
+/// // .targets declares List(Record(name:String,size?:Integer)) and returns
 /// // [{"name":"app","size":1024}] as "json".
 /// ```
 #[ cfg( feature = "enabled" ) ]
-#[ proc_macro_derive( CommandOutput ) ]
+#[ proc_macro_derive( CommandOutput, attributes( output ) ) ]
 pub fn derive_command_output( input : proc_macro::TokenStream ) -> proc_macro::TokenStream
 {
   match impl_core::command_output_impl( input.into() )

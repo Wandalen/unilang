@@ -173,6 +173,9 @@ fn main() -> Result< (), unilang::error::Error >
         Value::Map( map ) => println!( "  {name}: {map:?} (Map)" ),
         Value::JsonString( json ) => println!( "  {name}: {json} (JsonString)" ),
         Value::Object( obj ) => println!( "  {name}: {obj:?} (Object)" ),
+        Value::Record( fields ) => println!( "  {name}: {fields:?} (Record)" ),
+        Value::Bytes( bytes ) => println!( "  {name}: {} bytes (Bytes)", bytes.len() ),
+        Value::Null => println!( "  {name}: null (Null)" ),
       }
     }
 

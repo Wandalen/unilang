@@ -1,74 +1,69 @@
 //! Output schema definitions
 //!
-//! Provides `OutputSchema` and `OutputFieldDefinition`, describing the shape of a
-//! command's successful result the same way `ArgumentDefinition` describes its inputs.
-//! See `docs/invariant/007_kind_description_language.md` for the `Kind` grammar both
-//! input and output descriptions share.
+//! Provides `OutputSchema`, describing the shape of a command's successful result the same
+//! way `ArgumentDefinition` describes its inputs. Both use the one `Kind` language
+//! (`docs/invariant/007_kind_description_language.md`); a record's fields are
+//! `FieldDefinition`s inside its `Kind::Record`.
 
-use super::kind::Kind;
+use super::kind::{ Kind, FieldDefinition, is_false };
 
   ///
   /// Describes the shape of a command's successful result.
   ///
-  /// Three interpretations, selected by `kind` alone (`fields` is read only in the
-  /// two record-shaped cases; it is always empty otherwise):
-  ///
-  /// | `kind` | `fields` | Meaning |
-  /// |---|---|---|
-  /// | anything except `Object` or `List(Object, _)` | empty | Bare scalar/collection result (e.g. a single integer) |
-  /// | `Kind::Object` | populated | A single named record |
-  /// | `Kind::List(Box::new(Kind::Object), _)` | populated | A list whose items each have this shape — e.g. `.projects`-style "one row per X" results |
-  ///
-  /// In the list case, `fields` describes one *item*, not the list itself — there is
-  /// no separate item-count or list-level metadata. Nesting stops there deliberately:
-  /// a field's own `kind` can itself be `Object`/`List(Object, _)`, but `OutputFieldDefinition`
-  /// has no `fields` of its own to describe a nested record's shape (YAGNI until a
-  /// concrete need for two-level nesting exists; the escape hatch is `Kind::JsonString`/
-  /// `Kind::Object`'s existing permissive fallback — see `docs/invariant/007_kind_description_language.md`).
+  /// `kind` is the whole description: a scalar (`Integer`), one record
+  /// (`Record(id:Integer,name:String)`), a list of records (`List(Record(...))`), records
+  /// nested in records — anything the `Kind` language nests. A record's fields keep their
+  /// descriptions and flags in the `FieldDefinition`s inside `kind`.
   ///
   /// Every `CommandDefinition` carries one: the field isn't an `Option` (FR-SCHEMA-1,
-  /// `docs/invariant/008_mandatory_output_schema.md`). `fields` must agree with `kind`
-  /// (`Kind::output_fields_error`, checked at registration and at build time), and
+  /// `docs/invariant/008_mandatory_output_schema.md`). `kind` must pass
+  /// `Kind::output_kind_error` (checked at registration and at build time), and
   /// `check_output()` compares an actual `OutputData` with the declaration.
   ///
-  /// In YAML/JSON only `kind` is required; `fields` and `description` default to empty:
+  /// In YAML/JSON only `kind` is required. A record can be spelled out under `fields:`, with
+  /// `Object` standing where it goes in `kind`; a field holding a record does the same:
   ///
   /// ```yaml
   /// output_schema:
-  ///   kind: String
+  ///   kind: List(Object)
+  ///   description: One row per repository
+  ///   fields:
+  ///     - name: name
+  ///       kind: String
+  ///     - name: owner
+  ///       kind: Object
+  ///       fields:
+  ///         - name: login
+  ///           kind: String
   /// ```
   ///
   /// # Design Note: Not `ArgumentDefinition`
   ///
-  /// `OutputSchema`/`OutputFieldDefinition` are deliberately separate types from
-  /// `ArgumentDefinition`, not a reuse of it. An output field has no CLI binding,
-  /// no aliases, and no `ArgumentAttributes` (optional/multiple/sensitive/interactive
-  /// are all about how CLI *input* behaves) — carrying those always-empty fields
-  /// forward just to avoid one new type would be worse for API clarity, not better.
+  /// An output field is a `FieldDefinition`, deliberately not an `ArgumentDefinition`. An
+  /// output field has no CLI binding, no aliases, and no `ArgumentAttributes`
+  /// (multiple/interactive/default are all about how CLI *input* behaves) — carrying those
+  /// always-empty fields forward just to avoid one type would be worse for API clarity.
   ///
-  #[ derive( Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize ) ]
+  #[ derive( Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize ) ]
+  #[ serde( try_from = "DescribedOutput", into = "DescribedOutput" ) ]
   pub struct OutputSchema
   {
-    /// The overall shape of the result — see the struct-level doc for the three
-    /// `kind`/`fields` interpretations (bare value, single record, list of records).
+    /// The result's shape — see the struct-level doc.
     pub kind : Kind,
-    /// Named fields describing one record: the record itself when `kind` is
-    /// `Kind::Object`, or one list item when `kind` is `Kind::List(Box::new(Kind::Object), _)`.
-    /// Empty for a bare scalar/collection result.
-    #[ serde( default ) ]
-    pub fields : Vec< OutputFieldDefinition >,
     /// A human-readable description of the result as a whole.
-    #[ serde( default ) ]
     pub description : String,
+    /// When `true`, the whole result is a secret (a token, a password): hosts keep it out of
+    /// logs and transcripts. A record's fields carry their own flag.
+    pub sensitive : bool,
   }
 
   impl OutputSchema
   {
-    /// Creates a bare scalar output schema (empty `fields`, empty `description`).
+    /// Creates a schema for `kind` with an empty description, not sensitive.
     #[ must_use ]
     pub fn new( kind : Kind ) -> Self
     {
-      Self { kind, fields : Vec::new(), description : String::new() }
+      Self { kind, description : String::new(), sensitive : false }
     }
 
     /// Sets the description (fluent API).
@@ -79,33 +74,22 @@ use super::kind::Kind;
       self
     }
 
-    /// Sets the fields, implying a record-shaped result — a single record when
-    /// `kind` is `Kind::Object`, or each list item's shape when `kind` is
-    /// `Kind::List(Box::new(Kind::Object), _)` (fluent API).
+    /// Marks the whole result sensitive (fluent API).
     #[ must_use ]
-    pub fn with_fields( mut self, fields : Vec< OutputFieldDefinition > ) -> Self
+    pub fn with_sensitive( mut self, sensitive : bool ) -> Self
     {
-      self.fields = fields;
+      self.sensitive = sensitive;
       self
     }
 
-    /// `true` when `other` promises consumers the same output: same `kind`, and the same
-    /// fields by name with the same kind and optionality. Descriptions and field order are
-    /// ignored — neither changes what a consumer receives. Used to bind a typed routine to
-    /// a separately declared schema (FR-REG-14).
+    /// `true` when `other` promises consumers the same output (`Kind::has_same_shape`, and
+    /// the same sensitivity). Descriptions and field order are ignored — neither changes
+    /// what a consumer receives. Used to bind a typed routine to a separately declared
+    /// schema (FR-REG-14).
     #[ must_use ]
     pub( crate ) fn has_same_shape( &self, other : &OutputSchema ) -> bool
     {
-      let covers = | left : &[ OutputFieldDefinition ], right : &[ OutputFieldDefinition ] |
-      {
-        left.iter().all( | field |
-        {
-          right.iter().any( | candidate |
-            candidate.name == field.name && candidate.kind == field.kind && candidate.optional == field.optional
-          )
-        })
-      };
-      self.kind == other.kind && covers( &self.fields, &other.fields ) && covers( &other.fields, &self.fields )
+      self.sensitive == other.sensitive && self.kind.has_same_shape( &other.kind )
     }
   }
 
@@ -118,47 +102,36 @@ use super::kind::Kind;
     }
   }
 
-  ///
-  /// Describes one named field of a record-shaped `OutputSchema`.
-  ///
-  #[ derive( Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize ) ]
-  pub struct OutputFieldDefinition
+  /// An `OutputSchema` as YAML/JSON holds it: `kind` as text, with one record in it
+  /// optionally spelled out under `fields` (`Kind::with_record_fields`).
+  #[ derive( serde::Serialize, serde::Deserialize ) ]
+  struct DescribedOutput
   {
-    /// The field's name.
-    pub name : String,
-    /// The field's data type.
-    pub kind : Kind,
-    /// A human-readable description of the field.
-    #[ serde( default ) ]
-    pub description : String,
-    /// When `true`, the field may be absent from a given result.
-    /// `false` (the default) means the field is required in the generated schema.
-    #[ serde( default ) ]
-    pub optional : bool,
+    kind : Kind,
+    #[ serde( default, skip_serializing_if = "Vec::is_empty" ) ]
+    fields : Vec< FieldDefinition >,
+    #[ serde( default, skip_serializing_if = "String::is_empty" ) ]
+    description : String,
+    #[ serde( default, skip_serializing_if = "is_false" ) ]
+    sensitive : bool,
   }
 
-  impl OutputFieldDefinition
+  impl TryFrom< DescribedOutput > for OutputSchema
   {
-    /// Creates a new, required output field with an empty description.
-    #[ must_use ]
-    pub fn new( name : impl Into< String >, kind : Kind ) -> Self
-    {
-      Self { name : name.into(), kind, description : String::new(), optional : false }
-    }
+    type Error = String;
 
-    /// Sets the description (fluent API).
-    #[ must_use ]
-    pub fn with_description( mut self, description : impl Into< String > ) -> Self
+    fn try_from( described : DescribedOutput ) -> Result< Self, Self::Error >
     {
-      self.description = description.into();
-      self
+      let DescribedOutput { kind, fields, description, sensitive } = described;
+      Ok( Self { kind : kind.with_record_fields( fields )?, description, sensitive } )
     }
+  }
 
-    /// Marks the field optional (fluent API).
-    #[ must_use ]
-    pub fn with_optional( mut self, optional : bool ) -> Self
+  impl From< OutputSchema > for DescribedOutput
+  {
+    fn from( schema : OutputSchema ) -> Self
     {
-      self.optional = optional;
-      self
+      let ( kind, fields ) = schema.kind.split_record_fields();
+      Self { kind, fields, description : schema.description, sensitive : schema.sensitive }
     }
   }

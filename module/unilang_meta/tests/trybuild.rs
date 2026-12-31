@@ -35,6 +35,7 @@
 //! | T29 | ui/29_derive_on_empty_struct_fails.rs   | compile_fail | `#[derive( CommandOutput )]` on a struct with no fields |
 //! | T30 | ui/30_derive_field_without_output_value_fails.rs | compile_fail | Field type without an `OutputValue` impl |
 //! | T31 | ui/31_help_param_fails.rs               | compile_fail | Parameter named `help`, which every command already accepts |
+//! | T32 | ui/32_derive_unknown_output_option_fails.rs | compile_fail | `#[ output( ... ) ]` option other than `sensitive` |
 
 #[ test ]
 fn ui_tests()
@@ -71,4 +72,5 @@ fn ui_tests()
   t.compile_fail( "tests/ui/29_derive_on_empty_struct_fails.rs" );
   t.compile_fail( "tests/ui/30_derive_field_without_output_value_fails.rs" );
   t.compile_fail( "tests/ui/31_help_param_fails.rs" );
+  t.compile_fail( "tests/ui/32_derive_unknown_output_option_fails.rs" );
 }

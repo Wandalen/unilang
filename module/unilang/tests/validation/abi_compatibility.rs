@@ -123,7 +123,8 @@ mod tests {
     .expect("Failed to execute cargo test");
 
   assert!(build_result.status.success(),
-    "Cross-crate ABI compatibility test should pass");
+    "Cross-crate ABI compatibility test should pass; cargo said:\n{}",
+    String::from_utf8_lossy(&build_result.stderr));
 
   println!("✅ Validation V4 PASSED: Cross-crate type compatibility verified");
 }

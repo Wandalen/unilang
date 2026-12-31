@@ -5,7 +5,7 @@
 //! interactions and data flow through multiple system layers.
 
 
-use unilang::data::{ ArgumentDefinition, CommandDefinition, Kind, ArgumentAttributes, OutputFieldDefinition, OutputSchema };
+use unilang::data::{ ArgumentDefinition, CommandDefinition, Kind, ArgumentAttributes, FieldDefinition, OutputSchema };
 use unilang::registry::CommandRegistry;
 use unilang::semantic::{ SemanticAnalyzer, VerifiedCommand };
 use unilang::interpreter::{ ExecutionContext, Interpreter };
@@ -45,7 +45,7 @@ fn test_complete_command_processing_pipeline()
         tags : vec![ "processing".to_string() ],
       },
     ])
-    .output_schema( OutputSchema::new( Kind::Object ).with_fields( vec![ OutputFieldDefinition::new( "processed", Kind::String ) ] ) )
+    .output_schema( OutputSchema::new( Kind::Record( vec![ FieldDefinition::new( "processed", Kind::String ) ] ) ) )
     .end();
 
   // Integration test routine that demonstrates data processing

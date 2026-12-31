@@ -26,11 +26,11 @@
 //! `unilang` can't depend on `unilang_meta` (that would be a dependency cycle), so the derive
 //! itself is tested in `unilang_meta`.
 
-use unilang::data::{ CommandDefinition, CommandOutput, Kind, OutputData, OutputFieldDefinition, OutputSchema, OutputValue };
+use unilang::data::{ CommandDefinition, CommandOutput, FieldDefinition, Kind, OutputData, OutputSchema, OutputValue };
 use unilang::error::Error;
 use unilang::pipeline::Pipeline;
 use unilang::registry::{ CommandRegistry, StaticCommandRegistry };
-use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap, StaticKind, StaticOutputFieldDefinition, StaticOutputSchema };
+use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap, StaticFieldDefinition, StaticKind, StaticOutputSchema };
 
 struct Report
 {
@@ -42,12 +42,7 @@ impl OutputValue for Report
 {
   fn output_kind() -> Kind
   {
-    Kind::Object
-  }
-
-  fn record_fields() -> Vec< OutputFieldDefinition >
-  {
-    vec![ OutputFieldDefinition::new( "name", Kind::String ), OutputFieldDefinition::new( "count", Kind::Integer ) ]
+    Kind::Record( vec![ FieldDefinition::new( "name", Kind::String ), FieldDefinition::new( "count", Kind::Integer ) ] )
   }
 
   fn write_json( &self, out : &mut String )
@@ -64,7 +59,7 @@ impl CommandOutput for Report
 {
   fn output_schema() -> OutputSchema
   {
-    OutputSchema::new( Kind::Object ).with_fields( < Self as OutputValue >::record_fields() )
+    OutputSchema::new( < Self as OutputValue >::output_kind() )
   }
 
   fn into_output( self ) -> OutputData
@@ -97,7 +92,7 @@ fn assert_mismatch( result : Result< (), Error >, command : &str, declared : &st
   let message = error.to_string();
   assert!( message.contains( command ), "message must name {command}, got: {message}" );
   assert!( message.contains( declared ), "message must show the declared schema {declared}, got: {message}" );
-  assert!( message.contains( "'Object' { name: String, count: Integer }" ), "message must show the routine's schema, got: {message}" );
+  assert!( message.contains( "'Record(name:String,count:Integer)'" ), "message must show the routine's schema, got: {message}" );
 }
 
 /// FT-30: on `CommandRegistry`, a matching typed routine binds (with its help companion) and
@@ -113,12 +108,12 @@ fn dynamic_registry_binds_matching_and_rejects_contradicting_routines()
   assert!( registry.command( ".report.help" ).is_some(), "the help companion is generated, as with register_with_routine()" );
 
   assert_mismatch( registry.register_typed( &definition( ".drift", OutputSchema::new( Kind::String ) ), report_routine ), ".drift", "'String'" );
-  let renamed = OutputSchema::new( Kind::Object ).with_fields( vec!
+  let renamed = OutputSchema::new( Kind::Record( vec!
   [
-    OutputFieldDefinition::new( "title", Kind::String ),
-    OutputFieldDefinition::new( "count", Kind::Integer ),
-  ]);
-  assert_mismatch( registry.register_typed( &definition( ".renamed", renamed ), report_routine ), ".renamed", "'Object' { title: String, count: Integer }" );
+    FieldDefinition::new( "title", Kind::String ),
+    FieldDefinition::new( "count", Kind::Integer ),
+  ]));
+  assert_mismatch( registry.register_typed( &definition( ".renamed", renamed ), report_routine ), ".renamed", "'Record(title:String,count:Integer)'" );
   for rejected in [ ".drift", ".renamed", ".drift.help", ".renamed.help" ]
   {
     assert!( registry.command( rejected ).is_none(), "{rejected} must stay unregistered" );
@@ -138,32 +133,38 @@ fn dynamic_registry_binds_matching_and_rejects_contradicting_routines()
 #[ test ]
 fn comparison_ignores_descriptions_and_order()
 {
-  let reordered = OutputSchema::new( Kind::Object )
-    .with_description( "One report" )
-    .with_fields( vec!
-    [
-      OutputFieldDefinition::new( "count", Kind::Integer ).with_description( "How many" ),
-      OutputFieldDefinition::new( "name", Kind::String ).with_description( "Which one" ),
-    ]);
+  let reordered = OutputSchema::new( Kind::Record( vec!
+  [
+    FieldDefinition::new( "count", Kind::Integer ).with_description( "How many" ),
+    FieldDefinition::new( "name", Kind::String ).with_description( "Which one" ),
+  ]))
+    .with_description( "One report" );
   let mut registry = CommandRegistry::new();
   registry.register_typed( &definition( ".reordered", reordered ), report_routine ).expect( "same shape, different order and descriptions" );
 
-  let optional_count = OutputSchema::new( Kind::Object ).with_fields( vec!
+  let optional_count = OutputSchema::new( Kind::Record( vec!
   [
-    OutputFieldDefinition::new( "name", Kind::String ),
-    OutputFieldDefinition::new( "count", Kind::Integer ).with_optional( true ),
-  ]);
+    FieldDefinition::new( "name", Kind::String ),
+    FieldDefinition::new( "count", Kind::Integer ).with_optional( true ),
+  ]));
   assert!( registry.register_typed( &definition( ".optional", optional_count ), report_routine ).is_err(), "optionality is part of the shape" );
+
+  let sensitive_name = OutputSchema::new( Kind::Record( vec!
+  [
+    FieldDefinition::new( "name", Kind::String ).with_sensitive( true ),
+    FieldDefinition::new( "count", Kind::Integer ),
+  ]));
+  assert!( registry.register_typed( &definition( ".sensitive", sensitive_name ), report_routine ).is_err(), "sensitivity is part of the shape" );
 }
 
-const REPORT_FIELDS : &[ StaticOutputFieldDefinition ] = &[
-  StaticOutputFieldDefinition::new( "name", StaticKind::String ),
-  StaticOutputFieldDefinition::new( "count", StaticKind::Integer ),
+const REPORT_FIELDS : &[ StaticFieldDefinition ] = &[
+  StaticFieldDefinition::new( "name", StaticKind::String ),
+  StaticFieldDefinition::new( "count", StaticKind::Integer ),
 ];
 
 const PHF_COMMANDS : phf::Map< &'static str, &'static StaticCommandDefinition > = phf::phf_map!
 {
-  ".stat_report" => &StaticCommandDefinition::new( ".stat_report", "", "Report from the PHF map", StaticOutputSchema::new( StaticKind::Object ).with_fields( REPORT_FIELDS ) ),
+  ".stat_report" => &StaticCommandDefinition::new( ".stat_report", "", "Report from the PHF map", StaticOutputSchema::new( StaticKind::Record( REPORT_FIELDS ) ) ),
   ".stat_drift" => &StaticCommandDefinition::new( ".stat_drift", "", "Declares text in the PHF map", StaticOutputSchema::new( StaticKind::String ) ),
 };
 

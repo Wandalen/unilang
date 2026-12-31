@@ -51,8 +51,8 @@ pub fn compute_full_name( namespace : &str, name : &str ) -> String
 /// Deserializes into the runtime's own `OutputSchema` (`src/data/output_schema.rs`, compiled
 /// into the build script), so a build-time schema is accepted or rejected exactly as a
 /// runtime-loaded one: absent or `null` is an error, every `kind` must parse with `Kind`'s
-/// grammar (nothing silently becomes `String`), and the fields must fit the kind
-/// (`Kind::output_fields_error`). `full_name` is used only in error messages.
+/// grammar (nothing silently becomes `String`), and the kind must describe its records
+/// (`Kind::output_kind_error`). `full_name` is used only in error messages.
 pub fn parse_output_schema( full_name : &str, schema_value : &serde_yaml_ng::Value ) -> Result< crate::output_schema::OutputSchema, String >
 {
   if schema_value.is_null()
@@ -65,12 +65,61 @@ pub fn parse_output_schema( full_name : &str, schema_value : &serde_yaml_ng::Val
   let schema : crate::output_schema::OutputSchema = serde_yaml_ng::from_value( schema_value.clone() )
     .map_err( | e | format!( "Command '{full_name}' has an invalid output_schema: {e}" ) )?;
 
-  let field_names : Vec< &str > = schema.fields.iter().map( | field | field.name.as_str() ).collect();
-  match schema.kind.output_fields_error( &field_names )
+  match schema.kind.output_kind_error()
   {
     Some( problem ) => Err( format!( "Command '{full_name}' has a malformed output_schema: {problem}" ) ),
     None => Ok( schema ),
   }
+}
+
+/// An argument's kind, validation rules and default, read as the runtime loader reads them.
+pub struct ParsedArgument
+{
+  pub kind : crate::kind::Kind,
+  pub validation_rules : Vec< crate::validation_rule::ValidationRule >,
+  pub default : Option< String >,
+}
+
+// Fix(BUG-123): argument kinds, validation rules and defaults go through the runtime's own
+// `Kind`/`ValidationRule` parsers and serde's string reading, and anything they reject fails
+// the build.
+// Root cause: the build script mapped kind text through an 11-keyword table that turned every
+// other kind into `StaticKind::String`, never parsed validation rules, and read a default only
+// when YAML typed it as a string.
+// Pitfall: a second, hand-written reader for manifest data drifts from the runtime one in
+// silence; compile the runtime's parser in instead (`#[path]` modules in `build/main.rs`).
+/// Parses one argument's `kind`, `validation_rules` and `attributes.default`.
+///
+/// `kind` must parse with `Kind`'s grammar and pass `Kind::structure_error`; each rule must
+/// parse as a `ValidationRule`; a default may be any YAML scalar, read as text the way the
+/// runtime loader reads it (`default: false` is `"false"`). A number arrives here already
+/// parsed, so it's written in canonical form (`1.50` as `1.5`); a quoted default keeps its
+/// exact text. `full_name` is used only in error messages.
+pub fn parse_argument( full_name : &str, argument : &serde_yaml_ng::Value ) -> Result< ParsedArgument, String >
+{
+  let name = argument[ "name" ].as_str().unwrap_or( "" );
+  let problem = | what : &str, error : &dyn core::fmt::Display | format!( "Command '{full_name}' argument '{name}' has an invalid {what}: {error}" );
+
+  let kind : crate::kind::Kind = serde_yaml_ng::from_value( argument[ "kind" ].clone() )
+    .map_err( | error | problem( "kind", &error ) )?;
+  if let Some( structure ) = kind.structure_error()
+  {
+    return Err( problem( "kind", &structure ) );
+  }
+  let validation_rules = match &argument[ "validation_rules" ]
+  {
+    serde_yaml_ng::Value::Null => Vec::new(),
+    rules => serde_yaml_ng::from_value( rules.clone() ).map_err( | error | problem( "validation rule", &error ) )?,
+  };
+  let default = match &argument[ "attributes" ][ "default" ]
+  {
+    serde_yaml_ng::Value::Null => None,
+    serde_yaml_ng::Value::String( text ) => Some( text.clone() ),
+    serde_yaml_ng::Value::Bool( flag ) => Some( flag.to_string() ),
+    serde_yaml_ng::Value::Number( number ) => Some( number.to_string() ),
+    other => return Err( problem( "default", &format!( "expected a scalar, found {other:?}" ) ) ),
+  };
+  Ok( ParsedArgument { kind, validation_rules, default } )
 }
 
 /// Rejects an argument named `help`, or with the alias `help` (FR-HELP-14).

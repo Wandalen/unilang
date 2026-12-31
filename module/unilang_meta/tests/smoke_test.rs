@@ -100,9 +100,7 @@ fn macro_schema_comes_from_the_return_type()
 
   assert_eq!( __unilang_register_total().output_schema().kind, Kind::Integer );
   let report = __unilang_register_report().output_schema();
-  assert_eq!( report.kind, Kind::Object );
-  let fields : Vec< ( &str, &Kind ) > = report.fields.iter().map( | f | ( f.name.as_str(), &f.kind ) ).collect();
-  assert_eq!( fields, vec![ ( "name", &Kind::String ), ( "count", &Kind::Integer ) ] );
+  assert_eq!( report.kind.to_string(), "Record(name:String,count:Integer)" );
 }
 
 /// IN-3: each wrapper's output passes `check_output()` against its own definition's schema,

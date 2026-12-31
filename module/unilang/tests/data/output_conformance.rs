@@ -22,26 +22,32 @@
 //! - `interpreter_reports_*` fails: `Interpreter::run()` no longer calls `check_output()` in
 //!   debug builds, or reports the mismatch as something other than `InternalError`.
 
-use unilang::data::{ CommandDefinition, ErrorCode, Kind, OutputData, OutputFieldDefinition, OutputSchema };
+use unilang::data::{ CommandDefinition, ErrorCode, FieldDefinition, Kind, OutputData, OutputSchema };
 
-fn record_fields() -> Vec< OutputFieldDefinition >
+fn record_kind() -> Kind
 {
-  vec!
+  Kind::Record( vec!
   [
-    OutputFieldDefinition::new( "name", Kind::String ),
-    OutputFieldDefinition::new( "count", Kind::Integer ),
-    OutputFieldDefinition::new( "note", Kind::String ).with_optional( true ),
-  ]
+    FieldDefinition::new( "name", Kind::String ),
+    FieldDefinition::new( "count", Kind::Integer ),
+    FieldDefinition::new( "note", Kind::String ).with_optional( true ),
+  ])
 }
 
 fn record() -> OutputSchema
 {
-  OutputSchema::new( Kind::Object ).with_fields( record_fields() )
+  OutputSchema::new( record_kind() )
 }
 
 fn record_list() -> OutputSchema
 {
-  OutputSchema::new( Kind::List( Box::new( Kind::Object ), None ) ).with_fields( record_fields() )
+  OutputSchema::new( Kind::List( Box::new( record_kind() ), None ) )
+}
+
+/// A record nesting every new kind: a nullable record, a union, bytes, and a free-form object.
+fn nested() -> OutputSchema
+{
+  OutputSchema::new( "Record(id:Union(Integer,String),owner:Nullable(Record(login:String)),avatar?:Bytes,extra?:Object)".parse::< Kind >().unwrap() )
 }
 
 fn choice() -> OutputSchema
@@ -79,6 +85,14 @@ fn conforming_outputs_pass()
     ( OutputSchema::new( Kind::String ), text( "anything at all" ) ),
     ( OutputSchema::new( Kind::String ), json( r#""a JSON string""# ) ),
     ( OutputSchema::new( Kind::JsonString ), json( r#"{"any":[1,"json"]}"# ) ),
+    ( nested(), json( r#"{"id":7,"owner":{"login":"ann"},"avatar":"aGk=","extra":{"any":1}}"# ) ),
+    ( nested(), json( r#"{"id":"seven","owner":null}"# ) ),
+    ( OutputSchema::new( Kind::Bytes ), text( "aGk=" ) ),
+    ( OutputSchema::new( Kind::Bytes ), json( r#""aGk=""# ) ),
+    ( OutputSchema::new( Kind::Nullable( Box::new( Kind::Integer ) ) ), json( "null" ) ),
+    ( OutputSchema::new( Kind::Nullable( Box::new( Kind::Integer ) ) ), text( "" ) ),
+    ( OutputSchema::new( Kind::Nullable( Box::new( Kind::Integer ) ) ), text( "5" ) ),
+    ( OutputSchema::new( Kind::Union( vec![ Kind::Integer, Kind::Boolean ] ) ), text( "true" ) ),
   ];
   for ( schema, output ) in cases
   {
@@ -93,13 +107,15 @@ fn text_for_structured_or_unparsable_scalar_is_rejected()
 {
   let cases =
   [
-    ( record(), text( "name: x" ), "Object" ),
-    ( record_list(), text( "x, y" ), "List(Object)" ),
+    ( record(), text( "name: x" ), "Record(name:String,count:Integer,note?:String)" ),
+    ( record_list(), text( "x, y" ), "List(Record(" ),
     ( OutputSchema::new( Kind::Integer ), text( "abc" ), "integer" ),
     ( OutputSchema::new( Kind::Boolean ), text( "yes" ), "true or false" ),
     ( choice(), text( "c" ), "one of a, b" ),
     ( OutputSchema::new( Kind::String ), json( "{}" ), "String" ),
-    ( record(), json( "[]" ), "Object" ),
+    ( record(), json( "[]" ), "a JSON object" ),
+    ( OutputSchema::new( Kind::Bytes ), text( "not base64!" ), "base64" ),
+    ( OutputSchema::new( Kind::Union( vec![ Kind::Integer, Kind::Boolean ] ) ), text( "maybe" ), "matches no member" ),
   ];
   for ( schema, output, named ) in cases
   {
@@ -124,6 +140,10 @@ fn record_mismatches_name_the_field()
     ( record_list(), r#"[{"name":"x","count":2},{"name":"y"}]"#, "output[1]: required field 'count' is missing" ),
     ( OutputSchema::new( Kind::Integer ), "4.5", "expected an integer" ),
     ( choice(), r#""c""#, "expected one of a, b, found 'c'" ),
+    ( nested(), r#"{"id":true,"owner":null}"#, "output.id: expected Union(Integer,String), found a boolean" ),
+    ( nested(), r#"{"id":1}"#, "required field 'owner' is missing" ),
+    ( nested(), r#"{"id":1,"owner":{"login":"a","extra":1}}"#, "output.owner: field 'extra' isn't declared" ),
+    ( nested(), r#"{"id":1,"owner":null,"avatar":"%%%"}"#, "output.avatar: expected base64 bytes" ),
   ];
   for ( schema, content, named ) in cases
   {
@@ -148,7 +168,7 @@ fn interpreter_reports_a_non_conforming_routine()
   let lies = CommandDefinition::former()
     .name( ".lies" )
     .description( "Declares a record, returns text" )
-    .output_schema( OutputSchema::new( Kind::Object ).with_fields( vec![ OutputFieldDefinition::new( "id", Kind::String ) ] ) )
+    .output_schema( OutputSchema::new( Kind::Record( vec![ FieldDefinition::new( "id", Kind::String ) ] ) ) )
     .end();
   let honest = CommandDefinition::former()
     .name( ".honest" )
@@ -174,5 +194,5 @@ fn interpreter_reports_a_non_conforming_routine()
   let result = pipeline.process_command_simple( ".lies" );
   assert!( result.is_error() );
   let message = result.error_message().unwrap_or_default();
-  assert!( message.contains( ".lies" ) && message.contains( "kind 'Object'" ), "message must name the command and declared kind, got: {message}" );
+  assert!( message.contains( ".lies" ) && message.contains( "kind 'Record(id:String)'" ), "message must name the command and declared kind, got: {message}" );
 }

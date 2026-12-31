@@ -702,7 +702,9 @@ fn demonstrate_complex_features() -> Result< (), unilang::error::Error >
             unilang::data::Kind::File | unilang::data::Kind::Directory | unilang::data::Kind::Path => "FileSystem",
             unilang::data::Kind::Enum(_) => "Enum",
             unilang::data::Kind::List(_, _) | unilang::data::Kind::Map(_, _, _, _) => "Collection",
-            unilang::data::Kind::JsonString | unilang::data::Kind::Object => "JSON",
+            unilang::data::Kind::JsonString | unilang::data::Kind::Object | unilang::data::Kind::Record( _ ) => "JSON",
+            unilang::data::Kind::Nullable( _ ) | unilang::data::Kind::Union( _ ) => "Composite",
+            unilang::data::Kind::Bytes => "Binary",
             unilang::data::Kind::Url | unilang::data::Kind::DateTime | unilang::data::Kind::Pattern => "Advanced",
           };
           *type_complexity.entry( complexity ).or_insert( 0 ) += 1;

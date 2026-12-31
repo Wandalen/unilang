@@ -31,6 +31,7 @@ log = { version = "^0.4" }
 # ========================================
 serde_json = { version = "^1.0" }
 serde_yaml_ng = { version = "^0.10" }
+base64 = { version = "^0.22" }
 
 # ========================================
 # Infrastructure

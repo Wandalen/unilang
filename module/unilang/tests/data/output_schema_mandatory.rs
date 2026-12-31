@@ -21,13 +21,14 @@
 //!
 //! - `missing_or_null_schema_*` fails: `serde_impl.rs`'s `output_schema` rejection regressed
 //!   (an absent key defaulting again), or its message stopped naming the command.
-//! - `bare_kind_*` fails: an `#[ serde( default ) ]` on `OutputSchema`/`OutputFieldDefinition`
-//!   was removed, making optional YAML keys required.
+//! - `bare_kind_*` fails: a `#[ serde( default ) ]` on the `DescribedOutput`/`DescribedField`
+//!   YAML forms was removed, making optional YAML keys required, or `fields:` stopped
+//!   becoming the `Record` its `Object` stands for.
 //! - `malformed_schema_*` fails: `validate_output_schema()` isn't called on that registration
-//!   path, or `Kind::output_fields_error()` changed its rule.
+//!   path, or `Kind::output_kind_error()` / `Kind::structure_error()` changed its rule.
 //! - `framework_made_commands_*` fails: `.help` or a generated `.x.help` lost its schema.
 
-use unilang::data::{ CommandDefinition, Kind, OutputData, OutputFieldDefinition, OutputSchema };
+use unilang::data::{ CommandDefinition, FieldDefinition, Kind, OutputData, OutputSchema };
 use unilang::registry::{ CommandRegistry, CommandRoutine };
 use unilang::error::Error;
 use unilang::loader::load_command_definitions_from_yaml_str;
@@ -113,8 +114,9 @@ fn missing_or_null_schema_in_json_fails_to_load()
   assert_eq!( commands[ 0 ].output_schema().kind, Kind::Boolean );
 }
 
-/// FT-2: `kind` is the only required key — `fields`, `description`, and a field's
-/// `description`/`optional` all default.
+/// FT-2: `kind` is the only required key — `fields`, `description`, `sensitive`, and a
+/// field's `description`/`optional`/`sensitive` all default; `fields:` becomes the record
+/// its `Object` stands for.
 // test_kind: ft_spec(FT-2)  [feature/06_web_api_modality]
 #[ test ]
 fn bare_kind_is_the_smallest_yaml_declaration()
@@ -136,16 +138,15 @@ fn bare_kind_is_the_smallest_yaml_declaration()
 
   let total = commands[ 0 ].output_schema();
   assert_eq!( total.kind, Kind::Integer );
-  assert!( total.fields.is_empty() );
   assert_eq!( total.description, "" );
+  assert!( !total.sensitive );
 
   let user = commands[ 1 ].output_schema();
-  assert_eq!( user.kind, Kind::Object );
-  assert_eq!( user.fields.len(), 1 );
-  assert_eq!( user.fields[ 0 ].name, "id" );
-  assert_eq!( user.fields[ 0 ].kind, Kind::String );
-  assert_eq!( user.fields[ 0 ].description, "" );
-  assert!( !user.fields[ 0 ].optional );
+  assert_eq!( user.kind, Kind::Record( vec![ FieldDefinition::new( "id", Kind::String ) ] ) );
+  let Kind::Record( fields ) = &user.kind else { unreachable!() };
+  assert_eq!( fields[ 0 ].description, "" );
+  assert!( !fields[ 0 ].optional );
+  assert!( !fields[ 0 ].sensitive );
 }
 
 fn command_with_schema( name : &str, schema : OutputSchema ) -> CommandDefinition
@@ -168,14 +169,21 @@ fn text_routine() -> CommandRoutine
 #[ test ]
 fn malformed_schema_is_rejected_at_registration()
 {
-  let id = || OutputFieldDefinition::new( "id", Kind::String );
+  let id = || FieldDefinition::new( "id", Kind::String );
+  let record = | fields : Vec< FieldDefinition > | OutputSchema::new( Kind::Record( fields ) );
   let malformed =
   [
     ( ".no_fields", OutputSchema::new( Kind::Object ), "needs at least one field" ),
-    ( ".scalar_with_field", OutputSchema::new( Kind::String ).with_fields( vec![ id() ] ), "not a record kind" ),
     ( ".list_no_fields", OutputSchema::new( Kind::List( Box::new( Kind::Object ), None ) ), "needs at least one field" ),
-    ( ".duplicate", OutputSchema::new( Kind::Object ).with_fields( vec![ id(), id() ] ), "declared more than once" ),
-    ( ".empty_name", OutputSchema::new( Kind::Object ).with_fields( vec![ OutputFieldDefinition::new( "", Kind::String ) ] ), "empty name" ),
+    ( ".empty_record", record( vec![] ), "a Record needs at least one field" ),
+    ( ".duplicate", record( vec![ id(), id() ] ), "declared more than once" ),
+    ( ".empty_name", record( vec![ FieldDefinition::new( "", Kind::String ) ] ), "empty name" ),
+    ( ".one_member_union", OutputSchema::new( Kind::Union( vec![ Kind::Integer ] ) ), "a Union needs at least two kinds" ),
+    (
+      ".nested_empty",
+      OutputSchema::new( Kind::List( Box::new( Kind::Record( vec![ FieldDefinition::new( "inner", Kind::Record( vec![] ) ) ] ) ), None ) ),
+      "record field 'inner': a Record needs at least one field",
+    ),
   ];
 
   for ( name, schema, problem ) in malformed
@@ -197,10 +205,12 @@ fn malformed_schema_is_rejected_at_registration()
   }
 
   let mut registry = CommandRegistry::new();
-  registry.register( command_with_schema( ".record", OutputSchema::new( Kind::Object ).with_fields( vec![ id() ] ) ) )
-    .expect( "Object with one field is well-formed" );
+  registry.register( command_with_schema( ".record", record( vec![ id() ] ) ) )
+    .expect( "a record with one field is well-formed" );
   registry.register_with_routine( &command_with_schema( ".names", OutputSchema::new( Kind::List( Box::new( Kind::String ), None ) ) ), text_routine() )
-    .expect( "List(String) with no fields is well-formed" );
+    .expect( "List(String) is well-formed" );
+  registry.register( command_with_schema( ".free_form", record( vec![ FieldDefinition::new( "extra", Kind::Object ) ] ) ) )
+    .expect( "a nested Object is the escape hatch for free-form data" );
 }
 
 /// IN-1: the commands the framework makes itself — the global `.help` and an auto-generated
@@ -221,13 +231,12 @@ fn framework_made_commands_declare_text_output()
   {
     let command = registry.command( name ).unwrap_or_else( || panic!( "{name} must exist" ) );
     assert_eq!( command.output_schema().kind, Kind::String, "{name} must declare text output" );
-    assert!( command.output_schema().fields.is_empty(), "{name} declares a scalar, so no fields" );
   }
 
   let commands = registry.commands();
   assert!( commands.len() >= 3, "expected .help, .greet, and .greet.help, got {:?}", commands.keys() );
   for ( name, command ) in &commands
   {
-    assert!( command.output_schema().kind.output_fields_error( &command.output_schema().fields.iter().map( | f | f.name.as_str() ).collect::< Vec< _ > >() ).is_none(), "{name} must carry a well-formed schema" );
+    assert!( command.output_schema().kind.output_kind_error().is_none(), "{name} must carry a well-formed schema" );
   }
 }

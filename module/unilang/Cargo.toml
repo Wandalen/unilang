@@ -134,7 +134,7 @@ enabled = [
   "dep:error_tools", "dep:thiserror", "dep:mod_interface", "dep:former",
   "dep:unilang_parser", "unilang_parser/enabled",
   "dep:log", "dep:indexmap", "dep:lru", "dep:cli_fmt",
-  "dep:unilang_help",
+  "dep:unilang_help", "dep:base64",
 ]
 advanced_cli_tests = [ ]
 
@@ -157,6 +157,7 @@ serde = { workspace = true, features = ["derive"], optional = true }
 url = { workspace = true, optional = true }
 chrono = { workspace = true, features = ["serde"], optional = true }
 regex = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true } # `Kind::Bytes` text form (standard, padded base64)
 
 # Format parsers (optional, gated by infrastructure features):
 serde_json = { workspace = true, optional = true }      # Enabled by json_parser

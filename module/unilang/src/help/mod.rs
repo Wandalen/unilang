@@ -123,7 +123,6 @@ mod private
   {
     let mut data = HelpParamData::default();
     data.name = arg.name.clone();
-    // BUG-139 task/unilang/bug/139_kind_text_grammar_not_round_trip.md — a map with an explicit delimiter renders here as malformed text
     data.kind = arg.kind.to_string();
     data.kind_compact = compact_kind( &arg.kind );
     data.description = arg.description.clone();
@@ -174,8 +173,11 @@ mod private
       Kind::Pattern => "<pattern>".to_string(),
       Kind::List( .. ) => "<list>".to_string(),
       Kind::Map( .. ) => "<map>".to_string(),
-      Kind::JsonString => "<json>".to_string(),
+      Kind::JsonString | Kind::Record( _ ) => "<json>".to_string(),
       Kind::Object => "<object>".to_string(),
+      Kind::Bytes => "<base64>".to_string(),
+      Kind::Nullable( inner ) => kind_placeholder( inner ),
+      Kind::Union( _ ) => "<value>".to_string(),
     }
   }
 

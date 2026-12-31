@@ -57,6 +57,9 @@ impl SemanticAnalyzer< '_ >
         Value::DateTime( dt ) => format!( "\"{}\"", dt.to_rfc3339() ),
         Value::Pattern( r ) => format!( "\"{}\"", r.as_str() ),
         Value::Map( m ) => format!( "{{{} entries}}", m.len() ),
+        Value::Record( r ) => format!( "{{{} fields}}", r.len() ),
+        Value::Bytes( b ) => format!( "[{} bytes]", b.len() ),
+        Value::Null => "null".to_string(),
         #[ cfg( feature = "json_parser" ) ]
         Value::Object( o ) => o.to_string(),
       }
@@ -82,7 +85,9 @@ impl SemanticAnalyzer< '_ >
           Value::Url( u ) => u.as_str().len(),
           Value::DateTime( dt ) => dt.to_rfc3339().len(),
           Value::Pattern( r ) => r.as_str().len(),
-          Value::Integer( _ ) | Value::Float( _ ) | Value::Boolean( _ )
+          Value::Bytes( b ) => b.len(),
+          Value::Record( r ) => r.len(),
+          Value::Integer( _ ) | Value::Float( _ ) | Value::Boolean( _ ) | Value::Null
           | Value::Path( _ ) | Value::File( _ ) | Value::Directory( _ ) => 0,
           #[ cfg( feature = "json_parser" ) ]
           Value::Object( _ ) => 0,
@@ -102,7 +107,9 @@ impl SemanticAnalyzer< '_ >
           Value::Url( u ) => u.as_str().len(),
           Value::DateTime( dt ) => dt.to_rfc3339().len(),
           Value::Pattern( r ) => r.as_str().len(),
-          Value::Integer( _ ) | Value::Float( _ ) | Value::Boolean( _ )
+          Value::Bytes( b ) => b.len(),
+          Value::Record( r ) => r.len(),
+          Value::Integer( _ ) | Value::Float( _ ) | Value::Boolean( _ ) | Value::Null
           | Value::Path( _ ) | Value::File( _ ) | Value::Directory( _ ) => 0,
           #[ cfg( feature = "json_parser" ) ]
           Value::Object( _ ) => 0,
@@ -125,7 +132,8 @@ impl SemanticAnalyzer< '_ >
           Value::String( _ ) | Value::Integer( _ ) | Value::Float( _ ) | Value::Boolean( _ )
           | Value::Path( _ ) | Value::File( _ ) | Value::Directory( _ )
           | Value::Enum( _ ) | Value::Url( _ ) | Value::DateTime( _ )
-          | Value::Pattern( _ ) | Value::JsonString( _ ) => 0,
+          | Value::Pattern( _ ) | Value::JsonString( _ )
+          | Value::Bytes( _ ) | Value::Null | Value::Record( _ ) => 0,
           #[ cfg( feature = "json_parser" ) ]
           Value::Object( _ ) => 0,
         };
@@ -387,12 +395,14 @@ impl SemanticAnalyzer< '_ >
       {
         Value::String( s ) => s.len() >= *min_len,
         Value::List( l ) => l.len() >= *min_len,
+        Value::Bytes( b ) => b.len() >= *min_len,
         _ => false,
       },
       ValidationRule::MaxLength( max_len ) => match value
       {
         Value::String( s ) => s.len() <= *max_len,
         Value::List( l ) => l.len() <= *max_len,
+        Value::Bytes( b ) => b.len() <= *max_len,
         _ => false,
       },
       ValidationRule::Pattern( pattern_str ) => match value

@@ -46,3 +46,7 @@ mod output_schema;
 #[ allow( dead_code ) ]
 #[ path = "../src/data/reserved_parameter.rs" ]
 mod reserved_parameter;
+#[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+#[ allow( dead_code ) ]
+#[ path = "../src/data/validation_rule.rs" ]
+mod validation_rule;

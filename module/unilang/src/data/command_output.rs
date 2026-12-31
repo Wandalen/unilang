@@ -8,7 +8,7 @@
 use core::fmt::Write;
 use std::path::PathBuf;
 use super::kind::Kind;
-use super::output_schema::{ OutputSchema, OutputFieldDefinition };
+use super::output_schema::OutputSchema;
 use super::namespace::OutputData;
 
   ///
@@ -25,8 +25,8 @@ use super::namespace::OutputData;
   /// | `f64` | `Kind::Float` | the number, format `"text"` |
   /// | `bool` | `Kind::Boolean` | `true`/`false`, format `"text"` |
   /// | `PathBuf` | `Kind::Path` | the path, format `"text"` |
-  /// | `Vec< T : OutputValue >` | `List( T's kind )`, with `T`'s fields for records | a JSON array, format `"json"` |
-  /// | `#[derive( CommandOutput )]` struct | `Kind::Object` with one field per struct field | a JSON object, format `"json"` |
+  /// | `Vec< T : OutputValue >` | `List( T's kind )`, items `Nullable` when `T` is an `Option` | a JSON array, format `"json"` |
+  /// | `#[derive( CommandOutput )]` struct | `Kind::Record` with one field per struct field | a JSON object, format `"json"` |
   ///
   /// `OutputData` deliberately doesn't implement it: it carries no schema, so an impl would
   /// have to invent one.
@@ -57,24 +57,19 @@ use super::namespace::OutputData;
   ///
   /// Implemented for `String`, `&'static str`, the integer types, `f64`, `bool`, `PathBuf`,
   /// `Option< T >` (an optional field, `null` when absent), `Vec< T >` (a JSON array), and by
-  /// `#[derive( unilang_meta::CommandOutput )]` for records. A record nested inside another
-  /// is described as `Kind::Object` without its own fields: `OutputSchema` describes one level.
+  /// `#[derive( unilang_meta::CommandOutput )]` for records. A record's kind is a
+  /// `Kind::Record` naming every field, so records nested in records, or in lists of
+  /// records, are described all the way down.
   pub trait OutputValue
   {
     /// The kind this value is described as.
     fn output_kind() -> Kind;
-    /// `true` when the value may be absent from a record; only `Option< T >` says so.
+    /// `true` when the value may be absent or null; only `Option< T >` says so. A record
+    /// field of such a type is optional, a list item is `Nullable`.
     #[ must_use ]
     fn is_optional() -> bool
     {
       false
-    }
-    /// The fields one record holds, when the value is a record (or a list of them); empty
-    /// otherwise.
-    #[ must_use ]
-    fn record_fields() -> Vec< OutputFieldDefinition >
-    {
-      Vec::new()
     }
     /// Appends this value's JSON form to `out`.
     fn write_json( &self, out : &mut String );
@@ -280,11 +275,6 @@ use super::namespace::OutputData;
       true
     }
 
-    fn record_fields() -> Vec< OutputFieldDefinition >
-    {
-      T::record_fields()
-    }
-
     fn write_json( &self, out : &mut String )
     {
       match self
@@ -297,16 +287,11 @@ use super::namespace::OutputData;
 
   impl< T : OutputValue > OutputValue for Vec< T >
   {
+    /// The items' kind, `Nullable` when an item may be null (`Vec< Option< T > >`).
     fn output_kind() -> Kind
     {
-      Kind::List( Box::new( T::output_kind() ), None )
-    }
-
-    /// A list of records carries its items' fields; any other list carries none, which
-    /// keeps the schema well-formed for nested lists such as `Vec< Vec< Record > >`.
-    fn record_fields() -> Vec< OutputFieldDefinition >
-    {
-      if T::output_kind() == Kind::Object { T::record_fields() } else { Vec::new() }
+      let item = if T::is_optional() { Kind::Nullable( Box::new( T::output_kind() ) ) } else { T::output_kind() };
+      Kind::List( Box::new( item ), None )
     }
 
     fn write_json( &self, out : &mut String )
@@ -328,7 +313,7 @@ use super::namespace::OutputData;
   {
     fn output_schema() -> OutputSchema
     {
-      OutputSchema::new( < Self as OutputValue >::output_kind() ).with_fields( < Self as OutputValue >::record_fields() )
+      OutputSchema::new( < Self as OutputValue >::output_kind() )
     }
 
     fn into_output( self ) -> OutputData
