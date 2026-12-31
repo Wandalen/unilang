@@ -1,6 +1,6 @@
 //! API error code contract tests.
 //!
-//! Implements AP-1..16 specification cases from `tests/docs/api/02_error_codes.md`.
+//! Implements AP-1..17 specification cases from `tests/docs/api/02_error_codes.md`.
 //!
 //! Tests verify that each `ErrorCode` variant is produced under its documented condition
 //! and that enum derives (`Clone`, `PartialEq`, `Eq`) are present and functional.
@@ -642,6 +642,7 @@ fn test_ap14_error_code_string_representations_match_catalog()
     ( ErrorCode::TypeMismatch, "UNILANG_TYPE_MISMATCH" ),
     ( ErrorCode::InternalError, "UNILANG_INTERNAL_ERROR" ),
     ( ErrorCode::HelpRequested, "HELP_REQUESTED" ),
+    ( ErrorCode::Custom( "MY_DOMAIN_CODE".to_string() ), "MY_DOMAIN_CODE" ),
   ];
 
   for ( code, expected_str ) in &cases
@@ -676,26 +677,30 @@ fn test_ap15_error_code_derives_debug_for_diagnostic_formatting()
 
 /// AP-16: Non-exhaustive matching on `ErrorCode` remains forward-compatible with a wildcard arm.
 ///
-/// Integrator code matching on `ErrorCode` with explicit arms for all 12 currently-documented
-/// variants plus a trailing `_ => ErrorCode::InternalError` wildcard must compile (the wildcard
-/// satisfies exhaustiveness checking) and each of the 12 variants must be matched by its own
-/// explicit arm — the wildcard is only reached if a future minor-release variant is added.
+/// Integrator code matching on `ErrorCode` with explicit arms for all 12 named variants plus
+/// a trailing `_ => ErrorCode::InternalError` wildcard must compile, each of the 12 named
+/// variants must be matched by its own explicit arm (never the wildcard), and `Custom` values —
+/// which carry arbitrary runtime data and so cannot be matched by a fixed explicit arm — must
+/// route through the wildcard.
 ///
 /// # Implementation Note
 ///
-/// `ErrorCode` (`src/data/error_types.rs`) is a closed (non-`#[non_exhaustive]`) enum with
-/// exactly these 12 variants today, so the 12 explicit arms below are already exhaustive on
-/// their own — the trailing `_` arm is provably unreachable *right now* and `rustc` correctly
-/// flags it (`unreachable_patterns`, denied via `-D warnings`). `#[allow(unreachable_patterns)]`
-/// is applied deliberately: it documents the exact forward-compatibility idiom integrators
-/// should use (all current variants + wildcard) without treating the current-version
-/// unreachability as a defect. The loop below still asserts real runtime behavior — every
-/// documented variant must route through its own explicit arm, never the wildcard.
+/// `ErrorCode` (`src/data/error_types.rs`) is `#[non_exhaustive]` with a 13th `Custom(String)`
+/// variant (added together with the attribute — UH8 from `task/_workspace/executed/
+/// 008_architecture_audit_hypothesis_validation.md`). Both changes land together because they
+/// serve the same forward-compatibility goal from two directions: `#[non_exhaustive]` means
+/// integrator code in a *different* crate is compiler-*required* to include a wildcard even
+/// before this test's intra-crate match does (the attribute has no effect on exhaustiveness
+/// checking within the defining crate itself, which is why *this* match still needed an
+/// explicit reachable case to prove the idiom genuinely works); `Custom` gives that wildcard
+/// a real, reachable case to prove the idiom against today, rather than a forward-looking
+/// claim about variants that don't exist yet. The wildcard below is therefore no longer
+/// `#[allow(unreachable_patterns)]` — it is genuinely reachable now, and the test asserts that
+/// at runtime, not just that it compiles.
 // test_kind: ap_spec(AP-16)  [api/02_error_codes]
 #[ test ]
 fn test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible()
 {
-  #[ allow( unreachable_patterns ) ] // AP-16: wildcard demonstrates the forward-compat idiom; unreachable only because ErrorCode has no undocumented variants yet — see Implementation Note above
   fn classify( code : &ErrorCode ) -> ErrorCode
   {
     match code
@@ -732,14 +737,41 @@ fn test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible()
     ErrorCode::HelpRequested,
   ];
 
-  assert_eq!( documented_variants.len(), 12, "Spec documents exactly 12 ErrorCode variants" );
+  assert_eq!( documented_variants.len(), 12, "Spec documents exactly 12 named ErrorCode variants" );
 
   for variant in &documented_variants
   {
     let result = classify( variant );
     assert_eq!(
       &result, variant,
-      "Each documented variant must be matched by its own explicit arm, not the wildcard; got: {:?}", result
+      "Each named variant must be matched by its own explicit arm, not the wildcard; got: {:?}", result
     );
   }
+
+  let custom = ErrorCode::Custom( "SOME_INTEGRATOR_CODE".to_string() );
+  assert_eq!(
+    classify( &custom ), ErrorCode::InternalError,
+    "Custom carries runtime data no fixed arm can match, so it must route through the wildcard"
+  );
+}
+
+/// AP-17: `Custom` round-trips an arbitrary domain code, and `FromStr` never rejects an
+/// unrecognized string — it falls back to `Custom` instead of `Err(())`.
+// test_kind: ap_spec(AP-17)  [api/02_error_codes]
+#[ test ]
+fn test_ap17_custom_round_trips_and_from_str_never_rejects()
+{
+  let code = "MY_DOMAIN_CODE";
+
+  assert_eq!( ErrorCode::Custom( code.to_string() ).as_str(), code, "Custom::as_str() must echo the wrapped string" );
+
+  let parsed : Result< ErrorCode, () > = code.parse();
+  assert_eq!(
+    parsed, Ok( ErrorCode::Custom( code.to_string() ) ),
+    "An unrecognized string must parse into Custom, not Err(())"
+  );
+
+  // A documented code still parses to its named variant, not Custom — FromStr's existing
+  // 12-way mapping is unchanged; only the previously-rejecting fallback arm changed.
+  assert_eq!( "UNILANG_COMMAND_NOT_FOUND".parse(), Ok( ErrorCode::CommandNotFound ) );
 }

@@ -26,3 +26,4 @@ Tests for command registration, lookup, static/dynamic modes, and validation.
 | `static_registry_routines.rs` | `into_routines()` and `From<StaticCommandRegistry>` routine transfer |
 | `command_naming_invariant.rs` | IN-1..3 spec cases — dot-prefix enforcement and full-name construction |
 | `default_command.rs` | FR-REG-10: default-command getter/setter/builder validation |
+| `unregister.rs` | FR-REG-11: command removal, help-companion cleanup, static-tier immutability |

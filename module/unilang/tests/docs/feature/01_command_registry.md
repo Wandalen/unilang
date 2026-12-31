@@ -4,7 +4,7 @@
 
 - **Purpose:** Verify all FR-REG behavioral requirements for the command registry feature
 - **Responsibility:** Test cases covering static registration, dynamic registration, namespace resolution, alias resolution, explicit naming enforcement, and feature parity
-- **In Scope:** FR-REG-1 (static PHF registration), FR-REG-2 (dynamic runtime registration), FR-REG-3 (declarative YAML/JSON loading), FR-REG-4 (namespace support), FR-REG-5 (alias resolution), FR-REG-6 (explicit naming enforcement), FR-REG-7 (CLI module aggregation), FR-REG-8 (static/dynamic parity), FR-REG-9 (build-time validation), FR-REG-10 (opt-in default-command routing)
+- **In Scope:** FR-REG-1 (static PHF registration), FR-REG-2 (dynamic runtime registration), FR-REG-3 (declarative YAML/JSON loading), FR-REG-4 (namespace support), FR-REG-5 (alias resolution), FR-REG-6 (explicit naming enforcement), FR-REG-7 (CLI module aggregation), FR-REG-8 (static/dynamic parity), FR-REG-9 (build-time validation), FR-REG-10 (opt-in default-command routing), FR-REG-11 (command unregistration)
 - **Out of Scope:** Argument binding (FR-ARG); pipeline orchestration (FR-PIPE); help output formatting (FR-HELP)
 
 ### FT-1: Static PHF registry lookup returns registered command
@@ -162,3 +162,9 @@
 - **Given:** A `CommandRegistry` with `.report` registered (accepting an optional `dry` boolean argument) and `default_command` set to `.report` via `CommandRegistryBuilder::default_command(".report")`
 - **When:** Three invocations are analyzed: an empty-path invocation carrying `dry::true` (no dot-prefixed token in the path), an explicit `.report dry::true` invocation, and the same empty-path invocation replayed against a second registry that never configured a default
 - **Then:** The first resolves to `.report` with `dry` bound to `true`; the second resolves identically via its explicit path, completely unaffected by the configured default; the third returns the unchanged `ErrorCode::UnknownParameter` rejection for empty-path invocations (`issue-003` behavior), proving the feature has zero effect on registries that don't opt in
+
+### FT-27: `unregister()` removes a command, cleans up its help companion, and cannot touch the static tier
+
+- **Given:** A `CommandRegistry` with `.withhelp` registered (`auto_help_enabled` true, generating `.withhelp.help`), and separately a `StaticCommandRegistry` built from a `StaticCommandMap` containing compile-time command `.static_only` plus a dynamically-added `.dynadd`
+- **When:** `registry.unregister(".withhelp")` is called on the first; `static_registry.unregister(".dynadd")` and `static_registry.unregister(".static_only")` are both called on the second
+- **Then:** The first call returns `Some(def)` and both `.withhelp` and `.withhelp.help` become unresolvable; unregistering `.dynadd` returns `Some(def)` and removes it; unregistering `.static_only` returns `None` and the command remains present — the compile-time PHF tier is immutable at runtime regardless of `unregister()`'s existence. Unregistering a name that was never registered, on either registry type, returns `None` as a no-op. Re-registering under a name after `unregister()` succeeds, closing the workflow `register()`'s own duplicate-registration error message already recommends.

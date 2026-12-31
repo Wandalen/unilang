@@ -128,6 +128,18 @@ The framework **must** provide an opt-in mechanism for a registry to route an em
 
 **Implementation status:** ✅ Implemented via `CommandRegistry::default_command()` / `set_default_command()` and `CommandRegistryBuilder::default_command()`. The empty-path branch in `SemanticAnalyzer::analyze_internal` routes to the configured default only when the path is empty and arguments are present, reusing all downstream command lookup, help-detection, and argument-binding logic unchanged. See `invariant/003_governing_principles.md` (Minimum Implicit Magic — Opt-In Default Command Exception) for the bounded-exception rationale.
 
+### FR-REG-11 (Command Unregistration)
+
+The framework **must** provide a mechanism to remove a dynamically-registered command from a registry at runtime.
+
+- **Scope:** `CommandRegistry::unregister(name)` and `StaticCommandRegistry::unregister(name)` **must** remove `name` from the dynamic tier and return its `CommandDefinition`, or return `None` if `name` is not present there.
+- **Help Companion Cleanup:** `CommandRegistry::unregister()` **must** also remove the command's auto-generated `.{name}.help` companion when the removed command had `auto_help_enabled() == true`, so unregistering a command never leaves an orphaned help entry behind.
+- **Static Tier Immutability:** `StaticCommandRegistry::unregister()` **must not** be able to remove a compile-time (PHF-backed) static command — the static tier is a `&'static` reference with no runtime mutation path. Calling it on a static-only name **must** return `None`, identical to a name that was never registered at all.
+- **No Special-Casing of Global Help:** Neither method special-cases the mandatory global `.help` command — it can be unregistered like any other command if a caller explicitly names it.
+- **Design Decision:** This closes a gap that `register()`'s own duplicate-registration error message, and `register_with_routine()`'s equivalent, already pointed callers at (`"Use unregister() first or register_or_replace() for explicit overwrite"`) before either method existed.
+
+**Implementation status:** ✅ Implemented as `CommandRegistry::unregister()` (`src/registry/dynamic.rs`) and `StaticCommandRegistry::unregister()` (`src/registry/static_reg.rs`). `register_or_replace()` — referenced in the same pre-existing error message — remains unimplemented; not in scope here.
+
 ### Analyses
 
 | File | Relationship |
@@ -192,6 +204,7 @@ The framework **must** provide an opt-in mechanism for a registry to route an em
 | `tests/data/validated_command_name.rs` | CommandName validation coverage |
 | `tests/regression/namespace_split_and_help_qualification.rs` | Explicit-vs-omitted empty namespace regressions (BUG-103) |
 | `tests/regression/dynamic_module_double_help_registration.rs` | Dynamic module `.help` double-registration regression (BUG-104) |
+| `tests/registry/unregister.rs` | FR-REG-11: command removal, help-companion cleanup, static-tier immutability |
 
 ### Guides
 

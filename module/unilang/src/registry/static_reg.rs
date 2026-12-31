@@ -232,6 +232,24 @@ impl StaticCommandRegistry {
     Ok(())
   }
 
+  ///
+  /// Removes a dynamically-registered command, returning its definition if it existed.
+  ///
+  /// Only the dynamic tier is mutable at runtime — `static_commands` is a compile-time
+  /// PHF map behind a `&'static` reference and cannot be modified. Calling `unregister()`
+  /// on a name that exists only in the static tier returns `None`, the same as a name
+  /// that was never registered at all; `contains()` can distinguish the two beforehand
+  /// if that distinction matters to the caller.
+  ///
+  /// Returns `None` if `name` is not present in the dynamic tier.
+  ///
+  pub fn unregister( &mut self, name : &str ) -> Option< CommandDefinition >
+  {
+    let removed = self.dynamic_commands.remove( name )?;
+    self.routines.remove( name );
+    Some( removed )
+  }
+
   /// Check if a command exists (static or dynamic).
   #[must_use]
   pub fn contains(&self, name: &str) -> bool {

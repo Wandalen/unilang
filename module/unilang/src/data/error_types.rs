@@ -8,7 +8,13 @@
 ///
 /// Each variant maps to a unique string code (e.g., "UNILANG_COMMAND_NOT_FOUND")
 /// for machine-readable error reporting.
+///
+/// `#[non_exhaustive]`: integrator code matching on `ErrorCode` must include a wildcard arm
+/// to remain forward-compatible with new named variants added here in a future minor release.
+/// See `tests/api/error_codes.rs::test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible`
+/// for the exact idiom this enforces.
 #[ derive( Debug, Clone, PartialEq, Eq ) ]
+#[ non_exhaustive ]
 pub enum ErrorCode
 {
   /// Command was not found in the registry.
@@ -35,13 +41,24 @@ pub enum ErrorCode
   InternalError,
   /// Help information requested.
   HelpRequested,
+  /// A domain-specific error code not covered by the standard catalog above.
+  ///
+  /// Carries an arbitrary machine-readable code string, letting integrators define their
+  /// own error codes without waiting for a new named variant to be added here. Round-trips
+  /// through `as_str()` / `FromStr` as the string itself:
+  /// `ErrorCode::Custom( "MY_DOMAIN_CODE".to_string() ).as_str() == "MY_DOMAIN_CODE"`.
+  Custom( String ),
 }
 
 impl ErrorCode
 {
   /// Returns the canonical string representation of the error code.
+  ///
+  /// Borrows from `self` rather than returning `&'static str` — the named variants still
+  /// produce `'static` string literals under the hood, but `Custom`'s code is runtime data
+  /// owned by the `ErrorCode` value itself, so the return type must be able to borrow it.
   #[ must_use ]
-  pub fn as_str( &self ) -> &'static str
+  pub fn as_str( &self ) -> &str
   {
     match self
     {
@@ -57,6 +74,7 @@ impl ErrorCode
       Self::TypeMismatch => "UNILANG_TYPE_MISMATCH",
       Self::InternalError => "UNILANG_INTERNAL_ERROR",
       Self::HelpRequested => "HELP_REQUESTED",
+      Self::Custom( code ) => code,
     }
   }
 }
@@ -73,24 +91,29 @@ impl core::str::FromStr for ErrorCode
 {
   type Err = ();
 
+  /// Parses any string into an `ErrorCode` — the 12 named codes map to their variant,
+  /// and any other string becomes `Self::Custom( s.to_string() )` rather than failing.
+  /// `Self::Err = ()` is kept for API stability even though this now always returns `Ok`;
+  /// nothing in this crate currently calls `FromStr` on `ErrorCode` (confirmed via grep),
+  /// so there is no existing caller relying on the old reject-unknown-strings behavior.
   fn from_str( s : &str ) -> Result< Self, Self::Err >
   {
-    match s
+    Ok( match s
     {
-      "UNILANG_COMMAND_NOT_FOUND" => Ok( Self::CommandNotFound ),
-      "UNILANG_ARGUMENT_MISSING" => Ok( Self::ArgumentMissing ),
-      "UNILANG_ARGUMENT_TYPE_MISMATCH" => Ok( Self::ArgumentTypeMismatch ),
-      "UNILANG_ARGUMENT_INTERACTIVE_REQUIRED" => Ok( Self::ArgumentInteractiveRequired ),
-      "UNILANG_VALIDATION_RULE_FAILED" => Ok( Self::ValidationRuleFailed ),
-      "UNILANG_TOO_MANY_ARGUMENTS" => Ok( Self::TooManyArguments ),
-      "UNILANG_UNKNOWN_PARAMETER" => Ok( Self::UnknownParameter ),
-      "UNILANG_COMMAND_ALREADY_EXISTS" => Ok( Self::CommandAlreadyExists ),
-      "UNILANG_COMMAND_NOT_IMPLEMENTED" => Ok( Self::CommandNotImplemented ),
-      "UNILANG_TYPE_MISMATCH" => Ok( Self::TypeMismatch ),
-      "UNILANG_INTERNAL_ERROR" => Ok( Self::InternalError ),
-      "HELP_REQUESTED" => Ok( Self::HelpRequested ),
-      _ => Err( () ),
-    }
+      "UNILANG_COMMAND_NOT_FOUND" => Self::CommandNotFound,
+      "UNILANG_ARGUMENT_MISSING" => Self::ArgumentMissing,
+      "UNILANG_ARGUMENT_TYPE_MISMATCH" => Self::ArgumentTypeMismatch,
+      "UNILANG_ARGUMENT_INTERACTIVE_REQUIRED" => Self::ArgumentInteractiveRequired,
+      "UNILANG_VALIDATION_RULE_FAILED" => Self::ValidationRuleFailed,
+      "UNILANG_TOO_MANY_ARGUMENTS" => Self::TooManyArguments,
+      "UNILANG_UNKNOWN_PARAMETER" => Self::UnknownParameter,
+      "UNILANG_COMMAND_ALREADY_EXISTS" => Self::CommandAlreadyExists,
+      "UNILANG_COMMAND_NOT_IMPLEMENTED" => Self::CommandNotImplemented,
+      "UNILANG_TYPE_MISMATCH" => Self::TypeMismatch,
+      "UNILANG_INTERNAL_ERROR" => Self::InternalError,
+      "HELP_REQUESTED" => Self::HelpRequested,
+      other => Self::Custom( other.to_string() ),
+    })
   }
 }
 

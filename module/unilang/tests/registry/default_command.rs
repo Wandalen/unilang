@@ -108,10 +108,13 @@ fn test_builder_default_command_rejects_invalid_name()
 {
   let result = CommandRegistry::builder().default_command( "no_dot" );
 
-  assert!( result.is_err(), "Builder must reject a name without dot prefix" );
-  match result.unwrap_err()
+  // `CommandRegistryBuilder` (the Ok side) doesn't implement Debug, so `.unwrap_err()` can't
+  // be used here (it requires `T: Debug` to format a panic message if called on an Ok) —
+  // match on the Result directly instead.
+  match result
   {
-    Error::MissingDotPrefix( original ) => assert_eq!( original, "no_dot" ),
-    other => panic!( "Expected Error::MissingDotPrefix, got: {other:?}" ),
+    Err( Error::MissingDotPrefix( original ) ) => assert_eq!( original, "no_dot" ),
+    Err( other ) => panic!( "Expected Error::MissingDotPrefix, got: {other:?}" ),
+    Ok( _ ) => panic!( "Builder must reject a name without dot prefix" ),
   }
 }

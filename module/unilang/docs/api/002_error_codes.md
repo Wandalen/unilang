@@ -35,6 +35,7 @@ Integrators interact with error codes in two ways:
 | `TypeMismatch` | `UNILANG_TYPE_MISMATCH` | A type conversion or internal type mismatch error not covered by `ArgumentTypeMismatch` |
 | `HelpRequested` | `HELP_REQUESTED` | The unquoted `??` help token triggered help display; the `Pipeline` converts this to a successful `OutputData` before returning to integrators |
 | `InternalError` | `UNILANG_INTERNAL_ERROR` | An unexpected system error with no user-actionable recovery path |
+| `Custom(String)` | The wrapped string itself | An integrator constructs one directly for a domain-specific code not covered by this catalog, or `s.parse::<ErrorCode>()` is called with a string that matches none of the rows above |
 
 ### Error Handling
 
@@ -49,7 +50,8 @@ The `HelpRequested` code is an internal pipeline signal. Integrators using `Pipe
 ### Compatibility Guarantees
 
 - Existing `ErrorCode` variants and their `UNILANG_*` string representations are stable after v1.0 and will not be renamed or removed
-- New variants may be added in minor releases; integrators should use non-exhaustive matching (`_` arm) to remain forward-compatible
+- `ErrorCode` is `#[non_exhaustive]` — new named variants may be added in minor releases, and the compiler *requires* a wildcard (`_`) arm in any match written outside this crate, not merely recommends one
+- `Custom(String)` lets integrators carry a domain-specific code today without waiting for a new named variant; `as_str()` returns the wrapped string unchanged, and `FromStr` falls back to `Custom` for any string matching none of the named codes rather than returning `Err`
 - The `InternalError` string representation (`UNILANG_INTERNAL_ERROR`) is stable; its message field is not guaranteed stable
 - The `ErrorCode` enum implements `Display`, `Debug`, `Clone`, `PartialEq`, and `Eq`
 
@@ -76,11 +78,11 @@ The `HelpRequested` code is an internal pipeline signal. Integrators using `Pipe
 
 | File | Relationship |
 |------|--------------|
-| `src/error.rs` | ErrorCode enum and ErrorData definitions |
+| `src/data/error_types.rs` | ErrorCode enum and ErrorData definitions (`src/error.rs` only consumes the type, it does not define it) |
 
 ### Tests
 
 | File | Relationship |
 |------|--------------|
-| `tests/api/error_codes.rs` | AP-1..14 error code taxonomy, string forms, derives, type-mismatch, catalog match |
+| `tests/api/error_codes.rs` | AP-1..17 error code taxonomy, string forms, derives, type-mismatch, catalog match, non-exhaustive wildcard, Custom round-trip |
 | `tests/data/error_handling.rs` | Error code construction and matching |

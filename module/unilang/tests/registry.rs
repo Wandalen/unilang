@@ -25,4 +25,6 @@ mod registry {
   mod static_registry_routines;
   mod validation_enforcement;
   mod command_naming_invariant;
+  mod default_command;
+  mod unregister;
 }

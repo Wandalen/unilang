@@ -14,10 +14,47 @@ mod private
 ///
 /// This struct holds all the necessary information for a command to be
 /// executed, such as global arguments, configuration, and I/O streams.
+///
+/// `Interpreter::run` takes this by `&mut` and clones it once per command before
+/// handing the clone to that command's routine (`CommandRoutine` receives `ExecutionContext`
+/// by value, not by reference). `trace_id` and `deadline` are plain read-only data, so the
+/// per-call clone is exactly what a routine should see. `cancelled` is specifically
+/// `Option<Arc<AtomicBool>>` rather than a plain `bool` so that cloning still shares the
+/// same underlying flag — a caller holding the original `Arc` can request cancellation from
+/// another thread after routines have already received their cloned context, and a routine
+/// that polls `is_cancelled()` will observe it.
 #[ derive( Debug, Default, Clone ) ]
 pub struct ExecutionContext
 {
-  // Placeholder for future context data
+  /// Optional correlation identifier for distributed tracing / log correlation across a command's execution.
+  pub trace_id : Option< String >,
+  /// Optional wall-clock deadline. A routine **may** check `is_deadline_exceeded()` to abort
+  /// long-running work before a caller-imposed timeout; the framework does not enforce this itself.
+  pub deadline : Option< std::time::Instant >,
+  /// Optional cooperative cancellation flag. A routine **may** poll `is_cancelled()` to detect
+  /// caller-requested cancellation; nothing interrupts a routine that never checks it.
+  pub cancelled : Option< std::sync::Arc< std::sync::atomic::AtomicBool > >,
+}
+
+impl ExecutionContext
+{
+  /// Returns `true` if a `deadline` is set and has already passed.
+  ///
+  /// Returns `false` when no deadline is set — a context with no deadline never "exceeds" one.
+  #[ must_use ]
+  pub fn is_deadline_exceeded( &self ) -> bool
+  {
+    self.deadline.is_some_and( | d | std::time::Instant::now() >= d )
+  }
+
+  /// Returns `true` if cancellation has been requested via the shared `cancelled` flag.
+  ///
+  /// Returns `false` when no cancellation flag is set.
+  #[ must_use ]
+  pub fn is_cancelled( &self ) -> bool
+  {
+    self.cancelled.as_ref().is_some_and( | flag | flag.load( std::sync::atomic::Ordering::Relaxed ) )
+  }
 }
 
 ///

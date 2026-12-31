@@ -117,7 +117,7 @@ fn test_basic_command_execution()
 
   let commands = vec![ verified_command ];
   let interpreter = Interpreter::new( &commands, &registry );
-  let mut context = ExecutionContext {};
+  let mut context = ExecutionContext::default();
 
   let result = interpreter.run( &mut context );
 
@@ -140,7 +140,7 @@ fn test_command_execution_with_arguments()
 
   let commands = vec![ verified_command ];
   let interpreter = Interpreter::new( &commands, &registry );
-  let mut context = ExecutionContext {};
+  let mut context = ExecutionContext::default();
 
   let result = interpreter.run( &mut context );
 
@@ -163,7 +163,7 @@ fn test_command_execution_with_default_arguments()
 
   let commands = vec![ verified_command ];
   let interpreter = Interpreter::new( &commands, &registry );
-  let mut context = ExecutionContext {};
+  let mut context = ExecutionContext::default();
 
   let result = interpreter.run( &mut context );
 
@@ -185,7 +185,7 @@ fn test_command_execution_error_handling()
 
   let commands = vec![ verified_command ];
   let interpreter = Interpreter::new( &commands, &registry );
-  let mut context = ExecutionContext {};
+  let mut context = ExecutionContext::default();
 
   let result = interpreter.run( &mut context );
 
@@ -223,7 +223,7 @@ fn test_execution_context_management()
 
   let commands = vec![ verified_command ];
   let interpreter = Interpreter::new( &commands, &registry );
-  let mut context = ExecutionContext {};
+  let mut context = ExecutionContext::default();
 
   let result = interpreter.run( &mut context );
 
@@ -246,7 +246,7 @@ fn test_multiple_command_executions()
     let verified_command = create_verified_command( &registry, r".test" ).expect( "Should create verified command" );
     let commands = vec![ verified_command ];
     let interpreter = Interpreter::new( &commands, &registry );
-    let mut context = ExecutionContext {};
+    let mut context = ExecutionContext::default();
 
     let result = interpreter.run( &mut context );
 
@@ -339,7 +339,7 @@ fn test_execution_with_complex_arguments()
 
   let commands = vec![ verified_command ];
   let interpreter = Interpreter::new( &commands, &registry );
-  let mut context = ExecutionContext {};
+  let mut context = ExecutionContext::default();
 
   let result = interpreter.run( &mut context );
 
@@ -361,7 +361,7 @@ fn test_execution_performance()
 
   let commands = vec![ verified_command ];
   let interpreter = Interpreter::new( &commands, &registry );
-  let mut context = ExecutionContext {};
+  let mut context = ExecutionContext::default();
 
   let result = interpreter.run( &mut context );
 
@@ -388,7 +388,7 @@ fn test_execution_output_formats()
 
   let commands = vec![ verified_command ];
   let interpreter = Interpreter::new( &commands, &registry );
-  let mut context = ExecutionContext {};
+  let mut context = ExecutionContext::default();
 
   let result = interpreter.run( &mut context );
 

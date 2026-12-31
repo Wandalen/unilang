@@ -4,7 +4,7 @@
 
 - **Purpose:** Verify the public error code taxonomy defined in `docs/api/002_error_codes.md` — typed variants, string representations, and stability guarantees
 - **Responsibility:** Test cases confirming that each `ErrorCode` variant is produced under its documented condition, that string representations match the catalog, and that the enum derives are present
-- **In Scope:** `CommandNotFound`, `ArgumentMissing`, `ArgumentTypeMismatch`, `TooManyArguments`, `UnknownParameter`, `ValidationRuleFailed`, `ArgumentInteractiveRequired`, `CommandAlreadyExists`, `CommandNotImplemented`, `TypeMismatch`, `HelpRequested` (pipeline converts to output), `InternalError`; string form stability; `ErrorCode` derives (`Display`, `Debug`, `Clone`, `PartialEq`, `Eq`)
+- **In Scope:** `CommandNotFound`, `ArgumentMissing`, `ArgumentTypeMismatch`, `TooManyArguments`, `UnknownParameter`, `ValidationRuleFailed`, `ArgumentInteractiveRequired`, `CommandAlreadyExists`, `CommandNotImplemented`, `TypeMismatch`, `HelpRequested` (pipeline converts to output), `InternalError`, `Custom` (integrator-defined domain codes); string form stability; non-exhaustive forward-compatibility; `ErrorCode` derives (`Display`, `Debug`, `Clone`, `PartialEq`, `Eq`)
 - **Out of Scope:** Error logging or tracing configuration; panic recovery; internal error wrapping mechanics; behavioral feature tests (covered in `feature/`)
 
 ### AP-1: CommandNotFound is returned for an unregistered command path
@@ -99,6 +99,12 @@
 
 ### AP-16: Non-exhaustive matching on ErrorCode remains forward-compatible with a wildcard arm
 
-- **Given:** Integrator code that matches on `ErrorCode` using explicit arms for all 12 currently-documented variants plus a trailing `_ => ErrorCode::InternalError` wildcard arm
-- **When:** The match expression is compiled and evaluated against each of the 12 variants
-- **Then:** Compilation succeeds (the wildcard arm satisfies exhaustiveness checking); each of the 12 variants is matched by its own explicit arm and the wildcard is never reached — demonstrating the pattern integrators should use per the documented forward-compatibility guarantee for future minor-release variants
+- **Given:** Integrator code that matches on `ErrorCode` using explicit arms for all 12 named variants plus a trailing `_ => ErrorCode::InternalError` wildcard arm
+- **When:** The match expression is evaluated against each of the 12 named variants, and separately against an `ErrorCode::Custom(String)` value
+- **Then:** Each of the 12 named variants is matched by its own explicit arm, never the wildcard; the `Custom` value — carrying arbitrary runtime data no fixed arm can match — is matched by the wildcard. `ErrorCode` is `#[non_exhaustive]`, so integrator code in a different crate must include a wildcard to compile at all; this is no longer a forward-looking guarantee about hypothetical future variants — `Custom` makes the wildcard genuinely reachable today.
+
+### AP-17: Custom carries an arbitrary domain code and FromStr never rejects an unrecognized string
+
+- **Given:** A string that does not match any of the 12 documented `UNILANG_*`/`HELP_REQUESTED` codes (e.g., `"MY_DOMAIN_CODE"`)
+- **When:** `ErrorCode::Custom(s.to_string())` is constructed directly, and separately `s.parse::<ErrorCode>()` is called on the same string
+- **Then:** `Custom(s).as_str() == s` (round-trips as the string itself, not a fixed catalog entry); `s.parse::<ErrorCode>()` returns `Ok(ErrorCode::Custom(s.to_string()))` rather than `Err(())` — unrecognized strings are no longer rejected by `FromStr`, matching how `Custom` makes the enum extensible beyond its fixed catalog from both directions (constructing and parsing)

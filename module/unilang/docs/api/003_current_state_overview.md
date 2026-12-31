@@ -1056,7 +1056,7 @@ SIMD-accelerated tokenizer
 | File | Relationship |
 |------|--------------|
 | [001_public_types.md](001_public_types.md) | Curated, concept-level walkthrough of the headline public types and operations this catalog enumerates exhaustively |
-| [002_error_codes.md](002_error_codes.md) | `ErrorCode` taxonomy — one of the types cataloged here (`src/error.rs`) |
+| [002_error_codes.md](002_error_codes.md) | `ErrorCode` taxonomy — one of the types cataloged here (`src/data/error_types.rs`) |
 
 ### Invariants
 

@@ -262,6 +262,39 @@ impl CommandRegistry
   }
 
   ///
+  /// Removes a dynamically-registered command, returning its definition if it existed.
+  ///
+  /// This is the method `register()` and `register_with_routine()` already point users at
+  /// in their duplicate-registration error messages — closing that previously-dangling
+  /// reference. Also removes the command's auto-generated `.{name}.help` companion
+  /// (mirroring the same `auto_help_enabled()` condition `register()` uses to create it),
+  /// so unregistering a command never leaves an orphaned help entry behind.
+  ///
+  /// Only the dynamic tier is affected. This type has no static tier at all — for
+  /// `StaticCommandRegistry`, see its own `unregister()`, which likewise can only ever
+  /// remove from its dynamic tier.
+  ///
+  /// Note: this does not special-case the mandatory global `.help` command — calling
+  /// `unregister( ".help" )` removes it like any other command. Callers that depend on
+  /// global help remaining present should avoid unregistering it, or re-register it afterward.
+  ///
+  /// Returns `None` if `name` was not registered.
+  pub fn unregister( &mut self, name : &str ) -> Option< CommandDefinition >
+  {
+    let removed = self.dynamic_commands.remove( name )?;
+    self.routines.remove( name );
+
+    if removed.auto_help_enabled()
+    {
+      let help_name = crate::command_validation::make_help_command_name( name );
+      self.dynamic_commands.remove( &help_name );
+      self.routines.remove( &help_name );
+    }
+
+    Some( removed )
+  }
+
+  ///
   /// Retrieves the routine for a given command name.
   ///
   #[ must_use ]
