@@ -16,3 +16,5 @@ Build-time code generation tests: YAML/JSON extraction, PHF generation, hint gen
 | `codegen_harness.rs` | Runs the build script's own codegen on test manifests |
 | `output_schema_build_time.rs` | FT-4: the build script's own codegen rejects malformed output schemas |
 | `help_parameter_build_time.rs` | FT-31/IN-4: the build script's own codegen rejects a `help` parameter |
+| `consumer_crate.rs` | Compiles and runs generated source in a scratch user crate |
+| `generated_source_round_trip.rs` | Both generators' compiled output equals the runtime loader's reading |

@@ -17,6 +17,10 @@ mod build {
   mod output_schema_build_time;
   #[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
   mod help_parameter_build_time;
+  #[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+  mod consumer_crate;
+  #[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+  mod generated_source_round_trip;
 }
 
 // The build script's codegen and the modules it reaches through `crate::`, compiled in

@@ -1,0 +1,129 @@
+# Every argument kind shape, every validation rule form and every typed default, plus
+# records nested in the output schema. Both generators' output must convert back to exactly
+# the definitions the runtime loader reads from this file.
+- name: ".shapes"
+  namespace: ""
+  description: "Takes one argument of every kind shape"
+  hint: ""
+  status: "stable"
+  version: "1.0.0"
+  tags: []
+  aliases: []
+  permissions: []
+  idempotent: true
+  deprecation_message: ""
+  http_method_hint: ""
+  examples: []
+  output_schema:
+    kind: List(Object)
+    description: "One row per input"
+    fields:
+      - name: id
+        kind: Union(Integer,String)
+        description: "Row id"
+      - name: owner
+        kind: Nullable(Object)
+        optional: true
+        fields:
+          - { name: login, kind: String, description: "Owner login" }
+          - { name: avatar, kind: Bytes, sensitive: true }
+      - name: labels
+        kind: List(Enum(new,old))
+      - name: extra
+        kind: Object
+  arguments:
+    - name: level
+      kind: Enum(low,high)
+      description: "An enum, defaulted"
+      hint: ""
+      aliases: []
+      tags: []
+      validation_rules: []
+      attributes: { optional: true, multiple: false, sensitive: false, interactive: false, default: low }
+    - name: modes
+      kind: List(Enum(fast,slow))
+      description: "A list of a second enum"
+      hint: ""
+      aliases: [ m ]
+      tags: [ tuning ]
+      validation_rules: [ "minitems:1" ]
+      attributes: { optional: false, multiple: false, sensitive: false, interactive: false }
+    - name: pairs
+      kind: "Map(String,List(Integer,;),|,:)"
+      description: "A map of lists, both delimiters set"
+      hint: ""
+      aliases: []
+      tags: []
+      validation_rules: []
+      attributes: { optional: true, multiple: false, sensitive: false, interactive: false }
+    - name: label
+      kind: String
+      description: "Every string rule"
+      hint: "lowercase"
+      aliases: []
+      tags: []
+      validation_rules: [ "minlength:2", "maxlength:9", "pattern:^[a-z]+$" ]
+      attributes: { optional: true, multiple: false, sensitive: false, interactive: false, default: "abc" }
+    - name: count
+      kind: Integer
+      description: "Numeric rules, integer default"
+      hint: ""
+      aliases: []
+      tags: []
+      validation_rules: [ "min:1", "max:10.5" ]
+      attributes: { optional: true, multiple: false, sensitive: false, interactive: false, default: 5 }
+    - name: ratio
+      kind: Float
+      description: "Float default"
+      hint: ""
+      aliases: []
+      tags: []
+      validation_rules: []
+      attributes: { optional: true, multiple: false, sensitive: false, interactive: false, default: 2.5 }
+    - name: verbose
+      kind: Boolean
+      description: "Boolean default"
+      hint: ""
+      aliases: []
+      tags: []
+      validation_rules: []
+      attributes: { optional: true, multiple: false, sensitive: false, interactive: false, default: false }
+    - name: payload
+      kind: Nullable(Bytes)
+      description: "Nullable bytes, sensitive"
+      hint: ""
+      aliases: []
+      tags: []
+      validation_rules: []
+      attributes: { optional: true, multiple: false, sensitive: true, interactive: false }
+    - name: either
+      kind: Union(Integer,Boolean)
+      description: "A union"
+      hint: ""
+      aliases: []
+      tags: []
+      validation_rules: []
+      attributes: { optional: true, multiple: false, sensitive: false, interactive: false }
+    - name: target
+      kind: "Record(host:String,port?:Integer)"
+      description: "A record"
+      hint: ""
+      aliases: []
+      tags: []
+      validation_rules: []
+      attributes: { optional: true, multiple: false, sensitive: false, interactive: false }
+- name: ".plain"
+  namespace: ""
+  description: "Returns text"
+  hint: ""
+  status: "stable"
+  version: "1.0.0"
+  tags: []
+  aliases: []
+  permissions: []
+  idempotent: true
+  deprecation_message: ""
+  http_method_hint: ""
+  examples: []
+  arguments: []
+  output_schema: { kind: String }

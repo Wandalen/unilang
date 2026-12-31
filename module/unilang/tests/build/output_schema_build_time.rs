@@ -23,8 +23,9 @@
 //!   stopped calling it.
 //! - It reports a message lacking the command or the problem: the error text in
 //!   `parse_output_schema()` or in `Kind`'s parser changed.
-//! - `composite_output_kinds_are_generated_exactly` fails: `static_kind_expr()` in
-//!   `build/codegen.rs` lost a composite kind or fell back to `StaticKind::String`.
+//! - `composite_output_kinds_are_generated_exactly` fails: `Kind::static_expr()` in
+//!   `src/data/kind.rs` (which `build/codegen.rs` calls) lost a composite kind or fell back
+//!   to `StaticKind::String`.
 
 use super::codegen_harness::{ build_failure, destination, manifest };
 
@@ -60,14 +61,10 @@ fn composite_output_kinds_are_generated_exactly()
   crate::codegen::generate_static_commands( &dest, &manifest( relative ) );
   let source = std::fs::read_to_string( &dest ).unwrap_or_else( | error | panic!( "can't read {}: {error}", dest.display() ) );
 
-  for expected in
-  [
-    "StaticOutputSchema::new( StaticKind::List( &StaticKind::Object, None ) )",
-    "StaticOutputFieldDefinition::new( \"path\", StaticKind::Path ).with_description( \"Where the record lives\" ).with_optional( false )",
-    "StaticOutputFieldDefinition::new( \"level\", StaticKind::Enum( &[ \"low\", \"high\" ] ) ).with_description( \"\" ).with_optional( true )",
-  ]
-  {
-    assert!( source.contains( expected ), "generated source must contain `{expected}`:\n{source}" );
-  }
+  let expected = "  kind: ::unilang::static_data::StaticKind::List( &::unilang::static_data::StaticKind::Record( &[ \
+    ::unilang::static_data::StaticFieldDefinition { name : \"path\", kind : ::unilang::static_data::StaticKind::Path, description : \"Where the record lives\", optional : false, sensitive : false }, \
+    ::unilang::static_data::StaticFieldDefinition { name : \"level\", kind : ::unilang::static_data::StaticKind::Enum( &[ \"low\", \"high\" ] ), description : \"\", optional : true, sensitive : false } ] ), None ),\n  \
+    description: \"One entry per record\",\n  sensitive: false,";
+  assert!( source.contains( expected ), "generated source must contain `{expected}`:\n{source}" );
   assert!( !source.contains( "StaticKind::String" ), "nothing in this manifest is a String, so no StaticKind::String may be generated:\n{source}" );
 }

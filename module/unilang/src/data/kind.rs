@@ -273,6 +273,7 @@ use crate::error::Error;
       }
     }
 
+    // BUG-145 task/unilang/bug/145_aggregated_registry_source_does_not_compile.md — absolute paths, so generated files need no import list
     /// This kind as a constant `StaticKind` expression for generated code, with absolute paths
     /// (`::unilang::static_data::StaticKind::List( &::unilang::static_data::StaticKind::Integer, None )`)
     /// so it needs no import.

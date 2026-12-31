@@ -303,7 +303,7 @@ impl MultiYamlAggregator
     // uses, so the generated file couldn't compile; and it imported argument types even when no
     // command has arguments
     // Pitfall: no test compiled this output, only grepped it — a generated file is only
-    // checked by compiling it (`tests/build/aggregated_source_compiles.rs`)
+    // checked by compiling it (`tests/build/generated_source_round_trip.rs`)
     source_code.push_str( "use unilang::static_data::StaticCommandDefinition;\n\n" );
 
     // Generate each command

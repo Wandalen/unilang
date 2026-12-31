@@ -1,33 +1,35 @@
+// BUG-145 task/unilang/bug/145_aggregated_registry_source_does_not_compile.md — these checks grep the generated text; none compiles it
+// BUG-146 task/unilang/bug/146_aggregator_drops_validation_rules.md — no manifest here declares a validation rule
 //!
 //! # `output_schema` Field Code Generation Tests
 //!
 //! ## What This Tests
 //!
 //! That `MultiYamlAggregator::generate_static_registry_source()` emits an
-//! `output_schema: <CONST>,` line backed by a `StaticOutputSchema` const for every command
-//! loaded from YAML, with nested `StaticOutputFieldDefinition` entries when the schema
-//! declares record fields, and that YAML without a schema never reaches codegen.
+//! `output_schema: <CONST>,` line backed by a `StaticOutputSchema` struct-literal const for
+//! every command loaded from YAML, whose kind is one `Kind::static_expr()` expression —
+//! records as `StaticKind::Record( &[ StaticFieldDefinition { … } ] )`, list items and map
+//! keys and values as declared — and that YAML without a schema never reaches codegen.
 //!
 //! ## Why This Matters
 //!
 //! `src/multi_yaml/aggregator/codegen.rs::generate_command_definition_body()` emits one
-//! `content.push_str(...)` line per `StaticCommandDefinition` field in a fixed order. A
-//! generator that forgets a field produces code that still compiles (the field just silently
-//! defaults) — unlike the `conversions.rs` destructure, nothing here forces a compile error,
-//! so only a content-based test like this one catches a forgotten or malformed field.
+//! `content.push_str(...)` line per `StaticCommandDefinition` field in a fixed order. These
+//! tests pin the exact text of the schema const; `tests/build/generated_source_round_trip.rs`
+//! compiles the whole generated file and compares what it reads back with the runtime
+//! loader, which catches what text checks can't: a missing import, a field left at its
+//! default.
 //!
 //! ## Failure Interpretation
 //!
 //! - `aggregator_rejects_yaml_without_output_schema` fails: a schemaless command got past
 //!   `process_yaml_files()`, so codegen would have to invent a schema for it.
-//! - `codegen_emits_scalar_output_schema` fails: `generate_output_schema_const()` broken for
-//!   the bare-scalar case — check `src/multi_yaml/aggregator/codegen.rs`.
-//! - `codegen_emits_record_output_schema_with_fields` fails: nested field array generation
-//!   broken, or const-naming collision with argument-side consts (see the `_OUT`-suffixed
-//!   const-name-base rationale in `generate_output_schema_const`'s doc comment).
-//! - `codegen_emits_list_of_records_output_schema` fails: `generate_kind_string()`'s
-//!   `Kind::List`/`Kind::Map` recursion regressed back to discarding the item/key/value
-//!   `Kind` and hardcoding `StaticKind::String` — check `src/multi_yaml/aggregator/codegen.rs`.
+//! - `codegen_emits_scalar_output_schema` fails: `generate_output_schema_const()` changed the
+//!   const's name or shape — check `src/multi_yaml/aggregator/codegen.rs`.
+//! - `codegen_emits_record_output_schema_with_fields`, `codegen_emits_list_of_records_output_schema`
+//!   or `codegen_preserves_map_key_and_value_kind` fails: `Kind::static_expr()` in
+//!   `src/data/kind.rs` lost or reshaped a nested kind — a record's fields, a list's item, a
+//!   map's key or value.
 
 use unilang::multi_yaml::{ MultiYamlAggregator, AggregationConfig, ModuleConfig, ConflictResolutionStrategy, NamespaceIsolation };
 use std::path::PathBuf;
@@ -107,8 +109,15 @@ fn codegen_emits_scalar_output_schema()
   let source = aggregator_from_yaml( yaml ).generate_static_registry_source();
 
   assert!( source.contains( "output_schema: _SCALAR_SCHEMA_OUTPUT_SCHEMA," ), "declared output_schema should generate a reference to its const, got:\n{source}" );
-  assert!( source.contains( "StaticOutputSchema::new( StaticKind::Integer )" ), "schema kind should translate to StaticKind::Integer" );
-  assert!( source.contains( "the computed total" ), "schema description should be emitted verbatim" );
+  assert!
+  (
+    source.contains
+    (
+      "const _SCALAR_SCHEMA_OUTPUT_SCHEMA: ::unilang::static_data::StaticOutputSchema = ::unilang::static_data::StaticOutputSchema \
+       { kind : ::unilang::static_data::StaticKind::Integer, description : \"the computed total\", sensitive : false };"
+    ),
+    "the schema const must carry the kind, description and sensitivity as declared, got:\n{source}"
+  );
 }
 
 #[ test ]
@@ -146,12 +155,14 @@ fn codegen_emits_record_output_schema_with_fields()
 
   let source = aggregator_from_yaml( yaml ).generate_static_registry_source();
 
-  assert!( source.contains( "StaticOutputFieldDefinition" ), "record schema should emit StaticOutputFieldDefinition entries" );
-  assert!( source.contains( "\"id\"" ), "field name 'id' should be emitted" );
-  assert!( source.contains( "\"nickname\"" ), "field name 'nickname' should be emitted" );
-  assert!( source.contains( ".with_optional( true )" ), "optional field should emit with_optional( true )" );
-  assert!( source.contains( ".with_fields(" ), "record schema should wire the fields array into with_fields(...)" );
-  assert!( source.contains( "StaticOutputSchema::new( StaticKind::Object )" ), "bare Object kind must codegen to StaticKind::Object, not be mismapped to StaticKind::JsonString" );
+  let record = "::unilang::static_data::StaticKind::Record( &[ \
+    ::unilang::static_data::StaticFieldDefinition { name : \"id\", kind : ::unilang::static_data::StaticKind::String, description : \"the record id\", optional : false, sensitive : false }, \
+    ::unilang::static_data::StaticFieldDefinition { name : \"nickname\", kind : ::unilang::static_data::StaticKind::String, description : \"\", optional : true, sensitive : false } ] )";
+  assert!
+  (
+    source.contains( &format!( "StaticOutputSchema {{ kind : {record}, description : \"a user record\", sensitive : false }}" ) ),
+    "an Object with fields must codegen as one Record of exactly those fields, got:\n{source}"
+  );
 }
 
 #[ test ]
@@ -189,20 +200,25 @@ fn codegen_emits_list_of_records_output_schema()
 
   let source = aggregator_from_yaml( yaml ).generate_static_registry_source();
 
-  // The item Kind (Object) must survive codegen — this is exactly the bug this test
-  // guards against: generate_kind_string() previously discarded a List's item Kind
-  // and hardcoded StaticKind::String regardless of what the YAML actually declared.
-  assert!( source.contains( "StaticKind::List( &( StaticKind::Object ), None )" ), "List's item Kind must codegen as Object, not be discarded or substituted with String" );
-  assert!( source.contains( "\"display_path\"" ), "field name 'display_path' should be emitted" );
-  assert!( source.contains( "\"conversations\"" ), "field name 'conversations' should be emitted" );
+  // A list's item kind must survive codegen: an earlier generator discarded it and wrote
+  // StaticKind::String whatever the YAML declared.
+  assert!
+  (
+    source.contains
+    (
+      "kind : ::unilang::static_data::StaticKind::List( &::unilang::static_data::StaticKind::Record( &[ \
+       ::unilang::static_data::StaticFieldDefinition { name : \"display_path\", kind : ::unilang::static_data::StaticKind::String, description : \"decoded project path\", optional : false, sensitive : false }, \
+       ::unilang::static_data::StaticFieldDefinition { name : \"conversations\", kind : ::unilang::static_data::StaticKind::Integer, description : \"root conversation count\", optional : false, sensitive : false } ] ), None )"
+    ),
+    "a List(Object) with fields must codegen as a List of that Record, got:\n{source}"
+  );
 }
 
 #[ test ]
 fn codegen_preserves_map_key_and_value_kind()
 {
-  // Map shares generate_kind_string's recursion with List and had the identical bug
-  // (key/value Kind discarded, hardcoded to StaticKind::String) — pinned here even
-  // though .projects itself needs List, not Map, since the fix touched both arms.
+  // A map's key and value go through the same recursion as a list's item and once had the
+  // same bug (both discarded, written as StaticKind::String), so they're pinned as well.
   let yaml = r#"---
 - name: ".map_schema"
   namespace: ""
@@ -227,5 +243,9 @@ fn codegen_preserves_map_key_and_value_kind()
 
   let source = aggregator_from_yaml( yaml ).generate_static_registry_source();
 
-  assert!( source.contains( "StaticKind::Map( &( StaticKind::String ), &( StaticKind::Integer ), None, None )" ), "Map's key/value Kind must codegen as declared, not be discarded or substituted with String/String" );
+  assert!
+  (
+    source.contains( "kind : ::unilang::static_data::StaticKind::Map( &::unilang::static_data::StaticKind::String, &::unilang::static_data::StaticKind::Integer, None, None )" ),
+    "Map's key and value kinds must codegen as declared, got:\n{source}"
+  );
 }
