@@ -1,5 +1,29 @@
 # Changelog
 
+### Unreleased
+
+Everything in this section is on `master` but not in the published `0.60.0` crate, which predates it even though `Cargo.toml` still reads `0.60.0`.
+
+**Breaking:**
+- `ErrorCode` is `#[non_exhaustive]` and gains `Custom(String)` for integrator-defined codes. `as_str()` now returns `&str` borrowed from `self` (was `&'static str`). `FromStr` maps an unrecognized string to `Custom` instead of `Err(())`.
+- `ExecutionContext` gains `trace_id`, `deadline`, and `cancelled` fields, so the zero-field literal `ExecutionContext {}` no longer compiles.
+
+**New API:**
+- `OutputSchema` / `OutputFieldDefinition` (2026-12-12): `CommandDefinition::output_schema()` declares the shape of a command's successful result — a scalar `Kind`, one record, or a list of records. Optional and `None` by default; wired through the builder, serde, static data, both YAML codegen paths, and `#[command]` scalar-return inference.
+- Opt-in default command (2026-08-23, FR-REG-10): `CommandRegistry::set_default_command()` / `CommandRegistryBuilder::default_command()` route an empty command path that carries arguments to a configured command. Registries that never opt in behave exactly as before.
+- `CommandRegistry::unregister()` / `StaticCommandRegistry::unregister()` (FR-REG-11): remove a dynamic command along with its auto-generated `.help` companion. The compile-time static tier stays immutable.
+- `CommandRegistry::register_or_replace()` (FR-REG-12): explicit overwrite that returns the replaced definition. Validation runs before anything is removed, so an invalid replacement leaves the existing command intact.
+- `ExecutionContext::is_deadline_exceeded()` / `is_cancelled()`: opt-in signals a routine may check. `cancelled` is an `Arc<AtomicBool>`, so the per-command clone a routine receives still observes a cancellation flipped by the caller.
+- Concurrency contract (FR-REG-13): `CommandRegistry`, `StaticCommandRegistry`, `Pipeline`, and `ExecutionContext` are guaranteed `Send + Sync`. Runtime add/remove while serving goes through `Arc<RwLock<Pipeline>>` and `Pipeline::registry_mut()`. No internal locking is added to the lookup path.
+
+**Fixes:**
+- The FR-REG-10 test file `tests/registry/default_command.rs` was never wired into a test harness, so its 8 tests never compiled or ran. It's wired in now, and the compile error it was hiding is fixed.
+
+**Migration:**
+- `match` on `ErrorCode` outside this crate needs a `_` arm
+- `let s : &'static str = code.as_str();` → keep the borrow, or `code.as_str().to_string()`
+- `ExecutionContext {}` → `ExecutionContext::default()`, or `ExecutionContext { deadline : Some( d ), ..Default::default() }`
+
 ### 2026-08-20 - Unified `??` Help System (v0.60.0)
 
 **Breaking:** the parser-level `?` help operator is removed — `?` is now an ordinary value.
@@ -250,70 +274,4 @@ let result = process_output(stdout, stderr, &config);
 * [2025-07-26] Implemented command alias resolution in CLI.
 *   [2025-07-26] Added a comprehensive example (`examples/full_cli_example.rs`) demonstrating full framework usage and updated `Readme.md` to reference it.
 - Reviewed and documented the initial structure and dependencies of the `unilang` crate.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
-- Verified the core architectural refactoring and data model updates in `unilang`.
 - Verified the core architectural refactoring and data model updates in `unilang`.

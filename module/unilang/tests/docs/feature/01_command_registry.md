@@ -4,7 +4,7 @@
 
 - **Purpose:** Verify all FR-REG behavioral requirements for the command registry feature
 - **Responsibility:** Test cases covering static registration, dynamic registration, namespace resolution, alias resolution, explicit naming enforcement, and feature parity
-- **In Scope:** FR-REG-1 (static PHF registration), FR-REG-2 (dynamic runtime registration), FR-REG-3 (declarative YAML/JSON loading), FR-REG-4 (namespace support), FR-REG-5 (alias resolution), FR-REG-6 (explicit naming enforcement), FR-REG-7 (CLI module aggregation), FR-REG-8 (static/dynamic parity), FR-REG-9 (build-time validation), FR-REG-10 (opt-in default-command routing), FR-REG-11 (command unregistration)
+- **In Scope:** FR-REG-1 (static PHF registration), FR-REG-2 (dynamic runtime registration), FR-REG-3 (declarative YAML/JSON loading), FR-REG-4 (namespace support), FR-REG-5 (alias resolution), FR-REG-6 (explicit naming enforcement), FR-REG-7 (CLI module aggregation), FR-REG-8 (static/dynamic parity), FR-REG-9 (build-time validation), FR-REG-10 (opt-in default-command routing), FR-REG-11 (command unregistration), FR-REG-12 (explicit replacement), FR-REG-13 (concurrency contract)
 - **Out of Scope:** Argument binding (FR-ARG); pipeline orchestration (FR-PIPE); help output formatting (FR-HELP)
 
 ### FT-1: Static PHF registry lookup returns registered command
@@ -168,3 +168,15 @@
 - **Given:** A `CommandRegistry` with `.withhelp` registered (`auto_help_enabled` true, generating `.withhelp.help`), and separately a `StaticCommandRegistry` built from a `StaticCommandMap` containing compile-time command `.static_only` plus a dynamically-added `.dynadd`
 - **When:** `registry.unregister(".withhelp")` is called on the first; `static_registry.unregister(".dynadd")` and `static_registry.unregister(".static_only")` are both called on the second
 - **Then:** The first call returns `Some(def)` and both `.withhelp` and `.withhelp.help` become unresolvable; unregistering `.dynadd` returns `Some(def)` and removes it; unregistering `.static_only` returns `None` and the command remains present — the compile-time PHF tier is immutable at runtime regardless of `unregister()`'s existence. Unregistering a name that was never registered, on either registry type, returns `None` as a no-op. Re-registering under a name after `unregister()` succeeds, closing the workflow `register()`'s own duplicate-registration error message already recommends.
+
+### FT-28: `register_or_replace()` swaps a definition, validates before removing, and regenerates the help companion
+
+- **Given:** A `CommandRegistry` with `.keep` registered together with a routine, and `.swap` registered without one
+- **When:** `register_or_replace()` is called with a valid replacement for `.swap`, with a fresh name, with an invalid replacement for `.keep` (same full name, but a `multiple: true` argument on a non-List kind), and with a replacement whose `auto_help_enabled` is `false`
+- **Then:** The valid replacement returns `Some(old)` and the new definition is stored; the fresh name registers and returns `None`; the invalid replacement returns `Err` and `.keep`, `.keep.help`, and its routine are all still present; the help companion disappears for the opt-out replacement and returns once auto help is re-enabled; a successful replacement of a routine-bound command leaves no routine behind
+
+### FT-29: Registries and `Pipeline` are `Send + Sync`, and a shared pipeline supports runtime add/remove while executing
+
+- **Given:** `CommandRegistry`, `StaticCommandRegistry`, `Pipeline`, and `ExecutionContext`, plus a `Pipeline` holding `.stable` (with routine) shared as `Arc<RwLock<Pipeline>>`
+- **When:** The four types are checked against a `Send + Sync` bound at compile time; four reader threads each execute `.stable` and `.flaky` 200 times under read locks while one writer thread alternately registers and unregisters `.flaky` 200 times under write locks via `registry_mut()`
+- **Then:** All four types satisfy the bound; every `.stable` execution succeeds; every `.flaky` execution either succeeds with its own output or fails with a not-found error, never anything else; no thread panics; and after an even number of rounds `.flaky` is absent while `.stable` remains

@@ -138,7 +138,29 @@ The framework **must** provide a mechanism to remove a dynamically-registered co
 - **No Special-Casing of Global Help:** Neither method special-cases the mandatory global `.help` command — it can be unregistered like any other command if a caller explicitly names it.
 - **Design Decision:** This closes a gap that `register()`'s own duplicate-registration error message, and `register_with_routine()`'s equivalent, already pointed callers at (`"Use unregister() first or register_or_replace() for explicit overwrite"`) before either method existed.
 
-**Implementation status:** ✅ Implemented as `CommandRegistry::unregister()` (`src/registry/dynamic.rs`) and `StaticCommandRegistry::unregister()` (`src/registry/static_reg.rs`). `register_or_replace()` — referenced in the same pre-existing error message — remains unimplemented; not in scope here.
+**Implementation status:** ✅ Implemented as `CommandRegistry::unregister()` (`src/registry/dynamic.rs`) and `StaticCommandRegistry::unregister()` (`src/registry/static_reg.rs`). `register_or_replace()`, the other alternative that error message names, is FR-REG-12.
+
+### FR-REG-12 (Explicit Replacement)
+
+The framework **must** provide an explicit way to overwrite a registered command, so replacing a command never requires a silent-overwrite code path.
+
+- **Scope:** `CommandRegistry::register_or_replace(command)` **must** register `command`, replacing any dynamic command with the same full name, and return the replaced `CommandDefinition`, or `None` if nothing was registered under that name. `StaticCommandRegistry` has no such method: its `register()` already overwrites an existing dynamic-tier entry without error.
+- **Validate Before Remove:** The replacement **must** be validated with the same rules as `register()` before anything is removed. A replacement that fails validation **must** return `Err` and leave the existing command, its help companion, and its routine untouched.
+- **Help Companion:** The help companion **must** be regenerated from the replacement — removed if the replacement has `auto_help_enabled() == false`, recreated otherwise.
+- **Routine:** A successful replacement **must** drop the replaced command's routine, matching `unregister()`. Replacing a routine-bound command is `unregister()` followed by `register_with_routine()`.
+
+**Implementation status:** ✅ Implemented as `CommandRegistry::register_or_replace()` (`src/registry/dynamic.rs`), sharing its insert-plus-auto-help step with `register()`.
+
+### FR-REG-13 (Concurrency Contract)
+
+The framework **must** support adding and removing commands at runtime while other threads execute commands, without imposing synchronization cost on single-threaded use.
+
+- **Auto Traits:** `CommandRegistry`, `StaticCommandRegistry`, `Pipeline`, and `ExecutionContext` **must** be `Send + Sync`.
+- **No Internal Locking:** Lookup and execution take `&self`; registration and removal take `&mut self`. The lookup path **must not** acquire locks, so the zero-overhead static path stays zero-overhead.
+- **Supported Pattern:** A host that mutates while serving wraps the pipeline in `Arc<RwLock<Pipeline>>` — executing under a read lock via `process_command(&self, …)` and mutating under a write lock via `Pipeline::registry_mut()`. Every execution observes a consistent registry: a command is either fully present (definition, routine, help companion) or fully absent.
+- **Design Decision:** External rather than internal locking. Rust's `&`/`&mut` split already makes unsynchronized mutation a compile error; internal locks would tax every lookup to protect a case the type system already guards. What needed guaranteeing was that the auto traits never silently regress (for example, via an `Rc` or `RefCell` cache).
+
+**Implementation status:** ✅ Holds without production code changes; pinned by compile-time `Send + Sync` assertions and a multi-threaded shared-pipeline test (`tests/registry/concurrency.rs`).
 
 ### Analyses
 
@@ -205,6 +227,8 @@ The framework **must** provide a mechanism to remove a dynamically-registered co
 | `tests/regression/namespace_split_and_help_qualification.rs` | Explicit-vs-omitted empty namespace regressions (BUG-103) |
 | `tests/regression/dynamic_module_double_help_registration.rs` | Dynamic module `.help` double-registration regression (BUG-104) |
 | `tests/registry/unregister.rs` | FR-REG-11: command removal, help-companion cleanup, static-tier immutability |
+| `tests/registry/register_or_replace.rs` | FR-REG-12: explicit replacement, validate-before-remove atomicity |
+| `tests/registry/concurrency.rs` | FR-REG-13: Send + Sync guarantee, shared-pipeline runtime add/remove |
 
 ### Guides
 

@@ -166,10 +166,41 @@ impl CommandRegistry
       )));
     }
 
-    // Register main command
+    self.insert_with_auto_help( full_name, command );
+    Ok(())
+  }
+
+  ///
+  /// Registers a command, replacing any dynamic command already registered under the same
+  /// full name — the explicit-overwrite alternative `register()`'s duplicate error points to.
+  ///
+  /// Equivalent to `unregister()` followed by `register()`, except validation runs before
+  /// anything is removed: a replacement that fails validation returns `Err` and leaves the
+  /// existing command, its help companion, and its routine untouched. The help companion is
+  /// regenerated from the replacement. Like `unregister()`, a successful replacement drops the
+  /// old command's routine — to replace a routine-bound command, use `unregister()` followed
+  /// by `register_with_routine()`.
+  ///
+  /// Returns the replaced definition, or `None` if nothing was registered under that name.
+  ///
+  /// # Errors
+  ///
+  /// Returns `Error::Registration` under the same validation rules as `register()`.
+  pub fn register_or_replace( &mut self, command : CommandDefinition ) -> Result< Option< CommandDefinition >, Error >
+  {
+    crate::command_validation::validate_command_for_registration( &command )?;
+
+    let full_name = command.full_name();
+    let previous = self.unregister( &full_name );
+    self.insert_with_auto_help( full_name, command );
+    Ok( previous )
+  }
+
+  /// Inserts an already-validated definition plus its auto-generated help companion.
+  fn insert_with_auto_help( &mut self, full_name : String, command : CommandDefinition )
+  {
     self.dynamic_commands.insert( full_name.clone(), command.clone() );
 
-    // AUTO-GENERATE HELP (same logic as register_with_routine)
     if command.auto_help_enabled() && !crate::command_validation::is_help_command( &full_name )
     {
       let help_command = command.generate_help_command();
@@ -177,16 +208,11 @@ impl CommandRegistry
 
       if !self.dynamic_commands.contains_key( &help_name )
       {
-        // Register help command definition
         self.dynamic_commands.insert( help_name.clone(), help_command );
-
-        // Create and register help routine
         let help_routine = self.create_help_routine( &command );
         self.routines.insert( help_name, help_routine );
       }
     }
-
-    Ok(())
   }
 
   ///

@@ -27,3 +27,5 @@ Tests for command registration, lookup, static/dynamic modes, and validation.
 | `command_naming_invariant.rs` | IN-1..3 spec cases — dot-prefix enforcement and full-name construction |
 | `default_command.rs` | FR-REG-10: default-command getter/setter/builder validation |
 | `unregister.rs` | FR-REG-11: command removal, help-companion cleanup, static-tier immutability |
+| `register_or_replace.rs` | FR-REG-12: explicit replacement, validate-before-remove atomicity |
+| `concurrency.rs` | FR-REG-13: Send + Sync guarantee, shared-pipeline runtime add/remove |

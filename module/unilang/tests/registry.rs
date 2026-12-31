@@ -27,4 +27,6 @@ mod registry {
   mod command_naming_invariant;
   mod default_command;
   mod unregister;
+  mod register_or_replace;
+  mod concurrency;
 }

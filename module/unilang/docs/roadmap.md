@@ -1,7 +1,7 @@
 # Unilang Crate/Framework Implementation Roadmap
 
-### Current Status (as of 2025_11_24)
-The project has successfully completed Phase 4 (Zero-Overhead Static Command Registry), including build-time validation to make illegal states unrepresentable. The framework now features compile-time prevention of duplicate commands and parameter storage mismatches (wplan bug pattern). Phase 5 work is in progress, with 3 of 4 milestones complete. The framework is production-ready for building high-performance, type-safe command-line utilities.
+### Current Status (as of 2026_12_31)
+Phases 1–5, 7, and 9 are complete. Phase 6 (Performance Hardening) has 3 of 4 milestones done; the final benchmark audit (M6.4) is not started. Phase 8 (Web API, MCP & Query Modalities) is in progress: the modality design (M8.1) and `OutputSchema` (M8.2a) are done, and the companion crates (M8.2b–M8.8) are not started. `OutputSchema` and default-command routing are on `master` but not in the published `0.60.0` crate — see the Unreleased section of `changelog.md`.
 
 **Legend:**
 *   ⚫ : Not Started
@@ -26,7 +26,7 @@ The project has successfully completed Phase 4 (Zero-Overhead Static Command Reg
 *   **Outcome:** A stable, maintainable codebase with a unified architecture, ready for the implementation of core functional requirements.
 *   **Status:** All milestones are complete.
 
-### Phase 4: Zero-Overhead Static Command Registry
+### Phase 4: Zero-Overhead Static Command Registry 🏁
 *   **Goal:** To implement the mandatory performance NFR for a zero-overhead static command system, enabling utilities with thousands of commands to start instantly.
 *   **Outcome:** A framework with a hybrid command registry where all compile-time commands are stored in an optimized static registry, eliminating runtime registration costs and ensuring sub-millisecond command resolution.
 
