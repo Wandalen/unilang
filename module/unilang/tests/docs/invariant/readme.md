@@ -7,7 +7,7 @@ Case prefix: `IN-`. Minimum 2 cases per spec.
 
 - **Purpose:** Enumerate test cases verifying system properties that must always hold
 - **Responsibility:** One spec file per invariant doc instance; each case exercises an invariant boundary
-- **In Scope:** System actors vocabulary, NFR thresholds, governing principles, workspace dependency standards, command naming conventions, build-runtime separation, mandatory output schema
+- **In Scope:** System actors vocabulary, NFR thresholds, governing principles, workspace dependency standards, command naming conventions, build-runtime separation, mandatory output schema, universal help parameter
 - **Out of Scope:** Behavioral feature testing (covered in `feature/`); CLI-level invariants (no `docs/cli/`)
 
 ### Overview Table
@@ -21,3 +21,4 @@ Case prefix: `IN-`. Minimum 2 cases per spec.
 | `05_command_naming.md` | `invariant` spec for dot-prefix naming contract at all registration boundaries | ✅ |
 | `06_build_runtime_separation.md` | `invariant` spec for compile-time-only YAML/JSON processing guarantee | ✅ |
 | `08_mandatory_output_schema.md` | `invariant` spec for the mandatory, well-formed output schema on every command | ✅ |
+| `09_universal_help_parameter.md` | `invariant` spec for `help::1` on every command and the reserved `help` name | ✅ |

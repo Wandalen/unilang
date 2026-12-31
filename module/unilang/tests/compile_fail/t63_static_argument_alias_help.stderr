@@ -1,0 +1,21 @@
+error[E0080]: evaluation panicked: an argument alias can't be 'help': every command already accepts help::1, which shows its help page (unilang FR-HELP-14)
+ --> tests/compile_fail/t63_static_argument_alias_help.rs:5:45
+  |
+5 |   const ARGUMENT : StaticArgumentDefinition = StaticArgumentDefinition::new( "topic", StaticKind::String, "Topic to describe" )
+  |  _____________________________________________^
+6 | |   .with_aliases( &[ "t", "help" ] );
+  | |___________________________________^ evaluation of `ARGUMENT` failed inside this call
+  |
+note: inside `StaticArgumentDefinition::with_aliases`
+ --> $RUST/core/src/panic.rs
+  |
+  = note: the failure occurred here
+  |
+ ::: src/static_data/private/argument_types.rs
+  |
+  | /         assert!
+  | |         (
+  | |           !crate::data::is_reserved_parameter( aliases[ index ] ),
+  | |           "an argument alias can't be 'help': every command already accepts help::1, which shows its help page (unilang FR-HELP-14)"
+  | |         );
+  | |_________- in this macro invocation

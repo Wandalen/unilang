@@ -525,6 +525,7 @@ fn edge_single_inside_double()
 // ERROR CONDITION TESTS
 // ============================================================================
 
+// BUG-132 task/unilang_parser/bug/132_unclosed_quote_contract_contradicted.md — matches the "Unclosed" debug substring; assert the dedicated error kind instead
 /// Error: Unclosed double quote
 ///
 /// Tests that unclosed quotes are detected and reported clearly.

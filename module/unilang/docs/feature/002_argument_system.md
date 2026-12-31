@@ -61,7 +61,7 @@ When the same parameter name appears multiple times in a command invocation (e.g
 
 ### FR-ARG-8 (Unknown Parameter Detection)
 
-The `Semantic Analyzer` **must** reject any command invocation that contains named parameters not defined in the `CommandDefinition` (including aliases). When unknown parameters are detected, a `UNILANG_UNKNOWN_PARAMETER` error **must** be returned with helpful error messages. For single unknown parameters with Levenshtein distance <= 2 from a valid parameter name, the error message **must** include a "Did you mean...?" suggestion. The error message **must** reference command-specific help (e.g., "Use '.command ??' for help"). This validation is **mandatory** and **cannot** be bypassed — there are no flags, settings, or configurations to disable unknown parameter detection.
+The `Semantic Analyzer` **must** reject any command invocation that contains named parameters not defined in the `CommandDefinition` (including aliases). When unknown parameters are detected, a `UNILANG_UNKNOWN_PARAMETER` error **must** be returned with helpful error messages. For single unknown parameters with Levenshtein distance <= 2 from a valid parameter name, the error message **must** include a "Did you mean...?" suggestion. The error message **must** reference command-specific help (e.g., "Use '.command ??' for help"). This validation is **mandatory** and **cannot** be bypassed — there are no flags, settings, or configurations to disable unknown parameter detection. `help` is never unknown: every command accepts it without declaring it (FR-HELP-13, invariant 009), so it counts as a valid name and takes part in "Did you mean...?" suggestions.
 
 **Implementation status:** ✅ Implemented with `check_unknown_named_arguments()`, `find_closest_parameter_name()`, and `levenshtein_distance()`. Comprehensive test coverage across core tests and edge case tests covering all boundary conditions, alias matching, distance thresholds, and complex scenarios.
 
@@ -84,6 +84,12 @@ The `Semantic Analyzer` **must** reject any command invocation that contains nam
 |------|--------------|
 | [001_command_registry.md](001_command_registry.md) | Commands that arguments belong to |
 | [003_pipeline.md](003_pipeline.md) | Pipeline that processes bound arguments |
+
+### Invariants
+
+| File | Relationship |
+|------|--------------|
+| [009_universal_help_parameter.md](../invariant/009_universal_help_parameter.md) | `help` is a known name on every command, never bound to a routine (FR-ARG-8) |
 
 ### Sources
 

@@ -11,4 +11,38 @@ mod build {
   mod dependency_standards;
   mod build_runtime_separation;
   mod compile_fail_tests;
+  #[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+  mod codegen_harness;
+  #[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+  mod output_schema_build_time;
+  #[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+  mod help_parameter_build_time;
 }
+
+// The build script's codegen and the modules it reaches through `crate::`, compiled in
+// unchanged and at the same paths as `build/main.rs` declares them, so the build-time
+// tests (through `build/codegen_harness.rs`) run the real codegen rather than a copy.
+#[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+#[ allow( dead_code, clippy::useless_format ) ]
+#[ path = "../build/codegen.rs" ]
+mod codegen;
+#[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+#[ allow( dead_code ) ]
+#[ path = "../build/validation.rs" ]
+mod validation;
+#[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+#[ allow( dead_code ) ]
+#[ path = "../build/error.rs" ]
+mod error;
+#[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+#[ allow( dead_code ) ]
+#[ path = "../src/data/kind.rs" ]
+mod kind;
+#[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+#[ allow( dead_code ) ]
+#[ path = "../src/data/output_schema.rs" ]
+mod output_schema;
+#[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+#[ allow( dead_code ) ]
+#[ path = "../src/data/reserved_parameter.rs" ]
+mod reserved_parameter;

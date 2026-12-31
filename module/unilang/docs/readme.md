@@ -28,3 +28,10 @@ Development knowledge, design decisions, and implementation guidance for the `un
 | `quick_start.md` | Getting started for new users |
 | `roadmap.md` | Future development plans and open questions |
 | `troubleshooting.md` | Common errors, type hints, build failure fixes |
+
+### Related Crates
+
+| Crate | Relationship |
+|------|--------------|
+| [`unilang_meta`](../../unilang_meta/docs/feature/readme.md) | Its `#[command]` and `#[derive( CommandOutput )]` features implement FR-SCHEMA-6 from `feature/006_web_api_modality.md`; `#[command]` enforces `invariant/009_universal_help_parameter.md`'s reserved name at compile time (FR-HELP-14) |
+| [`unilang_parser`](../../unilang_parser/docs/feature/readme.md) | Its Rule 4 passes `?` and `??` through unchanged, keeping a standalone one separate in argv, so the semantic layer can treat them as help requests (FR-HELP-5, invariant 009) |

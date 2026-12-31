@@ -14,3 +14,5 @@ compiler error.
 | `t50b_private_field_description.rs` | T50b: direct access to private `description` field must not compile |
 | `t60_builder_missing_output_schema.rs` | T60: builder without `.output_schema()` must not compile |
 | `t61_static_literal_missing_output_schema.rs` | T61: static literal without `output_schema` must not compile |
+| `t62_static_argument_named_help.rs` | T62: `const` argument named `help` must not compile |
+| `t63_static_argument_alias_help.rs` | T63: `const` argument aliased `help` must not compile |

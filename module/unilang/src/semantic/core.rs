@@ -1,9 +1,11 @@
-use crate::data::{ ErrorData, ErrorCode };
+use crate::data::{ ErrorData, ErrorCode, HELP_PARAMETER };
 use crate::error::Error;
 use crate::registry::CommandRegistry;
 use crate::types::Value;
-use unilang_parser::GenericInstruction;
+use unilang_parser::{ Argument, GenericInstruction };
+use std::borrow::Cow;
 use std::collections::HashMap;
+use super::argument_binding::coerce_arg_value;
 
 ///
 /// Represents a command that has been verified against the command registry.
@@ -262,33 +264,17 @@ pub struct SemanticAnalyzer< 'a >
 {
   pub( in super ) instructions : & 'a [ GenericInstruction ],
   pub( in super ) registry : & 'a CommandRegistry,
-  pub( in super ) help_detection : bool,
 }
 
 impl< 'a > SemanticAnalyzer< 'a >
 {
   ///
-  /// Creates a new `SemanticAnalyzer` with help detection enabled.
+  /// Creates a new `SemanticAnalyzer`.
   ///
   #[ must_use ]
   pub fn new( instructions : & 'a [ GenericInstruction ], registry : & 'a CommandRegistry ) -> Self
   {
-    Self { instructions, registry, help_detection : true }
-  }
-
-  ///
-  /// Sets whether unquoted `??` tokens are intercepted as help requests
-  /// (default: `true`).
-  ///
-  /// With detection disabled, `??` flows through argument binding as an
-  /// ordinary literal value and the bare `??` listing shortcut is off. Quoting
-  /// a value (`param::"??"`) is the per-value opt-out that works without
-  /// disabling detection globally.
-  #[ must_use ]
-  pub fn with_help_detection( mut self, help_detection : bool ) -> Self
-  {
-    self.help_detection = help_detection;
-    self
+    Self { instructions, registry }
   }
 
   ///
@@ -352,7 +338,20 @@ impl< 'a > SemanticAnalyzer< 'a >
         }
         else
         {
-          return Err( Error::Execution( Self::unknown_parameter_error_for_empty_path( instruction ) ) );
+          // No command to describe: a help request lists every command, and `help::0`
+          // is dropped as it is everywhere else (FR-HELP-13).
+          let asks_about_help = instruction.named_arguments.get( HELP_PARAMETER )
+            .is_some_and( | values | values.iter().any( is_parameter_help_token ) );
+          if asks_about_help || Self::help_requested( instruction )?
+          {
+            return self.generate_help_listing();
+          }
+          let remaining = Self::without_help_parameter( instruction );
+          if remaining.named_arguments.is_empty() && remaining.positional_arguments.is_empty()
+          {
+            return self.generate_help_listing();
+          }
+          return Err( Error::Execution( Self::unknown_parameter_error_for_empty_path( &remaining ) ) );
         }
       }
       else
@@ -360,13 +359,12 @@ impl< 'a > SemanticAnalyzer< 'a >
         &instruction.command_path_slices
       };
 
-      // Bare `??` mirrors bare `.`: global command listing. Only the exact,
-      // argument-free form qualifies — `??` with arguments falls through to the
+      // Bare `?` or `??` mirrors bare `.`: global command listing. Only the exact,
+      // argument-free form qualifies — with arguments it falls through to the
       // ordinary lookup (and fails as an unknown command) so arguments are never
       // silently discarded.
-      if self.help_detection
-        && instruction.command_path_slices.len() == 1
-        && instruction.command_path_slices[ 0 ] == "??"
+      if instruction.command_path_slices.len() == 1
+        && matches!( instruction.command_path_slices[ 0 ].as_str(), "?" | "??" )
         && instruction.named_arguments.is_empty()
         && instruction.positional_arguments.is_empty()
       {
@@ -381,42 +379,37 @@ impl< 'a > SemanticAnalyzer< 'a >
         format!( "Command Error: The command '{command_name}' was not found. Use '.' to see all available commands or check for typos." ),
       ))?;
 
-      // Variant B help detection: an unquoted `??` value is a help request.
-      // Named `param::??` (parameter help) takes precedence over positional `??`
-      // (command help, any position). Quoted `"??"` passes through as a literal,
-      // and `help_detection: false` disables interception entirely — both checks
-      // run before `bind_arguments`, so routines can never observe an unquoted `??`.
-      if self.help_detection
+      // Help is answered before binding, so a broken or missing sibling argument never
+      // masks it and routines never observe it: a named `param::??` first (that
+      // parameter's page, `help::??` included), then a true `help` value or an unquoted
+      // positional `?`/`??` (the command's page). Quoted `"?"`/`"??"` stay literal values
+      // (FR-HELP-3, FR-HELP-5, FR-HELP-13).
+      if let Some( param_name ) = Self::first_help_requested_parameter( instruction, &command_def )
       {
-        if let Some( param_name ) = Self::first_help_requested_parameter( instruction, &command_def )
-        {
-          let help_generator = crate::help::HelpGenerator::from_env( self.registry );
-          let help_content = help_generator.parameter( command_name, param_name )
-            .unwrap_or_else( || format!( "No help available for command '{command_name}'" ) );
+        let help_generator = crate::help::HelpGenerator::from_env( self.registry );
+        let help_content = help_generator.parameter( command_name, param_name )
+          .unwrap_or_else( || format!( "No help available for command '{command_name}'" ) );
 
-          return Err( Error::Execution( ErrorData::new(
-            ErrorCode::HelpRequested,
-            help_content,
-          )));
-        }
-
-        let positional_help_requested = instruction.positional_arguments.iter()
-          .any( | arg | arg.value == "??" && !arg.was_quoted );
-        if positional_help_requested
-        {
-          // Generate help for this specific command (respects UNILANG_HELP_VERBOSITY env var)
-          let help_generator = crate::help::HelpGenerator::from_env( self.registry );
-          let help_content = help_generator.command( command_name )
-            .unwrap_or_else( || format!( "No help available for command '{command_name}'" ) );
-
-          return Err( Error::Execution( ErrorData::new(
-            ErrorCode::HelpRequested,
-            help_content,
-          )));
-        }
+        return Err( Error::Execution( ErrorData::new(
+          ErrorCode::HelpRequested,
+          help_content,
+        )));
       }
 
-      let arguments = Self::bind_arguments( instruction, &command_def )?;
+      if Self::help_requested( instruction )?
+      {
+        // Generate help for this specific command (respects UNILANG_HELP_VERBOSITY env var)
+        let help_generator = crate::help::HelpGenerator::from_env( self.registry );
+        let help_content = help_generator.command( command_name )
+          .unwrap_or_else( || format!( "No help available for command '{command_name}'" ) );
+
+        return Err( Error::Execution( ErrorData::new(
+          ErrorCode::HelpRequested,
+          help_content,
+        )));
+      }
+
+      let arguments = Self::bind_arguments( &Self::without_help_parameter( instruction ), &command_def )?;
       verified_commands.push( VerifiedCommand
       {
         definition : command_def,
@@ -474,8 +467,9 @@ impl< 'a > SemanticAnalyzer< 'a >
   /// When several named arguments carry `??`, the winner is the first one in the
   /// command definition's argument order (matched by name or alias), keeping the
   /// result deterministic despite the named-argument map's arbitrary iteration
-  /// order. A `??` on a name unknown to the definition is picked last (smallest
-  /// lexicographically) and yields the parameter-not-found listing downstream.
+  /// order. The framework's `help` parameter comes after the command's own. A `??`
+  /// on a name unknown to the definition is picked last (smallest lexicographically)
+  /// and yields the parameter-not-found listing downstream.
   ///
   fn first_help_requested_parameter< 'i >
   (
@@ -486,7 +480,7 @@ impl< 'a > SemanticAnalyzer< 'a >
   Option< & 'i str >
   {
     let mut requested : Vec< & 'i str > = instruction.named_arguments.iter()
-      .filter( |( _, args )| args.iter().any( | arg | arg.value == "??" && !arg.was_quoted ) )
+      .filter( |( _, args )| args.iter().any( is_parameter_help_token ) )
       .map( |( name, _ )| name.as_str() )
       .collect();
 
@@ -505,8 +499,50 @@ impl< 'a > SemanticAnalyzer< 'a >
       }
     }
 
+    if let Some( help ) = requested.iter().find( | name | **name == HELP_PARAMETER )
+    {
+      return Some( help );
+    }
+
     requested.sort_unstable();
     Some( requested[ 0 ] )
+  }
+
+  ///
+  /// Whether the instruction asks for its command's page: a true `help` value, or an
+  /// unquoted positional `?` or `??` (FR-HELP-5, FR-HELP-13).
+  ///
+  /// Every `help` value is coerced as a `Boolean` before any is acted on, so
+  /// `help::1 help::maybe` is a coercion error rather than a page. `param::??`, the one
+  /// request that outranks this, is answered before it's called.
+  ///
+  fn help_requested( instruction : &GenericInstruction ) -> Result< bool, Error >
+  {
+    let mut requested = instruction.positional_arguments.iter().any( is_help_token );
+    for value in instruction.named_arguments.get( HELP_PARAMETER ).into_iter().flatten()
+    {
+      let coerced = coerce_arg_value( &value.value, crate::help::help_parameter_definition() )?;
+      requested |= matches!( coerced, Value::Boolean( true ) );
+    }
+    Ok( requested )
+  }
+
+  ///
+  /// The instruction without its `help` values, which belong to the framework and never
+  /// reach argument binding or a routine (FR-HELP-13). Borrows when there are none.
+  ///
+  fn without_help_parameter( instruction : &GenericInstruction ) -> Cow< '_, GenericInstruction >
+  {
+    if instruction.named_arguments.contains_key( HELP_PARAMETER )
+    {
+      let mut stripped = instruction.clone();
+      stripped.named_arguments.remove( HELP_PARAMETER );
+      Cow::Owned( stripped )
+    }
+    else
+    {
+      Cow::Borrowed( instruction )
+    }
   }
 
   ///
@@ -525,4 +561,17 @@ impl< 'a > SemanticAnalyzer< 'a >
       help_content,
     )))
   }
+}
+
+/// An unquoted `?` or `??` positional value: the command page (FR-HELP-5).
+fn is_help_token( argument : &Argument ) -> bool
+{
+  !argument.was_quoted && matches!( argument.value.as_str(), "?" | "??" )
+}
+
+/// An unquoted `??` named value: that parameter's page (FR-HELP-3). A named `?` isn't
+/// one; it's an ordinary value, and a failed coercion suggests `??` (FR-HELP-12).
+fn is_parameter_help_token( argument : &Argument ) -> bool
+{
+  !argument.was_quoted && argument.value == "??"
 }

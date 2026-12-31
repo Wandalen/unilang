@@ -13,6 +13,7 @@ mod help {
   mod generation;
   mod help_completeness_validation;
   mod help_divergence_prevention;
+  mod help_parameter;
   mod nonexistent_command;
   mod operator;
   mod show_version;

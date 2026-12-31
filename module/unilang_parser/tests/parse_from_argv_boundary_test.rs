@@ -17,6 +17,8 @@
 //! | T07 | help token after named value | `[".add", "a::1", "??"]` | a="1", 1 positional `??` unquoted |
 //! | T08 | help token after `name::??` | `[".add", "a::??", "??"]` | a="??", 1 positional `??` unquoted |
 //! | T09 | `?`-bearing multiword + `??` near-miss | `[".cmd", "message::what", "time?", "??x"]` | message="what time? ??x" |
+//! | T10 | `?` help token after named value | `[".add", "a::1", "?"]` | a="1", 1 positional `?` unquoted |
+//! | T11 | shell-quoted `'"?"'` literal | `[".cmd", "message::what", "\"?\""]` | message=`what "?"`, no positionals |
 //!
 //! ## Corner Cases Covered
 //!
@@ -87,20 +89,22 @@
 //! ### Fix Applied
 //!
 //! Added a stop condition in the absorption loop: an argv element that is exactly `??`
-//! always breaks absorption and becomes its own (positional, unquoted) token.
+//! always breaks absorption and becomes its own (positional, unquoted) token. When `?`
+//! later became a help token too (`unilang` FR-HELP-5), the same condition grew to cover
+//! it (T10).
 //! Location: `src/parser_engine/mod.rs` absorption loop (after `starts_with('.')` check).
 //!
 //! ### Prevention
 //!
-//! Every semantic-layer token with positional meaning (`??`) must have an argv-path
+//! Every semantic-layer token with positional meaning (`?`, `??`) must have an argv-path
 //! parity test, not just string-path coverage — the two tokenizations are separate code.
 //!
 //! ### Pitfall
 //!
-//! Only the exact `??` breaks. A `?` inside multiword text (`message::what time?`) and
+//! Only the exact `?` or `??` breaks. A `?` inside multiword text (`message::what time?`) and
 //! near-misses (`??x`) must continue absorbing — they are ordinary value fragments.
-//! A shell-quoted literal (`'"??"'`) arrives with inner quote characters, never equals
-//! bare `??`, and also continues absorbing.
+//! A shell-quoted literal (`'"?"'`) arrives with inner quote characters, never equals
+//! a bare token, and also continues absorbing (T11).
 
 use unilang_parser::{ Parser, UnilangParserOptions };
 
@@ -327,7 +331,7 @@ fn test_parse_from_argv_help_token_after_named_help_value()
 #[test]
 fn test_parse_from_argv_question_fragments_still_absorb()
 {
-  // T09: only the exact `??` breaks absorption — a `?`-suffixed word and a `??x`
+  // T09: only the exact `?` or `??` breaks absorption — a `?`-suffixed word and a `??x`
   // near-miss are ordinary value fragments and must continue multi-word absorption.
   let parser = Parser::new( UnilangParserOptions::default() );
   let result = parser.parse_from_argv( &[
@@ -344,7 +348,67 @@ fn test_parse_from_argv_question_fragments_still_absorb()
     .expect( "message param must exist" );
   assert_eq!(
     message[ 0 ].value, "what time? ??x",
-    "`?`-bearing fragments that are not exactly `??` must keep absorbing"
+    "`?`-bearing fragments that are not exactly `?` or `??` must keep absorbing"
+  );
+
+  assert_eq!( instruction.positional_arguments.len(), 0, "no positionals expected" );
+}
+
+// test_kind: regression_prevention(manual-test-2026-08-20)
+#[test]
+fn test_parse_from_argv_question_token_after_named_value()
+{
+  // T10: a standalone `?` after a named value must not be absorbed — like `??`, it is
+  // a positional help token and must survive as its own unquoted positional.
+  let parser = Parser::new( UnilangParserOptions::default() );
+  let result = parser.parse_from_argv( &[
+    ".add".to_string(),
+    "a::1".to_string(),
+    "?".to_string(),
+  ]);
+
+  assert!( result.is_ok(), "parse_from_argv must succeed: {:?}", result.err() );
+  let instruction = result.unwrap();
+
+  let a = instruction.named_arguments.get( "a" )
+    .expect( "a param must exist" );
+  assert_eq!(
+    a[ 0 ].value, "1",
+    "a must be exactly '1' — the trailing `?` help token must not be absorbed"
+  );
+
+  assert_eq!(
+    instruction.positional_arguments.len(), 1,
+    "`?` must become its own positional argument (the help token)"
+  );
+  assert_eq!( instruction.positional_arguments[ 0 ].value, "?" );
+  assert!(
+    !instruction.positional_arguments[ 0 ].was_quoted,
+    "the `?` positional must stay unquoted so help detection recognizes it"
+  );
+}
+
+// test_kind: regression_prevention(manual-test-2026-08-20)
+#[test]
+fn test_parse_from_argv_shell_quoted_question_token_still_absorbs()
+{
+  // T11: a shell-quoted literal (`'"?"'`) arrives with its inner quotes, never equals a
+  // bare help token, and keeps absorbing into the named value as data.
+  let parser = Parser::new( UnilangParserOptions::default() );
+  let result = parser.parse_from_argv( &[
+    ".cmd".to_string(),
+    "message::what".to_string(),
+    "\"?\"".to_string(),
+  ]);
+
+  assert!( result.is_ok(), "parse_from_argv must succeed: {:?}", result.err() );
+  let instruction = result.unwrap();
+
+  let message = instruction.named_arguments.get( "message" )
+    .expect( "message param must exist" );
+  assert_eq!(
+    message[ 0 ].value, "what \"?\"",
+    "a quoted `?` must be absorbed as data, quotes included"
   );
 
   assert_eq!( instruction.positional_arguments.len(), 0, "no positionals expected" );

@@ -132,7 +132,7 @@ fn test_double_question_mark_parameter()
   assert!( result2.outputs[0].content.contains( "42" ), "Parameter page should show the default value" );
 
   // Test 2b: unknown_param::?? falls back to a valid-parameter listing
-  let result2b = pipeline.process_command( ".test_command help::??", context.clone() );
+  let result2b = pipeline.process_command( ".test_command bogus::??", context.clone() );
   assert!( result2b.success, "unknown param ?? should still produce help output" );
   assert!( result2b.outputs[0].content.contains( "arg1" ), "Listing should name valid parameters" );
   assert!( result2b.outputs[0].content.contains( "arg2" ), "Listing should name valid parameters" );
@@ -147,11 +147,11 @@ fn test_double_question_mark_parameter()
   assert_eq!( result4.outputs[0].content, "Test command executed successfully",
              "Quoted ?? must reach the routine as a literal value" );
 
-  // Test 5: bare ? is a plain value now (the old help operator is retired)
+  // Test 5: an unquoted positional ? is shorthand for help::1, the same page as ??
   let result5 = pipeline.process_command( ".test_command ?", context.clone() );
-  assert!( result5.success, "Bare ? should bind as a plain value and execute" );
-  assert_eq!( result5.outputs[0].content, "Test command executed successfully",
-             "Bare ? must reach the routine as a literal value" );
+  assert!( result5.success, "Positional ? should trigger help" );
+  assert_eq!( result5.outputs[0].content, result1.outputs[0].content,
+             "Positional ? must render the page ?? renders" );
 
   println!( "✅ Double question mark parameter works correctly in all scenarios" );
 }

@@ -1,0 +1,10 @@
+# Invalid YAML: record output kind with no fields
+# A record kind must list its fields (FR-SCHEMA-5), so build.rs must fail
+- name: ".test.empty_record"
+  namespace: ""
+  description: "Object output without fields - should fail the build"
+  output_schema:
+    kind: Object
+  arguments: []
+  status: "stable"
+  version: "1.0.0"

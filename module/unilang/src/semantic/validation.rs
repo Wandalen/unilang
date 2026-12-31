@@ -171,8 +171,10 @@ impl SemanticAnalyzer< '_ >
   /// - Multiple unknown: "Argument Error: Unknown parameters: 'drry', 'foo'. Use '.cmd ??' to see valid parameters."
   pub( in super ) fn check_unknown_named_arguments( instruction : &GenericInstruction, command_def : &CommandDefinition ) -> Result< (), Error >
   {
-    // Collect all valid parameter names (canonical names + aliases)
+    // Collect all valid parameter names (canonical names + aliases), plus the `help`
+    // every command accepts, so `hlep::1` suggests it (FR-HELP-13)
     let mut valid_names = std::collections::HashSet::new();
+    valid_names.insert( crate::data::HELP_PARAMETER );
     for arg_def in command_def.arguments()
     {
       valid_names.insert( arg_def.name.as_str() );

@@ -14,3 +14,4 @@ The `unilang_meta` crate must use `macro_tools` as its sole dependency for all p
 | Type | File | Responsibility |
 |------|------|----------------|
 | doc  | [feature/001_command_macro.md](../feature/001_command_macro.md) | Behavioral contract for the macro this mandate governs |
+| doc  | [feature/002_command_output_derive.md](../feature/002_command_output_derive.md) | Behavioral contract for the derive this mandate governs |

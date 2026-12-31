@@ -1,0 +1,10 @@
+# Invalid YAML: output_schema kind that doesn't parse
+# A misspelled kind must fail the build rather than silently become String (FR-SCHEMA-1)
+- name: ".test.kind_typo"
+  namespace: ""
+  description: "Misspelled output kind - should fail the build"
+  output_schema:
+    kind: Strng
+  arguments: []
+  status: "stable"
+  version: "1.0.0"

@@ -1,7 +1,8 @@
 # Unilang Crate/Framework Implementation Roadmap
 
 ### Current Status (as of 2026_12_31)
-Phases 1–5, 7, and 9 are complete. Phase 6 (Performance Hardening) has 3 of 4 milestones done; the final benchmark audit (M6.4) is not started. Phase 8 (Web API, MCP & Query Modalities) is in progress: the modality design (M8.1) and `OutputSchema` (M8.2a) are done, and the companion crates (M8.2b–M8.8) are not started. `OutputSchema` and default-command routing are on `master` but not in the published `0.60.0` crate — see the Unreleased section of `changelog.md`.
+<!-- BUG-141 task/unilang/bug/141_docs_call_released_routing_unreleased.md — default-command routing shipped in the published 0.60.0 -->
+Phases 1–5, 7, and 9 are complete. Phase 6 (Performance Hardening) has 3 of 4 milestones done; the final benchmark audit (M6.4) is not started. Phase 8 (Web API, MCP & Query Modalities) is in progress: the modality design (M8.1), `OutputSchema` (M8.2a), and its mandatory, typed enforcement (M8.2c) are done, and the companion crates (M8.2b, M8.3–M8.8) are not started. `OutputSchema`, default-command routing, and the universal `help` parameter (invariant 009) are on `master` but not in the published `0.60.0` crate — see the Unreleased section of `changelog.md`.
 
 **Legend:**
 *   ⚫ : Not Started
@@ -134,10 +135,14 @@ Phases 1–5, 7, and 9 are complete. Phase 6 (Performance Hardening) has 3 of 4 
 *   [✅] **M8.2a: type_implement_output_schema:**
     *   **Prerequisites:** M8.1
     *   **Deliverable:** `OutputSchema`/`OutputFieldDefinition`, landing in `unilang` core, with full plumbing across the builder, serde, static-data, codegen, and proc-macro authoring paths (FR-SCHEMA-1).
-    *   **Completed:** 2026_12_12. Lands in `src/data/output_schema.rs` + full plumbing (builder/accessors/serde/static-data/`conversions.rs`/both YAML codegen paths/`#[command]` macro scalar inference). Covered by `tests/data/output_schema_field_*.rs`, `tests/data/kind_serde_asymmetry.rs`, and `module/unilang_meta/tests/smoke_test.rs`'s output_schema-inference tests. **Follow-up (same day):** documented and tested the third `kind`/`fields` interpretation — a list of records (`Kind::List(Box::new(Kind::Object), _)`) — and fixed two `generate_kind_string()` codegen bugs it exposed (List/Map silently discarded their item/key/value `Kind`; `Object` mismapped to `StaticKind::JsonString`). See `docs/feature/006_web_api_modality.md` FR-SCHEMA-1.
+    *   **Completed:** 2026_12_12. Lands in `src/data/output_schema.rs` + full plumbing (builder/accessors/serde/static-data/`conversions.rs`/both YAML codegen paths/`#[command]` macro scalar inference). Covered by `tests/data/output_schema_field_*.rs`, `tests/data/kind_serde_asymmetry.rs`, and `module/unilang_meta/tests/smoke_test.rs`'s output_schema-inference tests. **Follow-up (same day):** documented and tested the third `kind`/`fields` interpretation — a list of records (`Kind::List(Box::new(Kind::Object), _)`) — and fixed two `generate_kind_string()` codegen bugs it exposed (List/Map silently discarded their item/key/value `Kind`; `Object` mismapped to `StaticKind::JsonString`). See `docs/feature/006_web_api_modality.md` FR-SCHEMA-1. **Superseded in part by M8.2c:** the field is no longer an `Option`, and `#[command]` no longer infers the schema from scalar type names.
 *   [⚫] **M8.2b: crate_create_schema_export:**
     *   **Prerequisites:** M8.1
     *   **Deliverable:** New `unilang_schema_export` crate — the shared `Kind`/`ArgumentDefinition`/`OutputSchema` → JSON Schema translation core (FR-SCHEMA-2..4).
+*   [✅] **M8.2c: type_enforce_output_schema:**
+    *   **Prerequisites:** M8.2a
+    *   **Deliverable:** Make an undeclared or false output schema impossible: a non-`Option` field rejected at the earliest point on every authoring path (FR-SCHEMA-1), well-formedness (FR-SCHEMA-5), typed output through `CommandOutput` and `register_typed` (FR-SCHEMA-6, FR-REG-14), and a debug-build conformance check for untyped routines (FR-SCHEMA-7).
+    *   **Completed:** 2026_12_31 (task 121). `#[command]` takes the schema from its return type's `CommandOutput` impl, and `#[derive( CommandOutput )]` covers records. `CommandDefinition::new()` was removed. See `docs/invariant/008_mandatory_output_schema.md`.
 *   [⚫] **M8.3: crate_create_openapi:**
     *   **Prerequisites:** M8.1, M8.2b
     *   **Deliverable:** New `unilang_openapi` crate — OpenAPI v3+ document generation (FR-WEBAPI-1..4) and HTTP-request-to-command mapping (FR-WEBAPI-5..6), bundled in one crate.

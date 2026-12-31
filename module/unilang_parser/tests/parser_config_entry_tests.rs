@@ -86,6 +86,7 @@ fn parse_single_str_simple_command_placeholder()
   assert_eq!( instruction.command_path_slices, vec![ "command".to_string() ] );
 }
 
+// BUG-132 task/unilang_parser/bug/132_unclosed_quote_contract_contradicted.md — disabled test contradicts the strict behavior; assert the dedicated error instead
 /// Tests parsing an input with an unterminated quoted string.
 /// Test Combination: T1.5
 ///

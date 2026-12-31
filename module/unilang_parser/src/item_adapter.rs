@@ -264,8 +264,8 @@ pub fn classify_split_zero_copy< 'a >( s: &Split< 'a > ) -> Result< ( ZeroCopyTo
   else if is_valid_identifier( s.string.as_ref() )
     || matches!( s.string.as_ref(), "?" | "??" )
   {
-   // `?` and `??` are ordinary value-capable tokens (not operators): `??` is the
-   // semantic-layer help token when unquoted; a lone `?` is a plain literal value.
+   // `?` and `??` are ordinary value-capable tokens (not operators); a semantic layer
+   // may treat them as help tokens when unquoted.
    Ok( ( ZeroCopyTokenKind ::Identifier( s.string.clone() ), original_location ) )
  }
   else

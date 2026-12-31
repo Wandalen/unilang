@@ -85,6 +85,8 @@ This enables organizations to consolidate multiple CLI tools while maintaining c
 
 **Implementation status:** ✅ Implemented via `CliBuilder` in the multi-YAML aggregation module. Comprehensive test coverage covering module registration, prefix application, conflict detection, namespace isolation, and build modes. Dynamic module aggregation's own auto-generated `.help` companion filtering was fixed in BUG-104 (previously, `register_dynamic_modules` re-registered a loaded module's already-auto-generated `.help` entries a second time, colliding with the real command's own auto-help registration).
 
+<!-- BUG-136 task/unilang/bug/136_from_static_silently_drops_rejected_commands.md — the conversion bridge drops commands the dynamic registry rejects instead of failing -->
+
 ### FR-REG-8 (Static Registry Feature Parity)
 
 The `StaticCommandRegistry` **must** have complete feature parity with `CommandRegistry`. Specifically:
@@ -107,6 +109,7 @@ The `build.rs` script **must** validate all command definitions at compile time 
 - **Version Validation:** Version strings **must** be validated as non-empty
 - **Duplicate Detection:** Duplicate command names **must** be detected and rejected with clear error showing both occurrences
 - **Parameter Storage Validation:** Parameters with `multiple:true` **must** use List storage type to prevent silent data loss
+- **Reserved Parameter Name:** A parameter or alias named `help` **must** fail the build, naming the command and the parameter (FR-HELP-14), with the same rule and message registration uses
 - **Field Extraction:** All command fields including `validation_rules` **must** be extracted from YAML/JSON manifests
 - **Error Handling:** Invalid manifests **must** cause `cargo build` to fail with clear error messages including file path and line number
 - **No Silent Failures:** The script **must not** use `unwrap()` on user-provided data; all errors must be actionable
@@ -139,6 +142,8 @@ The framework **must** provide a mechanism to remove a dynamically-registered co
 - **Design Decision:** This closes a gap that `register()`'s own duplicate-registration error message, and `register_with_routine()`'s equivalent, already pointed callers at (`"Use unregister() first or register_or_replace() for explicit overwrite"`) before either method existed.
 
 **Implementation status:** ✅ Implemented as `CommandRegistry::unregister()` (`src/registry/dynamic.rs`) and `StaticCommandRegistry::unregister()` (`src/registry/static_reg.rs`). `register_or_replace()`, the other alternative that error message names, is FR-REG-12.
+
+<!-- BUG-128 task/unilang/bug/128_static_registry_register_skips_validation.md — StaticCommandRegistry::register overwrites without validating, against FR-REG-8 -->
 
 ### FR-REG-12 (Explicit Replacement)
 
@@ -211,6 +216,7 @@ The framework **must** let a routine return a typed value instead of `OutputData
 | [005_command_naming.md](../invariant/005_command_naming.md) | Dot-prefix naming invariant for all registered commands |
 | [006_build_runtime_separation.md](../invariant/006_build_runtime_separation.md) | Build-runtime separation ensures static registry zero parsing overhead |
 | [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md) | Every registered command declares an output schema; FR-REG-14 makes typed ones correct by construction |
+| [009_universal_help_parameter.md](../invariant/009_universal_help_parameter.md) | No registered command declares `help`; FR-REG-9 enforces it at build time |
 
 ### Types
 

@@ -190,6 +190,21 @@ pub fn generate_static_commands( dest_path : &Path, command_definitions : &[ ser
       }
     }
 
+    // FR-HELP-14: `help` belongs to the framework on every command
+    if let Err( problem ) = crate::validation::check_reserved_parameters( &full_name, &cmd_value[ "arguments" ] )
+    {
+      panic!(
+        "\n╔══════════════════════════════════════════════════════════════════════════════╗\n\
+         ║ BUILD ERROR: Reserved parameter name                                          ║\n\
+         ╟──────────────────────────────────────────────────────────────────────────────╢\n\
+         ║ {problem:<76} ║\n\
+         ╟──────────────────────────────────────────────────────────────────────────────╢\n\
+         ║ Fix: Rename the argument or drop the alias. Users get help with help::1 on    ║\n\
+         ║      every command without the command declaring anything.                    ║\n\
+         ╚══════════════════════════════════════════════════════════════════════════════╝\n"
+      );
+    }
+
     // FR-SCHEMA-1/5: parsed with the runtime's own `OutputSchema`, so a schema the runtime
     // loader would reject fails the build instead of being silently defaulted
     let output_schema = crate::validation::parse_output_schema( &full_name, &cmd_value[ "output_schema" ] )

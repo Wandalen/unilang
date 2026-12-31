@@ -1,0 +1,5 @@
+error: a command parameter can't be named 'help': every command already accepts help::1, which shows its help page (unilang FR-HELP-14). Rename the parameter.
+ --> tests/ui/31_help_param_fails.rs:8:10
+  |
+8 | fn show( help : bool ) -> String
+  |          ^^^^

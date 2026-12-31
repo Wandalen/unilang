@@ -11,12 +11,14 @@ mod data {
   mod category_field_edge_cases;
   mod category_field_unit;
   mod command_definition;
+  mod command_output;
   mod config_extraction;
   mod data_model_features;
   mod error_handling;
   mod get_string_normalized;
   mod kind_serde_asymmetry;
   mod loader;
+  mod output_conformance;
   mod output_schema_field_codegen;
   mod output_schema_field_conversion;
   mod output_schema_field_unit;

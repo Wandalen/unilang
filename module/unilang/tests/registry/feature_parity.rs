@@ -329,6 +329,7 @@ fn test_conversion_preserves_aliases()
 // Duplicate detection parity
 // ============================================================================
 
+// BUG-128 task/unilang/bug/128_static_registry_register_skips_validation.md — re-enable the duplicate assertion once register validates
 /// `StaticCommandRegistry` should detect duplicate registrations.
 /// `CommandRegistry::register()` returns Err for duplicates.
 #[cfg(feature = "static_registry")]

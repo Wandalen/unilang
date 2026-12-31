@@ -23,6 +23,7 @@
 //! - Test separation: ✅ `tests/` for correctness, `benchkit` for performance
 //!
 
+// BUG-130 task/unilang/bug/130_documented_static_registry_unusable_downstream.md — OUT_DIR belongs to unilang, so the include advised below fails in a consumer crate
 // NOTE: The generated static_commands.rs file is NOT included here.
 // It's meant for external users (examples, applications using unilang).
 // External users should include it in their own code:

@@ -1,0 +1,13 @@
+# Invalid YAML: output_schema field whose kind doesn't parse
+# Field kinds follow the same grammar as the schema's own kind (FR-SCHEMA-1)
+- name: ".test.field_kind_typo"
+  namespace: ""
+  description: "Misspelled output field kind - should fail the build"
+  output_schema:
+    kind: Object
+    fields:
+      - name: "id"
+        kind: Strng
+  arguments: []
+  status: "stable"
+  version: "1.0.0"

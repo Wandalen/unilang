@@ -86,6 +86,7 @@ use super::*;
       .with_examples( examples.iter().map( | &s | s.to_string() ).collect() )
       .with_auto_help( auto_help_enabled )
       .with_category( category )
+      // BUG-143 task/unilang/bug/143_static_commands_drop_listing_fields.md — constants stand in for the manifest's values
       .with_short_desc( "" )
       .with_hidden_from_list( false )
       .with_priority( 0 )

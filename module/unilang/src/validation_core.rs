@@ -1,3 +1,5 @@
+// BUG-131 task/unilang/bug/131_build_pipeline_docs_cite_nonexistent_code.md — nothing in build/ includes this file; the claims below are stale
+// BUG-122 task/unilang/bug/122_build_and_runtime_disagree_on_manifests.md — once the build parses through the runtime's types, describe what's actually shared
 //! Core validation logic shared between runtime and build.rs.
 //!
 //! **IMPORTANT**: This module is designed to be included in build.rs via `include!()`.

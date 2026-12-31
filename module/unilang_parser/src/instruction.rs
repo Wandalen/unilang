@@ -28,8 +28,8 @@ pub struct Argument
   pub value_location: SourceLocation,
   /// Whether the value was quoted in the original input (`"value"` or `'value'`).
   ///
-  /// Semantic layers use this to distinguish an unquoted `??` (a help request)
-  /// from a quoted `"??"` (the literal two-character string). For a value merged
+  /// Semantic layers use this to distinguish an unquoted `?` or `??` (a help request)
+  /// from a quoted `"?"` or `"??"` (the literal string). For a value merged
   /// from several tokens (value context after `::`), this is `true` when ANY
   /// merged part was quoted — explicit quoting anywhere signals literal intent.
   pub was_quoted: bool,

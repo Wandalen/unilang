@@ -3,8 +3,8 @@
 ### Scope
 
 - **Purpose:** Define the behavioral contract for command path and argument tokenization
-- **Responsibility:** Rules governing path segment delimitation, argument transition, dot handling, help token, and argument kinds
-- **In Scope:** Space handling, path segment splitting, path-to-argument transition, dot edge cases, `??` help token, `was_quoted` recording, positional and named argument recognition
+- **Responsibility:** Rules governing path segment delimitation, argument transition, dot handling, help tokens, and argument kinds
+- **In Scope:** Space handling, path segment splitting, path-to-argument transition, dot edge cases, `?`/`??` help tokens, `was_quoted` recording, positional and named argument recognition
 - **Out of Scope:** Semantic validation, command definition lookup, error recovery strategy
 
 The parser must implement the following rules when transforming raw instruction input into a `GenericInstruction`:
@@ -23,7 +23,7 @@ The parser must implement the following rules when transforming raw instruction 
 
 **Rule 3 — Leading and Trailing Dots:** Leading dots (`.cmd`) are ignored. Trailing dots (`cmd.`) are a syntax error in all cases.
 
-**Rule 4 — Help Token (`??`):** `?` and `??` are ordinary value-capable tokens, not operators. An exact unquoted `?` or `??` token parses as a normal argument — positional at any position, or a named value after `::` — and when it is the very first token it lands in the command path slot (`["??"]`). Every parsed `Argument` records `was_quoted`; for a value merged from several tokens, quoting anywhere in the merge sets it. The parser attaches no help semantics: a semantic layer (e.g. `unilang`) maps an unquoted `??` to help output and treats a quoted `"??"` as the literal two-character string.
+**Rule 4 — Help Tokens (`?`, `??`):** `?` and `??` are ordinary value-capable tokens, not operators. An exact unquoted `?` or `??` token parses as a normal argument — positional at any position, or a named value after `::` — and when it is the very first token it lands in the command path slot (`["??"]`). `parse_from_argv` never absorbs a standalone `?` or `??` argv element into a preceding multi-word named value, so `a::1 ?` yields the same separate positional `?` from argv as from a string. Every parsed `Argument` records `was_quoted`; for a value merged from several tokens, quoting anywhere in the merge sets it. The parser attaches no help semantics: a semantic layer (e.g. `unilang`) maps an unquoted `?` or `??` to help output and treats a quoted `"?"` or `"??"` as the literal string.
 
 **Rule 5 — Positional Arguments:** Any non-named token following the command path is a positional argument.
 
@@ -35,3 +35,4 @@ The parser must implement the following rules when transforming raw instruction 
 |------|------|----------------|
 | doc  | [feature/001_parsing_api.md](001_parsing_api.md) | Public method signatures that produce the GenericInstruction output |
 | doc  | [invariant/001_parser_mandate.md](../invariant/001_parser_mandate.md) | Tokenization engine constraint governing Rule 0–6 implementation |
+| doc  | [unilang feature/004_help_system.md](../../../unilang/docs/feature/004_help_system.md) | FR-HELP-5: the help meaning Rule 4's `?` and `??` carry in `unilang` |

@@ -79,9 +79,9 @@ With 10 modules and 100 commands each: ~80-100ns lookup regardless of module cou
 All aggregated commands support unified help:
 
 ```bash
-unified-cli .db.migrate.help       # Detailed help
-unified-cli .fs.copy ??            # Interactive help
-unified-cli .net.ping ?            # Traditional operator
+unified-cli .db.migrate.help       # Spelled help command
+unified-cli .fs.copy help::1       # Help parameter, accepted by every command
+unified-cli .net.ping '?'          # Shorthand, quoted so the shell can't glob it
 ```
 
 ## Complete Example

@@ -1,3 +1,4 @@
+// BUG-143 task/unilang/bug/143_static_commands_drop_listing_fields.md — no test sets short_desc, hidden_from_list, priority or group before converting
 //!
 //! Tests for the `static_data` module - Static to Dynamic Command Conversion
 //!

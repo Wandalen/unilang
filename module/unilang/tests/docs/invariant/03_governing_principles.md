@@ -25,12 +25,12 @@
 - **When:** `registry.get(".help")` or any implicit system command is called
 - **Then:** Returns `None` unless the user explicitly registered `.help`; no hidden system commands exist in the default registry
 
-### IN-4: Consistent Help Access — `??` and `.cmd.help` render the identical page
+### IN-4: Consistent Help Access — every help route renders the identical page
 
 - **Given:** A `Pipeline` with `.greet` registered (auto_help_enabled = true by default)
-- **When:** Help is requested via `.greet ??` (semantic-level help token) and `.greet.help` (auto-registered sub-command)
-- **Then:** Both routes succeed, both outputs contain the command name and argument descriptions, and the two pages are byte-identical — both routes render through the same `unilang_help`-backed path
-- **Note:** There is no parser-level help operator; `?` is an ordinary value token, and a quoted `"??"` stays a literal value
+- **When:** Help is requested via `.greet help::1` (the universal `help` parameter), `.greet ?` and `.greet ??` (its shorthands), and `.greet.help` (auto-registered sub-command)
+- **Then:** Every route succeeds, every output contains the command name and argument descriptions, and the four pages are byte-identical — all routes render through the same `unilang_help`-backed path
+- **Note:** There is no parser-level help operator; the semantic analyzer gives `help`, `?` and `??` their meaning, and a quoted `"?"` or `"??"` stays a literal value
 
 ### IN-5: Single Source of Truth — duplicate command registration is rejected
 

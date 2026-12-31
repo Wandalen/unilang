@@ -7,6 +7,7 @@ Tests for serialization, validation, and consistency of core data structures.
 | File | Responsibility |
 |------|----------------|
 | `command_definition.rs` | `CommandDefinition` construction, serialization, and accessors |
+| `command_output.rs` | Built-in `CommandOutput` impls: schemas, output, conformance |
 | `api_consistency.rs` | Cross-API consistency checks for data model interfaces |
 | `error_handling.rs` | Error propagation and error type correctness |
 | `loader.rs` | YAML/JSON loading into `CommandDefinition` structures |
@@ -30,3 +31,4 @@ Tests for serialization, validation, and consistency of core data structures.
 | `output_schema_field_conversion.rs` | `output_schema` static-to-dynamic conversion fidelity |
 | `output_schema_field_unit.rs` | `OutputSchema`/`OutputFieldDefinition` unit-level behavior |
 | `output_schema_mandatory.rs` | Missing schemas rejected at load; malformed at registration |
+| `output_conformance.rs` | `check_output()` rules and the interpreter's debug-build hook |

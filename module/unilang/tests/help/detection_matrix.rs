@@ -1,14 +1,15 @@
-//! Routing matrix for the `??` help token.
+//! Routing matrix for the `?` and `??` help tokens.
 //!
-//! One test per routing rule of the single-token help design:
-//! - bare `??` → global command listing (mirror of bare `.`)
-//! - positional unquoted `??` (any position) → command help page
+//! One test per routing rule of the help-token design:
+//! - bare `??` or `?` → global command listing (mirror of bare `.`)
+//! - positional unquoted `??` or `?` (any position) → command help page, the same
+//!   page `help::1` renders
 //! - named `param::??` (unquoted) → parameter detail page; beats positional
 //! - several named `??` → first parameter in command-definition order wins
 //! - alias `alias::??` resolves like the canonical name
 //! - unknown `param::??` → valid-parameter listing, never a dead end
-//! - quoted `"??"` (named or positional) → literal value, no help
-//! - `with_help_detection( false )` → every `??` is a plain value
+//! - quoted `"?"` and `"??"` (named or positional), and a named `param::?` → literal
+//!   values, no help
 //! - `.cmd.help` / `.cmd.help <param>` spelled routes render the same pages
 //! - interception happens before argument binding: broken sibling arguments
 //!   never surface coercion errors when help is requested
@@ -192,43 +193,61 @@ fn test_help_interception_precedes_argument_binding()
 }
 
 #[ test ]
-fn test_quoted_named_help_token_is_literal()
+fn test_quoted_and_named_question_tokens_are_literal()
 {
   let pipeline = Pipeline::new( build_registry() );
-  let result = pipeline.process_command( ".matrix tag::\"??\"", ExecutionContext::default() );
-  assert!( result.success, "Quoted ?? must bind as a plain value; error: {:?}", result.error );
-  assert_eq!( result.outputs[ 0 ].content, "ran tag=??",
-    "The routine must observe the literal ?? value" );
-}
+  for ( input, echoed ) in [ ( ".matrix tag::\"??\"", "ran tag=??" ), ( ".matrix tag::\"?\"", "ran tag=?" ), ( ".matrix tag::?", "ran tag=?" ) ]
+  {
+    let result = pipeline.process_command( input, ExecutionContext::default() );
+    assert!( result.success, "{input} must bind as a plain value; error: {:?}", result.error );
+    assert_eq!( result.outputs[ 0 ].content, echoed, "The routine must observe the literal value of {input}" );
+  }
 
-#[ test ]
-fn test_help_detection_disabled_makes_named_token_literal()
-{
-  let pipeline = Pipeline::new( build_registry() ).with_help_detection( false );
-  let result = pipeline.process_command( ".matrix tag::??", ExecutionContext::default() );
-  assert!( result.success, "With detection off, ?? must bind as a plain value; error: {:?}", result.error );
-  assert_eq!( result.outputs[ 0 ].content, "ran tag=??" );
-}
-
-#[ test ]
-fn test_help_detection_disabled_makes_bare_token_unknown_command()
-{
-  let pipeline = Pipeline::new( build_registry() ).with_help_detection( false );
-  let result = pipeline.process_command( "??", ExecutionContext::default() );
-  assert!( !result.success, "With detection off, bare ?? must not produce the global listing" );
-}
-
-#[ test ]
-fn test_help_detection_disabled_positional_token_hits_coercion()
-{
-  let pipeline = Pipeline::new( build_registry() ).with_help_detection( false );
-  // Positional `??` binds to the first parameter (`mode`, an enum) and fails
-  // coercion — proving it reached binding as an ordinary value.
-  let result = pipeline.process_command( ".matrix ??", ExecutionContext::default() );
-  assert!( !result.success, "With detection off, positional ?? must be an ordinary value" );
+  // A quoted positional `"?"` binds to the first parameter (`mode`, an enum) and
+  // fails coercion — proving it reached binding as data rather than as a help request.
+  let result = pipeline.process_command( ".matrix \"?\"", ExecutionContext::default() );
+  assert!( !result.success, "A quoted positional ? must be an ordinary value" );
   let error = result.error.unwrap();
   assert!( error.contains( "fast" ) && error.contains( "slow" ),
     "Enum coercion failure must list the allowed choices; got: {error:?}" );
+}
+
+#[ test ]
+fn test_positional_question_token_renders_command_page()
+{
+  let pipeline = Pipeline::new( build_registry() );
+  let canonical = pipeline.process_command( ".matrix help::1", ExecutionContext::default() );
+  assert!( canonical.success, "help::1 must render the command page; error: {:?}", canonical.error );
+
+  for input in [ ".matrix ?", ".matrix count::5 ?" ]
+  {
+    let result = pipeline.process_command( input, ExecutionContext::default() );
+    assert!( result.success, "{input} must render the command page; error: {:?}", result.error );
+    assert_eq!( result.outputs[ 0 ].content, canonical.outputs[ 0 ].content,
+      "{input} must render the page help::1 renders" );
+  }
+}
+
+#[ test ]
+fn test_bare_question_token_lists_commands()
+{
+  let pipeline = Pipeline::new( build_registry() );
+  let dot = pipeline.process_command( ".", ExecutionContext::default() );
+  let question = pipeline.process_command( "?", ExecutionContext::default() );
+  assert!( question.success, "Bare ? must produce the global listing; error: {:?}", question.error );
+  assert_eq!( question.outputs[ 0 ].content, dot.outputs[ 0 ].content,
+    "Bare ? must render the listing bare . renders" );
+}
+
+#[ test ]
+fn test_bare_question_token_with_arguments_is_not_help()
+{
+  let pipeline = Pipeline::new( build_registry() );
+  // Like `?? extra`: the token is looked up as a command, so `extra` is never dropped.
+  let result = pipeline.process_command( "? extra", ExecutionContext::default() );
+  assert!( !result.success, "? with arguments must not be swallowed as global help" );
+  let error = result.error.unwrap();
+  assert!( error.contains( "not found" ), "? with arguments must fail command lookup; got: {error:?}" );
 }
 
 #[ test ]
@@ -274,8 +293,8 @@ fn test_parameter_page_carries_derived_examples()
 fn test_coercion_failure_of_question_value_nudges_to_help()
 {
   let pipeline = Pipeline::new( build_registry() );
-  // The retired `?` operator is now a plain value; when it fails coercion the
-  // error points at the real help syntax.
+  // A named `?` is an ordinary value, never a help request; when it fails coercion
+  // the error points at the real help syntax.
   let result = pipeline.process_command( ".matrix count::?", ExecutionContext::default() );
   assert!( !result.success, "? must be an ordinary (failing) Integer value" );
   let error = result.error.unwrap();

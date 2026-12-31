@@ -190,6 +190,8 @@ use super::namespace::OutputData;
     }
 
     /// JSON has no NaN or infinity, so those become `null` (as `serde_json` writes them).
+    /// `null` isn't a `Float`, so such output fails `check_output()`; declare a value that
+    /// may be non-finite as `Option< f64 >`, which makes its record field optional.
     fn write_json( &self, out : &mut String )
     {
       if self.is_finite()

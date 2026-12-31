@@ -1,0 +1,15 @@
+# Invalid YAML: an argument named `help`
+# Every command already accepts help::1 (FR-HELP-13), so the name is reserved and build.rs must fail (FR-HELP-14)
+- name: ".test.help_named"
+  namespace: ""
+  description: "Declares the reserved help parameter - should fail the build"
+  output_schema:
+    kind: String
+  arguments:
+    - name: "help"
+      kind: "Boolean"
+      description: "Shadows the framework's help parameter"
+      attributes:
+        optional: true
+  status: "stable"
+  version: "1.0.0"

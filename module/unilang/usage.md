@@ -105,7 +105,7 @@ CommandDefinition {
 }
 ```
 
-**Note:** `auto_help_enabled` defaults to `true`, creating `.command.help` commands automatically. Set to `false` to prevent auto-generation while keeping the `??` help token.
+**Note:** `auto_help_enabled` defaults to `true`, creating `.command.help` commands automatically. Set to `false` to prevent auto-generation while keeping `help::1` and its `?`/`??` shorthands. Don't add an argument named `help` (or with that alias): every command already has one, and registration rejects it.
 
 ---
 
@@ -272,23 +272,30 @@ Error includes:
 
 ### Accessing Help
 
-**The `??` token** — position selects scope:
+**The `help` parameter** — every command accepts it without declaring it:
 ```bash
-??                       # global command listing
-.command ??              # command help page
-.command arg::value ??   # help still wins with other arguments present
+.command help::1           # command help page instead of running the command
+.command help::0           # runs normally; the routine never sees `help`
+.command arg::bad help::1  # help still wins: other arguments aren't checked
+```
+
+**The `?` and `??` shorthands** — position selects scope:
+```bash
+?                        # global command listing (so is `??`)
+.command ?               # same page as `.command help::1` (so is `.command ??`)
 .command name::??        # one parameter's detail page
 ```
 
 **Auto-generated `.help` commands** — spelled routes rendering the identical pages:
 ```bash
-.command.help            # same page as `.command ??`
+.command.help            # same page as `.command help::1`
 .command.help name       # same page as `.command name::??`
 .namespace.command.help
 ```
 
-Quoting opts out (`name::"??"` is a literal value); embedders can disable detection
-entirely with `Pipeline::with_help_detection( false )`.
+Quoting passes a token through as data (`"?"` and `name::"??"` are literal values).
+There's no switch to turn help off. From a shell, use `help::1`: an unquoted `?` or
+`??` is a glob pattern there, which bash may replace with a file name.
 
 ### Verbosity Levels (0-4)
 
@@ -532,6 +539,6 @@ See `examples/` directory:
 
 **Key rule:** All command names MUST start with dot (`.`). This is enforced at runtime.
 
-**Help generation:** Commands with `auto_help_enabled: true` (default) automatically get `.command.help` commands. All commands support the `??` help token regardless — `.command ??` for the command page, `name::??` for a parameter's detail page.
+**Help generation:** Commands with `auto_help_enabled: true` (default) automatically get `.command.help` commands. All commands accept `help::1` regardless — or its shorthand `.command ?` — for the command page, and `name::??` for a parameter's detail page.
 
 **Use argv API:** For CLI applications, always use `process_command_from_argv()` to preserve argument boundaries.

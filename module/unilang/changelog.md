@@ -7,14 +7,26 @@ Everything in this section is on `master` but not in the published `0.60.0` crat
 **Breaking:**
 - `ErrorCode` is `#[non_exhaustive]` and gains `Custom(String)` for integrator-defined codes. `as_str()` now returns `&str` borrowed from `self` (was `&'static str`). `FromStr` maps an unrecognized string to `Custom` instead of `Err(())`.
 - `ExecutionContext` gains `trace_id`, `deadline`, and `cancelled` fields, so the zero-field literal `ExecutionContext {}` no longer compiles.
+- Every command must declare an output schema (FR-SCHEMA-1). `CommandDefinition::output_schema()` returns `&OutputSchema`, never `None`, and each authoring path rejects omission as early as it can: the builder has no `end()`/`build()` until `.output_schema( … )` is set; `StaticCommandDefinition::new( name, namespace, description, output_schema )` takes it and the struct field isn't an `Option`; `CommandRegistryBuilder::command_with_routine( name, description, output_schema, routine )` takes it; YAML/JSON without `output_schema` (or with `null`) fails to load at runtime and fails the build at build time; `#[unilang_meta::command]` takes it from the function's return type, which must implement `CommandOutput`.
+- Build-time output kinds are parsed with the runtime grammar: a misspelled kind, or a composite one like `List(Object)` or `Enum(a,b)`, no longer becomes `StaticKind::String` silently. A misspelling fails the build; a composite kind is generated exactly.
+- Registration rejects a malformed schema (FR-SCHEMA-5): `Object` and `List(Object)` need at least one field, every other kind none, and field names must be non-empty and unique.
+- Debug builds check every routine's output against its declared schema (FR-SCHEMA-7) and turn a mismatch into an `InternalError`. Structured kinds (`Object`, `List`, `Map`) need format `"json"`; plain text declares `String`, or a scalar kind its text parses as. Release builds skip the check; `OutputSchema::check_output()` runs it on demand.
+- `CommandDefinition::new()` and `StaticCommandDefinition::with_output_schema()` are removed.
+- Every command accepts a `help` parameter without declaring it (invariant 009, FR-HELP-13). `help::1` renders the command's help page instead of running it, `help::0` changes nothing, and any other value fails `Boolean` coercion. A standalone unquoted `?` is shorthand for it again, like `??`: `.cmd ?` and `.cmd a::1 ?` render help where 0.60.0 passed `?` to the command as a value. A quoted `"?"`, and a named `name::?`, stay values. `help::??` renders a detail page for `help` itself, and `hlep::1` suggests `help`.
+- `help` is reserved (FR-HELP-14). A parameter or alias named `help` fails registration with `Error::Registration`, fails the build in a YAML/JSON manifest, fails constant evaluation in `StaticArgumentDefinition::new()`/`with_aliases()`, and fails to compile as a `#[unilang_meta::command]` function parameter. Converting a `StaticCommandRegistry` drops such a command, like any other invalid definition.
+- `SemanticAnalyzer::with_help_detection()` and `Pipeline::with_help_detection()` are removed (FR-HELP-10): no application can turn help off.
 
 **New API:**
-- `OutputSchema` / `OutputFieldDefinition` (2026-12-12): `CommandDefinition::output_schema()` declares the shape of a command's successful result — a scalar `Kind`, one record, or a list of records. Optional and `None` by default; wired through the builder, serde, static data, both YAML codegen paths, and `#[command]` scalar-return inference.
+- `OutputSchema` / `OutputFieldDefinition` (2026-12-12, mandatory since 2026-12-31): `CommandDefinition::output_schema()` declares the shape of a command's successful result — a scalar `Kind`, one record, or a list of records. `From< Kind >` makes `.output_schema( Kind::String )` enough for text output.
+- `CommandOutput` / `OutputValue` and `#[derive( unilang_meta::CommandOutput )]` (FR-SCHEMA-6): a Rust type that knows its own schema and produces matching output — implemented for `String`, `&'static str`, the integer types, `f64`, `bool`, `PathBuf`, `Vec< T >`, and derived record structs.
+- `CommandRegistry::register_typed()` / `StaticCommandRegistry::register_typed()` (FR-REG-14): bind a routine returning a `CommandOutput` type. Registration fails when the type's schema differs from the command's declared one, which keeps a YAML or PHF definition and its Rust routine from drifting apart.
+- `OutputSchema::check_output()` (FR-SCHEMA-7), `Kind::is_record()`, `Kind::output_fields_error()` (FR-SCHEMA-5).
 - Opt-in default command (2026-08-23, FR-REG-10): `CommandRegistry::set_default_command()` / `CommandRegistryBuilder::default_command()` route an empty command path that carries arguments to a configured command. Registries that never opt in behave exactly as before.
 - `CommandRegistry::unregister()` / `StaticCommandRegistry::unregister()` (FR-REG-11): remove a dynamic command along with its auto-generated `.help` companion. The compile-time static tier stays immutable.
 - `CommandRegistry::register_or_replace()` (FR-REG-12): explicit overwrite that returns the replaced definition. Validation runs before anything is removed, so an invalid replacement leaves the existing command intact.
 - `ExecutionContext::is_deadline_exceeded()` / `is_cancelled()`: opt-in signals a routine may check. `cancelled` is an `Arc<AtomicBool>`, so the per-command clone a routine receives still observes a cancellation flipped by the caller.
 - Concurrency contract (FR-REG-13): `CommandRegistry`, `StaticCommandRegistry`, `Pipeline`, and `ExecutionContext` are guaranteed `Send + Sync`. Runtime add/remove while serving goes through `Arc<RwLock<Pipeline>>` and `Pipeline::registry_mut()`. No internal locking is added to the lookup path.
+- `unilang::data::HELP_PARAMETER` and the `const fn` `is_reserved_parameter()`, and `command_validation::validate_reserved_parameters()` (FR-HELP-14).
 
 **Fixes:**
 - The FR-REG-10 test file `tests/registry/default_command.rs` was never wired into a test harness, so its 8 tests never compiled or ran. It's wired in now, and the compile error it was hiding is fixed.
@@ -23,6 +35,18 @@ Everything in this section is on `master` but not in the published `0.60.0` crat
 - `match` on `ErrorCode` outside this crate needs a `_` arm
 - `let s : &'static str = code.as_str();` → keep the borrow, or `code.as_str().to_string()`
 - `ExecutionContext {}` → `ExecutionContext::default()`, or `ExecutionContext { deadline : Some( d ), ..Default::default() }`
+- Builder chains: add `.output_schema( Kind::String )` for text output, or a schema describing the JSON a routine returns, before `.end()`/`.build()`
+- `CommandDefinition::new( … )` → `CommandDefinition::former()` with `.name()`, `.description()`, `.output_schema()`
+- `StaticCommandDefinition::new( name, namespace, description )` → `::new( name, namespace, description, StaticOutputSchema::new( StaticKind::String ) )`; `.with_output_schema( s )` → pass `s` to `new()`; struct literals add `output_schema : StaticOutputSchema::new( … )`
+- YAML: add `output_schema: { kind: String }` to every command; JSON: `"output_schema": { "kind": "String" }`
+- `#[command]` functions return a `CommandOutput` type: `String`, an integer, `f64`, `bool`, `PathBuf`, `Vec< T >`, or a `#[derive( CommandOutput )]` struct. A function that returned nothing returns `String` now
+- A routine returning a JSON record declares `Kind::Object` with its fields, or `Kind::JsonString` for JSON whose shape isn't described; returning a record as text no longer passes the debug-build check
+- `if let Some( schema ) = cmd.output_schema()` → `let schema = cmd.output_schema();`
+- An argument named `help` → rename it; an alias `help` → drop it. The same goes for a `#[command]` function parameter named `help`
+- `.with_help_detection( false )` → remove the call, and quote a `"?"` or `"??"` meant as data
+- A positional `?` meant as data → `"?"`, or `'"?"'` from a shell
+- From a shell or a script, prefer `help::1` to `?`/`??`: shells expand both as glob patterns (FR-HELP-5)
+- `CliBuilder` dynamic modules log a YAML load error and skip the module, so a module file missing `output_schema` disappears with only a warning: check the warnings after upgrading
 
 ### 2026-08-20 - Unified `??` Help System (v0.60.0)
 

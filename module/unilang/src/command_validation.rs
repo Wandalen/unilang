@@ -14,6 +14,8 @@
 //! - A `String` parameter whose description embeds an `a|b|c` choice list
 //!   should be declared `Kind::Enum` instead (non-fatal warning)
 //! - The output schema's fields must fit its kind (`Kind::output_fields_error`)
+//! - No argument or alias may be named `help`, which every command already accepts
+//!   (`reserved_parameter_problem`)
 //!
 //! # Examples
 //!
@@ -152,6 +154,51 @@ pub fn validate_parameter_storage_types( cmd : &CommandDefinition ) -> Result< (
     }
   }
   Ok(())
+}
+
+/// Rejects an argument named `help`, or with the alias `help` (FR-HELP-14).
+///
+/// Every command already accepts `help::1`, which shows its help page, so a declared
+/// `help` could never be reached (invariant 009). The rule itself is
+/// `reserved_parameter_problem`, shared with the build script, so build-time and runtime
+/// definitions are rejected in the same words.
+///
+/// # Errors
+///
+/// Returns `Error::Registration` naming the command and the argument.
+///
+/// # Examples
+///
+/// ```rust
+/// use unilang::prelude::*;
+///
+/// let shadowing = CommandDefinition::former()
+///   .name( ".deploy" )
+///   .description( "Deploys" )
+///   .output_schema( Kind::String )
+///   .arguments( vec![ ArgumentDefinition::new( "help", Kind::Boolean ) ] )
+///   .end();
+/// assert!( validate_reserved_parameters( &shadowing ).is_err() );
+///
+/// let ordinary = CommandDefinition::former()
+///   .name( ".deploy" )
+///   .description( "Deploys" )
+///   .output_schema( Kind::String )
+///   .arguments( vec![ ArgumentDefinition::new( "helper", Kind::String ) ] )
+///   .end();
+/// assert!( validate_reserved_parameters( &ordinary ).is_ok() );
+/// ```
+pub fn validate_reserved_parameters( cmd : &CommandDefinition ) -> Result< (), Error >
+{
+  for arg in cmd.arguments()
+  {
+    let aliases = arg.aliases.iter().map( String::as_str );
+    if let Some( problem ) = crate::data::reserved_parameter::reserved_parameter_problem( &arg.name, aliases )
+    {
+      return Err( Error::Registration( format!( "Command '{}' {problem}", cmd.full_name() ) ) );
+    }
+  }
+  Ok( () )
 }
 
 /// Validates that the output schema is well-formed (FR-SCHEMA-5).
@@ -354,6 +401,7 @@ pub fn validate_command_for_registration( cmd : &CommandDefinition ) -> Result< 
 
   validate_namespace( cmd.namespace() )?;
   validate_parameter_storage_types( cmd )?;
+  validate_reserved_parameters( cmd )?;
   validate_output_schema( cmd )?;
   for warning in validate_help_conventions( cmd )?
   {
@@ -407,6 +455,7 @@ mod_interface::mod_interface!
   exposed use private::validate_command_name;
   exposed use private::validate_namespace;
   exposed use private::validate_parameter_storage_types;
+  exposed use private::validate_reserved_parameters;
   exposed use private::validate_output_schema;
   exposed use private::validate_help_conventions;
   exposed use private::validate_command_for_registration;
@@ -416,6 +465,7 @@ mod_interface::mod_interface!
   prelude use private::validate_command_name;
   prelude use private::validate_namespace;
   prelude use private::validate_parameter_storage_types;
+  prelude use private::validate_reserved_parameters;
   prelude use private::validate_output_schema;
   prelude use private::validate_help_conventions;
   prelude use private::validate_command_for_registration;

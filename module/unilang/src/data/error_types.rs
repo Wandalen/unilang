@@ -41,6 +41,7 @@ pub enum ErrorCode
   InternalError,
   /// Help information requested.
   HelpRequested,
+  // BUG-140 task/unilang/bug/140_custom_error_code_shadows_builtin.md — accepts a built-in code's spelling, which `FromStr` then resolves to the built-in
   /// A domain-specific error code not covered by the standard catalog above.
   ///
   /// Carries an arbitrary machine-readable code string, letting integrators define their

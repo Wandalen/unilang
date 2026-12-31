@@ -200,7 +200,7 @@ use VerifiedCommand as _;
 /// coercion errors from internal `TypeMismatch` errors (which come from `From<TypeError>`
 /// for non-argument contexts). Sensitive argument values are excluded from the error
 /// message to prevent credential leakage in logs.
-fn coerce_arg_value( input : &str, arg_def : &ArgumentDefinition ) -> Result< Value, Error >
+pub( super ) fn coerce_arg_value( input : &str, arg_def : &ArgumentDefinition ) -> Result< Value, Error >
 {
   parse_value( input, &arg_def.kind ).map_err( | type_err |
   {

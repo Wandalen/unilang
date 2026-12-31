@@ -5,6 +5,7 @@ use super::map::DynamicCommandMap;
 use super::metrics::PerformanceMetrics;
 use super::traits::{ CommandRoutine, RegistryMode };
 
+// BUG-130 task/unilang/bug/130_documented_static_registry_unusable_downstream.md — the usage pattern below can't compile in a consumer crate
 ///
 /// Static command registry with hybrid lookup functionality.
 ///
@@ -215,6 +216,7 @@ impl StaticCommandRegistry {
     }
   }
 
+  // BUG-128 task/unilang/bug/128_static_registry_register_skips_validation.md — validate and reject duplicates like CommandRegistry::register
   /// Register a dynamic command.
   ///
   /// Note: Static commands always take priority in hybrid mode.
@@ -389,6 +391,7 @@ impl StaticCommandRegistry {
   ///
   /// Mirrors `CommandRegistry::help_for_command()` for seamless integration with Pipeline
   /// and other components using the `CommandRegistryTrait` interface.
+  // BUG-144 task/unilang/bug/144_registry_trait_doc_claims_unused_genericity.md — `Pipeline` doesn't use the trait
   #[must_use]
   pub fn help_for_command(&self, command_name: &str) -> Option<String> {
     self.command_readonly(command_name).map( |cmd_def| self.format_help_text(&cmd_def) )

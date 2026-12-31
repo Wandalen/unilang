@@ -757,6 +757,7 @@ fn test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible()
   );
 }
 
+// BUG-140 task/unilang/bug/140_custom_error_code_shadows_builtin.md — wraps only a code that collides with no built-in
 /// AP-17: `Custom` round-trips an arbitrary domain code, and `FromStr` never rejects an
 /// unrecognized string — it falls back to `Custom` instead of `Err(())`.
 // test_kind: ap_spec(AP-17)  [api/02_error_codes]

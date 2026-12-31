@@ -19,6 +19,7 @@ pub enum RegistryMode {
   Auto,
 }
 
+// BUG-144 task/unilang/bug/144_registry_trait_doc_claims_unused_genericity.md — the components named below take the concrete `CommandRegistry`, not this trait
 /// Common trait for command registries to enable interoperability.
 ///
 /// This trait defines the minimal interface required by components like

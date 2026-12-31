@@ -1,0 +1,178 @@
+//!
+//! # Output Conformance Tests
+//!
+//! ## What This Tests
+//!
+//! `OutputSchema::check_output()`'s rules (FR-SCHEMA-7) — conforming output passes and each
+//! kind of mismatch is reported with the offending field or kind — and the interpreter's
+//! debug-build hook that turns a non-conforming routine into an `InternalError`.
+//!
+//! ## Why This Matters
+//!
+//! A mandatory schema can still be false: an untyped routine returns `OutputData` that may
+//! say something other than its command declares. The conformance check is what catches
+//! that before a machine consumer trusts the declaration.
+//!
+//! ## Failure Interpretation
+//!
+//! - `conforming_*` fails: a rule in `src/data/output_conformance.rs` became stricter than
+//!   FR-SCHEMA-7's table, rejecting valid output.
+//! - `*_is_rejected`/`*_names_*` fails: a rule became more permissive, or its message stopped
+//!   naming the field or kind at fault.
+//! - `interpreter_reports_*` fails: `Interpreter::run()` no longer calls `check_output()` in
+//!   debug builds, or reports the mismatch as something other than `InternalError`.
+
+use unilang::data::{ CommandDefinition, ErrorCode, Kind, OutputData, OutputFieldDefinition, OutputSchema };
+
+fn record_fields() -> Vec< OutputFieldDefinition >
+{
+  vec!
+  [
+    OutputFieldDefinition::new( "name", Kind::String ),
+    OutputFieldDefinition::new( "count", Kind::Integer ),
+    OutputFieldDefinition::new( "note", Kind::String ).with_optional( true ),
+  ]
+}
+
+fn record() -> OutputSchema
+{
+  OutputSchema::new( Kind::Object ).with_fields( record_fields() )
+}
+
+fn record_list() -> OutputSchema
+{
+  OutputSchema::new( Kind::List( Box::new( Kind::Object ), None ) ).with_fields( record_fields() )
+}
+
+fn choice() -> OutputSchema
+{
+  OutputSchema::new( Kind::Enum( vec![ "a".to_string(), "b".to_string() ] ) )
+}
+
+fn json( content : &str ) -> OutputData
+{
+  OutputData::new( content, "json" )
+}
+
+fn text( content : &str ) -> OutputData
+{
+  OutputData::new( content, "text" )
+}
+
+/// FT-7: output matching its schema passes, as JSON and as text.
+// test_kind: ft_spec(FT-7)  [feature/06_web_api_modality]
+#[ test ]
+fn conforming_outputs_pass()
+{
+  let cases =
+  [
+    ( record(), json( r#"{"name":"x","count":2}"# ) ),
+    ( record(), json( r#"{"name":"x","count":2,"note":null}"# ) ),
+    ( record(), json( r#"{"name":"x","count":2,"note":"n"}"# ) ),
+    ( record_list(), json( r#"[{"name":"x","count":2},{"name":"y","count":-1,"note":"n"}]"# ) ),
+    ( record_list(), json( "[]" ) ),
+    ( OutputSchema::new( Kind::Integer ), text( " 42\n" ) ),
+    ( OutputSchema::new( Kind::Integer ), json( "42" ) ),
+    ( OutputSchema::new( Kind::Boolean ), text( "true" ) ),
+    ( choice(), text( "b" ) ),
+    ( choice(), json( r#""a""# ) ),
+    ( OutputSchema::new( Kind::String ), text( "anything at all" ) ),
+    ( OutputSchema::new( Kind::String ), json( r#""a JSON string""# ) ),
+    ( OutputSchema::new( Kind::JsonString ), json( r#"{"any":[1,"json"]}"# ) ),
+  ];
+  for ( schema, output ) in cases
+  {
+    assert_eq!( schema.check_output( &output ), Ok( () ), "{} / {:?} should conform", schema.kind, output.content );
+  }
+}
+
+/// FT-7: a structured kind can't be carried by text, and scalar text must parse.
+// test_kind: ft_spec(FT-7)  [feature/06_web_api_modality]
+#[ test ]
+fn text_for_structured_or_unparsable_scalar_is_rejected()
+{
+  let cases =
+  [
+    ( record(), text( "name: x" ), "Object" ),
+    ( record_list(), text( "x, y" ), "List(Object)" ),
+    ( OutputSchema::new( Kind::Integer ), text( "abc" ), "integer" ),
+    ( OutputSchema::new( Kind::Boolean ), text( "yes" ), "true or false" ),
+    ( choice(), text( "c" ), "one of a, b" ),
+    ( OutputSchema::new( Kind::String ), json( "{}" ), "String" ),
+    ( record(), json( "[]" ), "Object" ),
+  ];
+  for ( schema, output, named ) in cases
+  {
+    let mismatch = schema.check_output( &output ).expect_err( "mismatch expected" );
+    assert!( mismatch.contains( named ), "{} / {:?}: message must name '{named}', got: {mismatch}", schema.kind, output.content );
+  }
+}
+
+/// FT-7: inside JSON, each record mismatch names the field at fault.
+// test_kind: ft_spec(FT-7)  [feature/06_web_api_modality]
+#[ cfg( feature = "json_parser" ) ]
+#[ test ]
+fn record_mismatches_name_the_field()
+{
+  let cases =
+  [
+    ( record(), r#"{"count":2}"#, "required field 'name' is missing" ),
+    ( record(), r#"{"name":null,"count":2}"#, "required field 'name' is null" ),
+    ( record(), r#"{"name":"x","count":2,"extra":true}"#, "field 'extra' isn't declared" ),
+    ( record(), r#"{"name":"x","count":"2"}"#, "output.count: expected Integer, found a string" ),
+    ( record(), r#"{"name":"x","count":2.5}"#, "output.count: expected Integer, found a number" ),
+    ( record_list(), r#"[{"name":"x","count":2},{"name":"y"}]"#, "output[1]: required field 'count' is missing" ),
+    ( OutputSchema::new( Kind::Integer ), "4.5", "expected an integer" ),
+    ( choice(), r#""c""#, "expected one of a, b, found 'c'" ),
+  ];
+  for ( schema, content, named ) in cases
+  {
+    let mismatch = schema.check_output( &json( content ) ).expect_err( "mismatch expected" );
+    assert!( mismatch.contains( named ), "{content}: message must contain '{named}', got: {mismatch}" );
+  }
+}
+
+/// FT-8: in a debug build, a routine whose output contradicts its schema fails with an
+/// `InternalError` naming the command and the declared kind; an honest one runs normally.
+// test_kind: ft_spec(FT-8)  [feature/06_web_api_modality]
+#[ cfg( debug_assertions ) ]
+#[ test ]
+fn interpreter_reports_a_non_conforming_routine()
+{
+  use unilang::interpreter::{ ExecutionContext, Interpreter };
+  use unilang::pipeline::Pipeline;
+  use unilang::registry::CommandRegistry;
+  use unilang::semantic::SemanticAnalyzer;
+  use unilang_parser::{ Parser, UnilangParserOptions };
+
+  let lies = CommandDefinition::former()
+    .name( ".lies" )
+    .description( "Declares a record, returns text" )
+    .output_schema( OutputSchema::new( Kind::Object ).with_fields( vec![ OutputFieldDefinition::new( "id", Kind::String ) ] ) )
+    .end();
+  let honest = CommandDefinition::former()
+    .name( ".honest" )
+    .description( "Declares text, returns text" )
+    .output_schema( Kind::String )
+    .end();
+
+  let mut registry = CommandRegistry::new();
+  registry.register_with_routine( &lies, Box::new( | _, _ | Ok( OutputData::new( "id = 7", "text" ) ) ) ).unwrap();
+  registry.register_with_routine( &honest, Box::new( | _, _ | Ok( OutputData::new( "fine", "text" ) ) ) ).unwrap();
+
+  // The error code, straight from the interpreter.
+  let instruction = Parser::new( UnilangParserOptions::default() ).parse_repl_input( ".lies" ).unwrap();
+  let instructions = [ instruction ];
+  let verified = SemanticAnalyzer::new( &instructions, &registry ).analyze().unwrap();
+  let error = Interpreter::new( &verified, &registry ).run( &mut ExecutionContext::default() ).expect_err( ".lies must fail" );
+  let unilang::error::Error::Execution( data ) = error else { panic!( "expected Error::Execution, got {error:?}" ) };
+  assert_eq!( data.code, ErrorCode::InternalError );
+
+  // And the message a pipeline user sees.
+  let pipeline = Pipeline::new( registry );
+  assert!( pipeline.process_command_simple( ".honest" ).is_success() );
+  let result = pipeline.process_command_simple( ".lies" );
+  assert!( result.is_error() );
+  let message = result.error_message().unwrap_or_default();
+  assert!( message.contains( ".lies" ) && message.contains( "kind 'Object'" ), "message must name the command and declared kind, got: {message}" );
+}

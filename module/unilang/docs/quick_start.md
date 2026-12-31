@@ -1,5 +1,7 @@
 # Quick Start Guide
 
+<!-- BUG-130 task/unilang/bug/130_documented_static_registry_unusable_downstream.md — these steps don't compile in a separate crate: no build.rs, unilang's OUT_DIR -->
+
 This guide will take you from zero to a working CLI application with compile-time command registration in 6 steps (about 5 minutes).
 
 **What you'll create**: A simple greeting CLI with zero runtime overhead and sub-100ns command lookups.
@@ -225,8 +227,8 @@ Error: Missing required argument: name
 $ cargo run -- .gret name::Alice
 Error: Unknown command '.gret'. Did you mean '.greet'?
 
-# Help — the ?? token renders the command's help page
-$ cargo run -- .greet ??
+# Help — every command accepts help::1 and renders its help page
+$ cargo run -- .greet help::1
 Usage: .greet
   Greet someone
 ...

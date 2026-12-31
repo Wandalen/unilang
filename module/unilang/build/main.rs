@@ -69,6 +69,11 @@ mod kind;
 #[allow(dead_code)] // Builder-style helpers the build script doesn't call
 #[path = "../src/data/output_schema.rs"]
 mod output_schema;
+// The runtime's reserved parameter name, so the build rejects exactly what registration
+// rejects (FR-HELP-14).
+#[cfg(feature = "static_registry")]
+#[path = "../src/data/reserved_parameter.rs"]
+mod reserved_parameter;
 
 #[cfg(feature = "static_registry")]
 use type_hints::{ TypeAnalyzer, HintGenerator };

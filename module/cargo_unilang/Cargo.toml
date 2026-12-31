@@ -23,6 +23,7 @@ walkdir = { workspace = true }
 assert_cmd = { workspace = true }
 assert_fs = { workspace = true }
 predicates = { workspace = true }
+serde_yaml_ng = { workspace = true }  # Parses the commands.yaml templates in tests
 
 [[bin]]
 name = "cargo_unilang"

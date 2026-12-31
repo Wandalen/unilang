@@ -110,6 +110,7 @@
 /// Internal namespace.
 mod private
 {
+  // BUG-143 task/unilang/bug/143_static_commands_drop_listing_fields.md — lacks short_desc, hidden_from_list, priority and group, so build-time commands lose them
   ///
   /// Static, const-compatible version of `CommandDefinition`.
   ///

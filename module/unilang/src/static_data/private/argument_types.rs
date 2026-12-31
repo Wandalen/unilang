@@ -42,6 +42,11 @@ use super::*;
     /// );
     /// assert_eq!( ARG.name, "name" );
     /// ```
+    ///
+    /// # Panics
+    ///
+    /// When `name` is `help`, which every command already accepts (FR-HELP-14). In a
+    /// `const` or `static` item that's a compile error.
     #[ must_use ]
     pub const fn new(
       name : &'static str,
@@ -49,6 +54,11 @@ use super::*;
       description : &'static str,
     ) -> Self
     {
+      assert!
+      (
+        !crate::data::is_reserved_parameter( name ),
+        "an argument can't be named 'help': every command already accepts help::1, which shows its help page (unilang FR-HELP-14)"
+      );
       Self
       {
         name,
@@ -87,9 +97,24 @@ use super::*;
     }
 
     /// Sets the aliases for the argument.
+    ///
+    /// # Panics
+    ///
+    /// When an alias is `help`, which every command already accepts (FR-HELP-14). In a
+    /// `const` or `static` item that's a compile error.
     #[ must_use ]
     pub const fn with_aliases( mut self, aliases : &'static [ &'static str ] ) -> Self
     {
+      let mut index = 0;
+      while index < aliases.len()
+      {
+        assert!
+        (
+          !crate::data::is_reserved_parameter( aliases[ index ] ),
+          "an argument alias can't be 'help': every command already accepts help::1, which shows its help page (unilang FR-HELP-14)"
+        );
+        index += 1;
+      }
       self.aliases = aliases;
       self
     }

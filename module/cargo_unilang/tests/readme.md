@@ -13,7 +13,7 @@ Tests are organized by **functional domain** — what is being tested, not how.
 | `exit_code_documentation_bug.rs` | Regression: exit code 1 for all error conditions (bug reproducer) |
 | `integration_test.rs` | End-to-end integration: `cargo_unilang new/check` CLI invocations |
 | `outdated_version_template_bug.rs` | Regression: generated Cargo.toml uses current unilang version (bug reproducer) |
-| `templates_test.rs` | Validate template generation: Cargo.toml, main.rs, build.rs output correctness |
+| `templates_test.rs` | Validate template generation: Cargo.toml, main.rs, commands.yaml output correctness |
 
 ## Domain Map
 

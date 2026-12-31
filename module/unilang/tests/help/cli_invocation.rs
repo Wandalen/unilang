@@ -33,6 +33,8 @@ fn contains_all_unordered( expected_lines : Vec< &str > ) -> impl Predicate< str
 // | T8.9  | `unilang_cli .math.add a::1 ??` | "Usage:", "Adds two numbers"                          |                                                          | 0                  | `??` after a named value is help, not a coercion error |
 // | T8.10 | `.math.add ??` vs `.math.add.help` | identical stdout                                    |                                                          | 0                  | Both help routes are byte-identical        |
 // | T8.11 | `unilang_cli` (no args) | "Use '<command> ??' or '<command>.help'", "Example: .list ??" | "Usage: unilang_cli <command> [args...]"           | 0                  | Listing footer advertises the `??` token   |
+// | T8.12 | `unilang_cli .math.add a::1 ?` | "Usage:", "Adds two numbers"                           |                                                          | 0                  | `?` after a named value is help, not a coercion error |
+// | T8.13 | `.math.add help::1` vs `.math.add ??` | identical stdout                                 |                                                          | 0                  | `help::1` renders the page `??` renders    |
 
 #[ test ]
 fn test_cli_no_args_help()
@@ -219,5 +221,49 @@ fn test_cli_listing_footer_advertises_help_token()
   .stdout(
     predicate::str::contains( "Use '<command> ??' or '<command>.help' to get detailed help for a specific command." )
     .and( predicate::str::contains( "Example: .list ??" ) ),
+  );
+}
+
+// test_kind: ft_spec(FT-24)  [feature/04_help_system]
+#[ test ]
+fn test_cli_question_token_after_named_value()
+{
+  // Test Matrix Row: T8.12
+  // A standalone `?` argv element is shorthand for help::1, so argv absorption must leave
+  // it out of the preceding named value just as it does `??` (T8.9).
+  let mut cmd = assert_cmd::cargo::cargo_bin_cmd!( "unilang_cli" );
+  cmd.args( vec![ ".math.add", "a::1", "?" ] );
+  cmd
+  .assert()
+  .success()
+  .stdout(
+    predicate::str::contains( "Usage:" )
+    .and( predicate::str::contains( "Adds two numbers" ) )
+    .and( predicate::str::contains( "Cannot coerce" ).not() ),
+  )
+  .stderr( "" );
+}
+
+// test_kind: ft_spec(FT-24)  [feature/04_help_system]
+#[ test ]
+fn test_cli_help_parameter_matches_help_token()
+{
+  // Test Matrix Row: T8.13
+  // `help::1`, the canonical spelling for shells, must print exactly what `??` prints.
+  let out_parameter = assert_cmd::cargo::cargo_bin_cmd!( "unilang_cli" )
+  .args( vec![ ".math.add", "help::1" ] )
+  .output()
+  .expect( "running unilang_cli .math.add help::1 must succeed" );
+  let out_token = assert_cmd::cargo::cargo_bin_cmd!( "unilang_cli" )
+  .args( vec![ ".math.add", "??" ] )
+  .output()
+  .expect( "running unilang_cli .math.add ?? must succeed" );
+
+  assert!( out_parameter.status.success(), "`.math.add help::1` must exit 0" );
+  assert!( !out_parameter.stdout.is_empty(), "`.math.add help::1` must print a help page" );
+  assert_eq!(
+    String::from_utf8_lossy( &out_parameter.stdout ),
+    String::from_utf8_lossy( &out_token.stdout ),
+    "`.math.add help::1` and `.math.add ??` must render byte-identical pages"
   );
 }

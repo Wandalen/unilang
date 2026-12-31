@@ -40,6 +40,7 @@
 //! `unilang.commands.yaml` manifest — proving the real codegen pipeline, not a stand-in, is valid
 //! and parsing-free at runtime.
 
+// BUG-131 task/unilang/bug/131_build_pipeline_docs_cite_nonexistent_code.md — IN-1/IN-4 check only --no-default-features, never the default build
 /// IN-1: `serde_yaml_ng` is absent from the runtime dependency tree.
 ///
 /// Runs `cargo tree -p unilang --no-default-features --features enabled --edges=normal`

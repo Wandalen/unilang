@@ -40,6 +40,12 @@ Most users should use the main `unilang` crate which provides a higher-level API
 - Tooling that analyzes command syntax
 - Advanced integration scenarios
 
+## Related Crates
+
+| Crate | Relationship |
+|-------|--------------|
+| [`unilang`](../../unilang/docs/feature/readme.md) | Gives `?` and `??` their help meaning (`feature/004_help_system.md` FR-HELP-5, `invariant/009_universal_help_parameter.md`), relying on Rule 4 in `feature/002_command_path_parsing_rules.md` to deliver them unchanged |
+
 ## See Also
 
 - Main crate: `../../unilang/readme.md`

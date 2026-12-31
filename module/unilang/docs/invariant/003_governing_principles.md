@@ -63,7 +63,8 @@ All dependencies and relationships **must** be made explicit:
 The framework **must** provide standardized, predictable help access for all commands:
 
 - **Universal Help Commands**: Every command `.command` automatically generates a `.command.help` counterpart
-- **Uniform Help Token**: The single `??` token provides consistent help access across all commands — command pages via `.command ??`, parameter pages via `name::??`, byte-identical to the `.command.help` routes
+- **Universal Help Parameter**: Every command accepts `help::1` without declaring it, and no command can redefine `help` ([009_universal_help_parameter.md](009_universal_help_parameter.md))
+- **Uniform Help Tokens**: `?` and `??` are shorthand for `help::1` on every command, and `name::??` opens a parameter's page — all byte-identical to the `.command.help` routes
 - **Help Convention APIs**: Developer-friendly APIs make following help conventions effortless
 - **Discoverability**: Users can always find help through predictable patterns
 
@@ -138,6 +139,7 @@ The framework **must** adhere to the principle of explicit command naming with m
 | [002_non_functional_requirements.md](002_non_functional_requirements.md) | NFRs that embody these principles |
 | [004_workspace_dependency_standards.md](004_workspace_dependency_standards.md) | Explicit dependencies principle source of R2 requirement |
 | [005_command_naming.md](005_command_naming.md) | Command naming invariant derived from explicit naming principle |
+| [009_universal_help_parameter.md](009_universal_help_parameter.md) | Makes consistent help access unconditional: `help::1` on every command, no opt-out |
 
 ### Sources
 

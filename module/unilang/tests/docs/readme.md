@@ -14,7 +14,7 @@ Governed by `test_surface.rulebook.md`.
 
 | Directory | Responsibility | Specs |
 |-----------|----------------|------:|
-| `feature/` | Behavioral requirement specs for `docs/feature/` instances | 5 |
-| `invariant/` | System invariant enforcement specs for `docs/invariant/` instances | 6 |
+| `feature/` | Behavioral requirement specs for `docs/feature/` instances | 6 |
+| `invariant/` | System invariant enforcement specs for `docs/invariant/` instances | 8 |
 | `api/` | Public API contract specs for `docs/api/` instances | 2 |
 | `type/` | Domain type validation specs for `docs/type/` instances | 4 |

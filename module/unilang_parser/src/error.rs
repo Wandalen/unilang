@@ -69,6 +69,7 @@ impl fmt ::Display for SourceLocation
  }
 }
 
+// BUG-132 task/unilang_parser/bug/132_unclosed_quote_contract_contradicted.md — five error categories the readme documents have no variant here
 /// Kinds of parsing errors.
 #[ derive( Debug, PartialEq, Eq, Clone ) ]
 pub enum ErrorKind

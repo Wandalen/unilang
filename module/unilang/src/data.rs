@@ -128,6 +128,8 @@ mod output_conformance;
 mod command_output;
 mod namespace;
 mod command_definition;
+// Crate-visible for registration's message helper; the build script compiles it too.
+pub( crate ) mod reserved_parameter;
 
 /// Internal namespace (placeholder for potential future private types).
 mod private
@@ -148,6 +150,7 @@ mod_interface::mod_interface!
   exposed use command_definition::{ CommandDefinition, CommandDefinitionBuilder, Set, NotSet };
   exposed use namespace::{ Namespace, OutputData };
   exposed use error_types::{ ErrorData, ErrorCode };
+  exposed use reserved_parameter::{ HELP_PARAMETER, is_reserved_parameter };
 
   prelude use command_name::CommandName;
   prelude use namespace_type::NamespaceType;

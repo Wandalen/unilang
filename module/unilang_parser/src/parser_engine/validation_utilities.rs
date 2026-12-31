@@ -39,6 +39,7 @@ pub( super ) fn validate_quote_completeness( input: &str ) -> Result< (), ParseE
     }
   }
 
+  // BUG-132 task/unilang_parser/bug/132_unclosed_quote_contract_contradicted.md — reported as a generic Syntax string, not a dedicated error kind
   if in_double_quote
   {
     return Err( ParseError ::new(

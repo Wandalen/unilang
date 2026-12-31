@@ -24,7 +24,7 @@
 //! | T3.7 | Unexpected ` :: ` (no name) | `cmd ::value` | Unexpected Token | Middle | `(false)` | `Syntax` | `(4, 6)` | `Named argument operator '::' cannot appear by itself` |
 //! | T3.8 | Unexpected ` :: ` (after value) | `cmd name ::val1 ::val2` | Unexpected Token | Middle | `(false)` | `Syntax` | `(15, 17)` | `Named argument operator '::' cannot appear by itself` |
 //! | T3.9 | Positional after named (error) | `cmd name ::val pos1` | Positional After Named | Middle | `(true)` | `Syntax` | `(14, 18)` | `Positional argument after named argument` |
-//! | T3.10 | Former help operator now literal | `cmd ? arg1` | No Error | Middle | `(false)` | N/A | N/A | Parses OK: positionals `?`, `arg1` |
+//! | T3.10 | Unquoted `?` mid-instruction | `cmd ? arg1` | No Error | Middle | `(false)` | N/A | N/A | Parses OK: positionals `?`, `arg1` |
 //! | T3.11 | Unexpected token `!` in args | `cmd arg1 ! badchar` | Unexpected Token | Middle | `(false)` | `Syntax` | `(9, 10)` | `Unexpected token '!' in arguments` |
 use unilang_parser :: *;
 use unilang_parser ::error :: { ErrorKind, SourceLocation };
@@ -233,19 +233,21 @@ fn positional_after_named_error()
   assert_eq!(err.location, Some(SourceLocation ::StrSpan { start: 15, end: 19 }));
 }
 
-/// Tests that a mid-instruction `?` reports no error — it is an ordinary literal value
-/// under the `??` design. The removed help operator used to make this input a syntax error.
+/// Tests that a mid-instruction `?` reports no error — it parses as an ordinary unquoted
+/// positional, like `??`; mapping it to help is the semantic layer's job. The removed help
+/// operator used to make this input a syntax error.
 /// Test Combination: T3.10
 #[ test ]
-fn question_mark_middle_is_literal()
+fn question_mark_middle_is_positional()
 {
   let parser = Parser ::new(UnilangParserOptions ::default());
   let input = "cmd ? arg1";
   let result = parser.parse_repl_input(input);
-  assert!(result.is_ok(), "'?' in the middle must parse as a literal positional: {:?}", result.err());
+  assert!(result.is_ok(), "'?' in the middle must parse as an unquoted positional: {:?}", result.err());
   let instruction = result.unwrap();
   assert_eq!(instruction.positional_arguments.len(), 2);
   assert_eq!(instruction.positional_arguments[0].value, "?".to_string());
+  assert!(!instruction.positional_arguments[0].was_quoted);
   assert_eq!(instruction.positional_arguments[1].value, "arg1".to_string());
 }
 

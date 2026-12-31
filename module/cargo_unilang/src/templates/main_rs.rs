@@ -1,5 +1,6 @@
 //! main.rs template generator
 
+// BUG-133 task/cargo_unilang/bug/133_new_projects_never_compile.md — both templates call APIs and read OUT_DIR output that a scaffolded crate doesn't have
 /// Generate main.rs content for unilang project
 pub fn main_rs_minimal() -> &'static str
 {

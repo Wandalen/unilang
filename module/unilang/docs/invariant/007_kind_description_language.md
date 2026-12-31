@@ -23,6 +23,8 @@ This is one string, parsed by `Kind::from_str`, produced by `Kind`'s `Display`/`
 
 **The structured-mapping convention**: one level up, `ArgumentDefinition` and `OutputSchema`/`OutputFieldDefinition` (`docs/api/001_public_types.md`) are YAML mappings (or their Rust-struct equivalent) whose leaf `kind:` fields use the flat-string grammar above. Any new description-language construct follows this same two-layer shape — a structured mapping of named, described fields, each typed via the one `Kind` string grammar — rather than inventing a parallel grammar.
 
+<!-- BUG-139 task/unilang/bug/139_kind_text_grammar_not_round_trip.md — the reader can't parse nested composites or keep empty delimiter slots, and Map's Display writes its delimiters outside the parentheses -->
+
 ### Enforcement Mechanism
 
 `Kind::from_str` (and the hand-written `Deserialize` that calls it) is the only parser; an unrecognized form fails loudly with `"Unknown kind: <input>"` rather than silently misparsing — this is a property to preserve whenever a new variant is added, not a gap to fix.

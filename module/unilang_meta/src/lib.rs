@@ -257,6 +257,18 @@ mod impl_core
     {
       let syn::FnArg::Typed( pat_type ) = input else { continue };
       let syn::Pat::Ident( pat_ident )  = &*pat_type.pat else { continue };
+      // Every command already accepts `help::1`, so a parameter by that name could never
+      // be reached; registration would reject the command at startup (FR-HELP-14).
+      if ::unilang::data::is_reserved_parameter( &pat_ident.ident.to_string() )
+      {
+        return Err( syn_err!
+        (
+          pat_ident.ident.span(),
+          "a command parameter can't be named '{}': every command already accepts {}::1, which shows its help page (unilang FR-HELP-14). Rename the parameter.",
+          ::unilang::data::HELP_PARAMETER,
+          ::unilang::data::HELP_PARAMETER
+        ));
+      }
       let ( kind_tokens, is_optional, inner_type_name ) =
         type_to_kind_and_inner( &pat_type.ty )?;
       params.push( ParamInfo

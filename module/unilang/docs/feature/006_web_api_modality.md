@@ -35,11 +35,11 @@ Every `CommandDefinition` **must** carry an `output_schema: OutputSchema`; there
 
 `OutputSchema.kind` **must** support three interpretations, not two: a bare scalar/collection (`fields` empty), a single named record (`kind: Kind::Object`, `fields` populated), and a list of records (`kind: Kind::List(Box::new(Kind::Object), _)`, `fields` describing one item's shape) — the last is what any "one row per X" command (e.g. a project/session listing) actually returns, and without it `OutputSchema` cannot honestly describe that common shape at all.
 
-- **Strict build-time kinds:** the build script **must** parse each `output_schema` `kind`, and each field's `kind`, with the runtime grammar (`Kind::from_str`, compiled into the build script from the same `src/data/kind.rs` source), generate `StaticKind` recursively for `Enum`/`List`/`Map`, and fail the build on anything that doesn't parse. A mandatory key whose value is silently replaced by `String` isn't mandatory. Argument kinds keep their pre-existing lenient generation; changing them is a separate behavior change.
+- **Strict build-time kinds:** the build script **must** parse each `output_schema` into the runtime's own `OutputSchema`, so each `kind`, and each field's `kind`, goes through the runtime grammar (`Kind::from_str`; the build script compiles `src/data/kind.rs` and `src/data/output_schema.rs` in through `#[path]`, unchanged), generate `StaticKind` recursively for `Enum`/`List`/`Map`, and fail the build on anything that doesn't parse. A mandatory key whose value is silently replaced by `String` isn't mandatory. Argument kinds keep their pre-existing lenient generation; changing them is a separate behavior change.
 - **Cheap to write correctly:** `OutputSchema`'s `fields` and `description`, and `OutputFieldDefinition`'s `description` and `optional`, **must** default when omitted, on the runtime and the build-time path alike, so the smallest declaration is `output_schema: { kind: String }`.
 - **No "no output" marker:** every routine returns text, so `Kind::String` is always truthful. A dedicated marker gets added only when a concrete command needs one.
 
-**Implementation status:** ✅ Implemented (task 121). Non-`Option` field and accessor (`src/data/command_definition/`), 7th builder typestate parameter, hand-written serde rejecting a missing or `null` key with the command's name, `StaticCommandDefinition::new( name, namespace, description, output_schema )`, the build script's strict kind parsing and missing-schema build error (`build/codegen.rs`), the aggregator's unconditional schema emission (`src/multi_yaml/aggregator/codegen.rs`), `Kind::String` on every framework-made command, and the `cargo_unilang` scaffolding templates. Covered by `tests/data/output_schema_field_*.rs`, `tests/data/output_schema_mandatory.rs`, the `t60`/`t61` compile-fail fixtures, and the build-time fixtures under `tests/test_data/build_time/`.
+**Implementation status:** ✅ Implemented (task 121). Non-`Option` field and accessor (`src/data/command_definition/`), 7th builder typestate parameter, hand-written serde rejecting a missing or `null` key with the command's name, `StaticCommandDefinition::new( name, namespace, description, output_schema )`, the build script's strict kind parsing and missing-schema build error (`build/codegen.rs`), the aggregator's unconditional schema emission (`src/multi_yaml/aggregator/codegen.rs`), `Kind::String` on every framework-made command, and the `cargo_unilang` scaffolding templates. Covered by `tests/data/output_schema_field_*.rs`, `tests/data/output_schema_mandatory.rs`, the `t60`/`t61` compile-fail fixtures, and `tests/build/output_schema_build_time.rs`, which runs the build script's own codegen on the fixtures under `tests/test_data/build_time/`.
 
 **History:** M8.2a introduced the field as `Option<OutputSchema>` and required absence to stay backward compatible. Task 121 reversed that: rejecting `None` at registration couldn't reach the PHF static path, `StaticCommandRegistry::register()` doesn't validate at all, and every consumer would still have had to handle `None`.
 
@@ -73,7 +73,7 @@ An `OutputSchema` whose `fields` contradict its `kind` **must** be rejected:
 
 Every `CommandRegistry` registration method (`register`, `register_or_replace`, `register_with_routine`, `register_typed`) **must** apply this check with its other validation, and the build script **must** apply it to build-time YAML/JSON. JSON whose shape isn't described is declared as `Kind::JsonString`, not as an `Object` with no fields.
 
-**Implementation status:** ✅ Implemented (task 121) as `validate_output_schema()` (`src/command_validation.rs`), called from `validate_command_for_registration()`, and as `validate_output_schema()` in `build/validation.rs`. Both apply the same rule, `Kind::output_fields_error()` in `src/data/kind.rs`, which the build script compiles from the same source file.
+**Implementation status:** ✅ Implemented (task 121) as `validate_output_schema()` (`src/command_validation.rs`), called from `validate_command_for_registration()`, and as `parse_output_schema()` in `build/validation.rs`, which `build/codegen.rs` calls for every command. Both apply the same rule, `Kind::output_fields_error()` in `src/data/kind.rs`, which the build script compiles from the same source file.
 
 ### FR-SCHEMA-6 (Typed Output)
 
@@ -116,6 +116,8 @@ In builds with `debug_assertions` (the dev and test profiles), the `Interpreter`
 | any other | `String`, `Path`, `File`, `Directory`, `Url`, `DateTime`, `Pattern` | anything |
 
 A field whose kind is `Object` accepts any JSON object, and `JsonString` accepts any JSON value: one level of nesting is the most `OutputSchema` describes. Parsing JSON needs the `json_parser` feature. Without it, a `"json"` output is checked only at the top level — the first character for strings, arrays and objects, a direct parse for numbers and booleans — and `JsonString` content isn't checked.
+
+A help response is never checked: `help::1` and its `?`/`??` shorthands are answered during semantic analysis, before the interpreter runs (FR-HELP-3), so the page is framework text, not the routine's output, and the command's schema doesn't describe it (invariant 009).
 
 **Implementation status:** ✅ Implemented (task 121) as `OutputSchema::check_output()` (`src/data/output_conformance.rs`), called from `Interpreter::run()` under `cfg( debug_assertions )`.
 
@@ -197,6 +199,7 @@ A standalone example application **must** demonstrate serving a real `unilang` r
 |------|--------------|
 | [007_kind_description_language.md](../invariant/007_kind_description_language.md) | `Kind` grammar and the serialize/deserialize asymmetry FR-SCHEMA-2/3 must route around |
 | [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md) | The no-undeclared-output property FR-SCHEMA-1/5/6/7 enforce |
+| [009_universal_help_parameter.md](../invariant/009_universal_help_parameter.md) | Help responses come from the framework, so FR-SCHEMA-7 never checks them |
 
 ### Features
 

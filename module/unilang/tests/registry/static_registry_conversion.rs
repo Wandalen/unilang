@@ -1,3 +1,4 @@
+// BUG-136 task/unilang/bug/136_from_static_silently_drops_rejected_commands.md — no test converts a definition the dynamic registry rejects
 //! Tests for `StaticCommandRegistry` to `CommandRegistry` conversion bridge.
 //!
 //! ## Test Matrix

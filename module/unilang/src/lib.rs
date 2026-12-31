@@ -202,6 +202,8 @@ pub use unilang_parser as parser;
 #[ cfg( feature = "enabled" ) ]
 pub use unilang_parser ::{ ShellArgv, ReplInput };
 
+// BUG-133 task/cargo_unilang/bug/133_new_projects_never_compile.md — export the crate version so cargo_unilang's scaffold can pin it instead of a stale literal
+
 /// Re-export of PHF (Perfect Hash Function) types for generated code.
 ///
 /// # Purpose

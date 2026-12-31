@@ -1,0 +1,21 @@
+# Valid YAML: arguments whose names start with `help` but aren't `help`
+# Only the exact name is reserved (FR-HELP-14), so build.rs must accept these
+- name: ".test.help_like"
+  namespace: ""
+  description: "Declares names that only look like help"
+  output_schema:
+    kind: String
+  arguments:
+    - name: "helper"
+      kind: "String"
+      description: "Who helps"
+      attributes:
+        optional: true
+      aliases: ["help_by"]
+    - name: "help_text"
+      kind: "String"
+      description: "Text to show"
+      attributes:
+        optional: true
+  status: "stable"
+  version: "1.0.0"

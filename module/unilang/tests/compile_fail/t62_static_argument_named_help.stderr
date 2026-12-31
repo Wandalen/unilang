@@ -1,0 +1,19 @@
+error[E0080]: evaluation panicked: an argument can't be named 'help': every command already accepts help::1, which shows its help page (unilang FR-HELP-14)
+ --> tests/compile_fail/t62_static_argument_named_help.rs:6:3
+  |
+6 |   StaticArgumentDefinition::new( "help", StaticKind::Boolean, "Shadows the framework's help" );
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `ARGUMENT` failed inside this call
+  |
+note: inside `StaticArgumentDefinition::new`
+ --> $RUST/core/src/panic.rs
+  |
+  = note: the failure occurred here
+  |
+ ::: src/static_data/private/argument_types.rs
+  |
+  | /       assert!
+  | |       (
+  | |         !crate::data::is_reserved_parameter( name ),
+  | |         "an argument can't be named 'help': every command already accepts help::1, which shows its help page (unilang FR-HELP-14)"
+  | |       );
+  | |_______- in this macro invocation

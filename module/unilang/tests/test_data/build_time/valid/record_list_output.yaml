@@ -1,0 +1,18 @@
+# Valid YAML: a list of records, one field of an Enum kind
+# Composite output kinds must be generated exactly, never defaulted to String (FR-SCHEMA-1)
+- name: ".test.records"
+  namespace: ""
+  description: "Lists records"
+  output_schema:
+    kind: List(Object)
+    description: "One entry per record"
+    fields:
+      - name: "path"
+        kind: Path
+        description: "Where the record lives"
+      - name: "level"
+        kind: Enum(low,high)
+        optional: true
+  arguments: []
+  status: "stable"
+  version: "1.0.0"

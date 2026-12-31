@@ -268,3 +268,67 @@ fn test_string_choice_list_description_warns_but_registers()
   assert!( registry.register( build( "json|yaml|table" ) ).is_ok(),
     "Choice-list description warning must not block registration" );
 }
+
+/// Builds `.reserved_probe` with one argument, for the reserved-name tests below.
+fn reserved_probe( argument : unilang::data::ArgumentDefinition ) -> CommandDefinition
+{
+  CommandDefinition::former()
+    .name( ".reserved_probe" )
+    .description( "Reserved parameter probe" )
+    .arguments( vec![ argument ] )
+    .output_schema( Kind::String )
+    .end()
+}
+
+/// Registration rejects an argument named `help` or aliased `help`, and only that exact
+/// name: every command already accepts `help::1`, so a declared `help` could never be
+/// reached (FR-HELP-14).
+// test_kind: ft_spec(FT-30)  [feature/04_help_system]
+// test_kind: in_spec(IN-4)  [invariant/09_universal_help_parameter]
+#[test]
+fn test_reserved_help_parameter_rejected_at_registration()
+{
+  use unilang::data::ArgumentDefinition;
+  use unilang::error::Error;
+  use unilang::registry::CommandRegistryBuilder;
+
+  let named = || ArgumentDefinition::new( "help", Kind::Boolean );
+  let aliased = ||
+  {
+    let mut argument = ArgumentDefinition::new( "topic", Kind::String );
+    argument.aliases = vec![ "help".to_string() ];
+    argument
+  };
+
+  let cases : [ ( ArgumentDefinition, &str ); 2 ] =
+  [
+    ( named(), "declares an argument named 'help'" ),
+    ( aliased(), "declares argument 'topic' with the alias 'help'" ),
+  ];
+  for ( argument, declared ) in cases
+  {
+    let mut registry = CommandRegistry::new();
+    match registry.register_with_routine( &reserved_probe( argument ), Box::new( dummy_handler ) )
+    {
+      Err( Error::Registration( message ) ) =>
+      {
+        assert!( message.starts_with( &format!( "Command '.reserved_probe' {declared}" ) ),
+          "The rejection must name the command and the argument; got: {message}" );
+        assert!( message.contains( "help::1" ), "The rejection must say why help is taken; got: {message}" );
+      }
+      other => panic!( "A command declaring help must be rejected; got: {other:?}" ),
+    }
+    assert!( registry.command( ".reserved_probe" ).is_none(), "A rejected command must not be registered" );
+  }
+
+  let through_builder = CommandRegistryBuilder::new().command( reserved_probe( named() ) );
+  assert!( matches!( through_builder, Err( Error::Registration( _ ) ) ),
+    "The builder must reject a command declaring help" );
+
+  for name in [ "helper", "help_text" ]
+  {
+    let mut registry = CommandRegistry::new();
+    let result = registry.register_with_routine( &reserved_probe( ArgumentDefinition::new( name, Kind::String ) ), Box::new( dummy_handler ) );
+    assert!( result.is_ok(), "'{name}' is an ordinary name and must register; got: {result:?}" );
+  }
+}

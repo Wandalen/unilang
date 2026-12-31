@@ -29,7 +29,7 @@ The public API exposes the following data structures to integrators:
 - **Value**: Runtime argument value union type matching the `Kind` enum variants.
 - **StaticCommandMap**: Opaque wrapper for compile-time optimized command maps; hides PHF implementation from downstream crates.
 - **StaticCommandDefinition**: Const-compatible command definition for static storage. `new( name, namespace, description, output_schema )` takes the schema; the field isn't an `Option`.
-- **StaticArgumentDefinition**: Const-compatible argument definition for static storage; converts to `ArgumentDefinition` via `From<&StaticArgumentDefinition>`.
+- **StaticArgumentDefinition**: Const-compatible argument definition for static storage; converts to `ArgumentDefinition` via `From<&StaticArgumentDefinition>`. Its `new()` and `with_aliases()` refuse the reserved name `help` during constant evaluation (FR-HELP-14).
 - **StaticArgumentAttributes**: Const-compatible version of `ArgumentAttributes` for static argument definitions.
 - **StaticKind**: Const-compatible version of `Kind` for static argument definitions.
 - **StaticValidationRule**: Const-compatible version of `ValidationRule` for static argument definitions.
@@ -43,7 +43,7 @@ The public API exposes the following data structures to integrators:
 
 **Command Construction**: `CommandDefinition::former()` provides a type-state builder requiring at minimum a name, a description, and an output schema (`.output_schema( impl Into< OutputSchema > )`). The `end()` method provides sensible defaults for the rest; `build()` requires namespace, hint, status, and version too. There is no `CommandDefinition::new()`. `CommandName`, `NamespaceType`, `VersionType`, and `CommandStatus` newtypes enforce valid states at construction time.
 
-**Command Registration**: `CommandRegistry` accepts commands via `register_with_routine()` (single command with full validation), `register_with_auto_help()` (with automatic `.command.help` companion), or `register_typed()`, whose routine returns a `CommandOutput` type checked against the declared schema at registration (FR-REG-14; also on `StaticCommandRegistry`). Every registration method rejects a malformed output schema (FR-SCHEMA-5). `CommandRegistryBuilder::command_with_routine( name, description, output_schema, routine )` takes the schema explicitly. `CommandRegistryBuilder` provides a fluent builder API where `build_checked()` propagates registration errors explicitly (preferred over `build()` which silently ignores errors for backward compatibility). `CommandRegistry::set_default_command()` (or the builder's `default_command()`) optionally configures a fallback command name that an empty command path carrying arguments routes to instead of failing with an unknown-parameter error; `default_command()` reports the active configuration, or `None` if unconfigured. Strictly opt-in — a registry that never calls it sees unchanged behavior (see FR-REG-10).
+**Command Registration**: `CommandRegistry` accepts commands via `register_with_routine()` (single command with full validation), `register_with_auto_help()` (with automatic `.command.help` companion), or `register_typed()`, whose routine returns a `CommandOutput` type checked against the declared schema at registration (FR-REG-14; also on `StaticCommandRegistry`). Every `CommandRegistry` registration method rejects a malformed output schema (FR-SCHEMA-5) and a parameter or alias named `help` (FR-HELP-14), each as `Error::Registration`; `StaticCommandRegistry`'s PHF commands are checked by the build script instead. `unilang::data::HELP_PARAMETER` names the reserved parameter every command accepts, and the `const fn` `is_reserved_parameter()` checks a name against it. `CommandRegistryBuilder::command_with_routine( name, description, output_schema, routine )` takes the schema explicitly. `CommandRegistryBuilder` provides a fluent builder API where `build_checked()` propagates registration errors explicitly (preferred over `build()` which silently ignores errors for backward compatibility). `CommandRegistry::set_default_command()` (or the builder's `default_command()`) optionally configures a fallback command name that an empty command path carrying arguments routes to instead of failing with an unknown-parameter error; `default_command()` reports the active configuration, or `None` if unconfigured. Strictly opt-in — a registry that never calls it sees unchanged behavior (see FR-REG-10).
 
 **Pipeline Execution**: `Pipeline::process_command()` orchestrates the full Parse → SemanticAnalysis → Interpret flow. `process_batch()` executes multiple commands independently, collecting all results regardless of failures. `process_sequence()` stops on the first failure. `process_command_from_argv()` and `process_command_from_argv_simple()` accept OS argument arrays directly, preserving argument boundaries without re-quoting.
 
@@ -65,7 +65,7 @@ All API errors are returned as `unilang::Error` wrapping an `ErrorData` struct w
 | :--- | :--- | :--- |
 | `UNILANG_VERBOSITY` | Sets logging verbosity for CLI binaries (0=quiet, 1=normal, 2=debug) | `2` |
 | `UNILANG_HELP_VERBOSITY` | Controls help output detail level (0=Minimal, 1=Basic, 2=Standard/DEFAULT, 3=Detailed, 4=Comprehensive) | `2` |
-| `UNILANG_HELP_HIDE_VERSION` | Sets `HelpDisplayOptions.show_version` to `false` when set, suppressing the version line from `??` and `.command.help` output alike — the registry-wide default, AND-composed with the per-command `show_version_in_help` flag. | `1` |
+| `UNILANG_HELP_HIDE_VERSION` | Sets `HelpDisplayOptions.show_version` to `false` when set, suppressing the version line from every help route alike (`help::1`, `?`/`??`, `.command.help`) — the registry-wide default, AND-composed with the per-command `show_version_in_help` flag. | `1` |
 
 ### Compatibility Guarantees
 
@@ -108,6 +108,7 @@ All API errors are returned as `unilang::Error` wrapping an `ErrorData` struct w
 | [002_non_functional_requirements.md](../invariant/002_non_functional_requirements.md) | NFRs that govern API performance |
 | [007_kind_description_language.md](../invariant/007_kind_description_language.md) | `Kind`'s flat-string grammar and the Serialize/Deserialize asymmetry hazard |
 | [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md) | Every command declares a well-formed `OutputSchema` |
+| [009_universal_help_parameter.md](../invariant/009_universal_help_parameter.md) | Every command accepts `help`, which `HELP_PARAMETER` names and registration reserves |
 
 ### Types
 

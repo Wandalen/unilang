@@ -186,6 +186,7 @@ pub fn execute( params : NewParams ) -> Result< i32, String >
     _ => commands_yaml_minimal(),
   };
 
+  // BUG-133 task/cargo_unilang/bug/133_new_projects_never_compile.md — the manifest is written but nothing in the new crate turns it into a registry
   write_file( &project_path.join( "commands.yaml" ), commands_yaml_content, params.verbosity )?;
 
   // Output based on verbosity

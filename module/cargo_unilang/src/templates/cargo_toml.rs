@@ -1,5 +1,6 @@
 //! Cargo.toml template generator
 
+// BUG-133 task/cargo_unilang/bug/133_new_projects_never_compile.md — pins unilang to a stale 0.46 instead of the current version
 /// Generate Cargo.toml content for unilang project
 pub fn cargo_toml( project_name : &str, author : Option< &str >, license : Option< &str > ) -> String
 {

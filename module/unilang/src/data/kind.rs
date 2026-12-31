@@ -99,6 +99,7 @@ use crate::error::Error;
     }
   }
 
+  // BUG-139 task/unilang/bug/139_kind_text_grammar_not_round_trip.md — the reader splits on every comma and drops empty slots; `Map`'s Display closes its parenthesis too early
   impl core::str::FromStr for Kind
   {
     type Err = Error;

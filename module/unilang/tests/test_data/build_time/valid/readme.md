@@ -7,4 +7,6 @@ Well-formed YAML fixture files used to verify that the build-time code generator
 | File | Responsibility |
 |------|----------------|
 | `complete_command.yaml` | Command with all fields populated; validates full-field generation |
+| `help_like_names.yaml` | Arguments `helper`, `help_text`, alias `help_by`; only exact `help` is reserved |
+| `record_list_output.yaml` | `List(Object)` output with an `Enum` field; validates exact kind generation |
 | `with_aliases.yaml` | Command with alias definitions; validates alias array generation |

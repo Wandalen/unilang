@@ -152,6 +152,7 @@ impl CliBuilder
               .load_from_yaml_str( &yaml_content )
             {
               Ok( builder ) => builder.build(),
+              // BUG-127 task/unilang/bug/127_cli_builder_ok_after_module_load_failure.md — return the error instead of warning and continuing
               Err( e ) => {
                 eprintln!( "Warning: Failed to parse YAML file {}: {}", module.yaml_path.display(), e );
                 continue;

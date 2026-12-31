@@ -73,6 +73,25 @@ pub fn parse_output_schema( full_name : &str, schema_value : &serde_yaml_ng::Val
   }
 }
 
+/// Rejects an argument named `help`, or with the alias `help` (FR-HELP-14).
+///
+/// The rule is the runtime's own `reserved_parameter_problem` (`src/data/reserved_parameter.rs`,
+/// compiled into the build script), so a manifest is rejected exactly when registration would
+/// reject the same definition, in the same words. `full_name` is used only in the message.
+pub fn check_reserved_parameters( full_name : &str, arguments : &serde_yaml_ng::Value ) -> Result< (), String >
+{
+  for argument in arguments.as_sequence().into_iter().flatten()
+  {
+    let name = argument[ "name" ].as_str().unwrap_or( "" );
+    let aliases = argument[ "aliases" ].as_sequence().into_iter().flatten().filter_map( serde_yaml_ng::Value::as_str );
+    if let Some( problem ) = crate::reserved_parameter::reserved_parameter_problem( name, aliases )
+    {
+      return Err( format!( "Command '{full_name}' {problem}" ) );
+    }
+  }
+  Ok( () )
+}
+
 /// Validates a complete command definition.
 /// This validates the FINAL `full_name` after dots are properly added.
 /// Supports both YAML formats (FR-REG-6).

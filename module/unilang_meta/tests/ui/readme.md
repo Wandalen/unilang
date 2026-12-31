@@ -55,3 +55,5 @@ auto-generated snapshots of expected compiler error output.
 | 29_derive_on_empty_struct_fails.stderr | snapshot | Expected error for T29 |
 | 30_derive_field_without_output_value_fails.rs | compile_fail | Field type without an `OutputValue` impl produces error |
 | 30_derive_field_without_output_value_fails.stderr | snapshot | Expected error for T30 |
+| 31_help_param_fails.rs | compile_fail | Parameter named `help` produces error |
+| 31_help_param_fails.stderr | snapshot | Expected error for T31 |

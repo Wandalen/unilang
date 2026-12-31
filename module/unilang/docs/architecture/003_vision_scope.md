@@ -47,8 +47,8 @@ The `unilang_parser` crate **must** be the reference implementation for this sec
   - **Named Arguments:** **Must** use the `name::value` syntax.
   - **Positional Arguments:** Any token that is not a named argument is a positional argument.
 - **Rule 4 (No Help Operator):** The grammar has no help operator. `?` and `??` are ordinary value tokens; the parser **must** record whether each token was quoted and pass both through unchanged.
-- **Rule 5 (Help Token — semantic layer):** The semantic analyzer (not the parser) **must** interpret an *unquoted* `??` argument as a help request, intercepted before argument binding: bare `??` lists all commands, a positional `??` renders the command's help page, and `name::??` renders that parameter's detail page. A quoted `"??"` **must** remain a literal value, and detection **must** be suppressible via `with_help_detection( false )`.
-- **Rule 6 (Special Case — Discovery):** A standalone dot (`.`) **must** be interpreted as a request to list all available commands. A bare `??` (Rule 5) mirrors this listing.
+- **Rule 5 (Help — semantic layer):** The semantic analyzer (not the parser) **must** treat `help` with a true value, a parameter every command accepts (invariant 009), as a help request, and an *unquoted* `?` or `??` argument as shorthand for it, intercepted before argument binding: a positional `?` or `??` renders the command's help page, and `name::??` renders that parameter's detail page. Quoted `"?"` and `"??"` **must** remain literal values. Help can't be switched off.
+- **Rule 6 (Special Case — Discovery):** A standalone dot (`.`) **must** be interpreted as a request to list all available commands. A bare `?` or `??` (Rule 5) mirrors this listing.
 
 ### Architectures
 
@@ -68,6 +68,7 @@ The `unilang_parser` crate **must** be the reference implementation for this sec
 | File | Relationship |
 |------|--------------|
 | [001_system_actors_vocabulary.md](../invariant/001_system_actors_vocabulary.md) | Actors defined for this scope |
+| [009_universal_help_parameter.md](../invariant/009_universal_help_parameter.md) | The `help` parameter Rule 5's tokens abbreviate |
 
 ### Sources
 

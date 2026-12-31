@@ -3,8 +3,8 @@
 ### Scope
 
 - **Purpose:** Verify all FR-HELP behavioral requirements for help generation and access
-- **Responsibility:** Test cases covering command list generation, detailed help, the `??` help token, `.cmd.help` commands, parameter detail pages, automatic help API, and verbosity levels
-- **In Scope:** FR-HELP-1 (command list), FR-HELP-2 (detailed command help), FR-HELP-3 (help token interception), FR-HELP-4 (`.cmd.help` commands), FR-HELP-5 (the `??` help token), FR-HELP-6 (automatic help API), FR-HELP-7 (verbosity levels 0–4 via `UNILANG_HELP_VERBOSITY`, `HelpGenerator` verbosity API, `UNILANG_HELP_HIDE_VERSION`, `show_version_in_help`), FR-HELP-8 (`.help` self-exclusion from listing), FR-HELP-9 (parameter detail pages), FR-HELP-10 (detection opt-out), FR-HELP-12 (help-on-error nudges) — FT-18..FT-23 map to `tests/help/detection_matrix.rs`
+- **Responsibility:** Test cases covering command list generation, detailed help, the `help` parameter and its `?`/`??` shorthands, `.cmd.help` commands, parameter detail pages, automatic help API, verbosity levels, and the reserved `help` name
+- **In Scope:** FR-HELP-1 (command list), FR-HELP-2 (detailed command help), FR-HELP-3 (help request interception), FR-HELP-4 (`.cmd.help` commands), FR-HELP-5 (the `?` and `??` help tokens), FR-HELP-6 (automatic help API), FR-HELP-7 (verbosity levels 0–4 via `UNILANG_HELP_VERBOSITY`, `HelpGenerator` verbosity API, `UNILANG_HELP_HIDE_VERSION`, `show_version_in_help`), FR-HELP-8 (`.help` self-exclusion from listing), FR-HELP-9 (parameter detail pages), FR-HELP-12 (help-on-error nudges), FR-HELP-13 (the `help` parameter), FR-HELP-14 (the reserved `help` name) — FT-18..FT-23 and FT-28 map to `tests/help/detection_matrix.rs`, FT-25..FT-27 and FT-29 to `tests/help/help_parameter.rs`
 - **Out of Scope:** Registry initialization (FR-REG); argument parsing (FR-ARG); REPL state (FR-REPL)
 
 ### FT-1: Command list returns all registered command names
@@ -122,11 +122,11 @@
 - **When:** `pipeline.run(".matrix t::??")` and `pipeline.run(".matrix bogus::??")` are called
 - **Then:** The first renders the `tag` detail page (canonical name shown); the second succeeds with a listing that echoes `bogus` and enumerates `mode`, `count`, `tag` — never a dead end
 
-### FT-20: quoted `"??"` is a literal value; `with_help_detection(false)` disables all interception
+### FT-20: quoted `"?"` and `"??"` are literal values, and so is `name::?`
 
-- **Given:** `.matrix` with a routine echoing its `tag` value; a second `Pipeline` built `.with_help_detection( false )`
-- **When:** `pipeline.run(".matrix tag::\"??\"")` on the first; `".matrix tag::??"`, `"??"`, and `".matrix ??"` on the second
-- **Then:** The quoted form executes the routine with literal `??`; with detection off, `tag::??` also executes with literal `??`, bare `??` fails command lookup, and positional `??` reaches binding as an ordinary (coercion-failing) value
+- **Given:** `.matrix` with a routine echoing its `tag` value, and an `Enum` parameter `mode` declared first
+- **When:** `pipeline.run(".matrix tag::\"??\"")`, `pipeline.run(".matrix tag::\"?\"")`, and `pipeline.run(".matrix tag::?")` are called, then `pipeline.run(".matrix \"?\"")`
+- **Then:** The first three execute the routine, which echoes the literal `??`, `?`, and `?` — quoting passes a token through as data, and a named `name::?` is never a help request; the quoted positional `"?"` binds to `mode` and fails coercion listing `fast` and `slow`, never rendering a page
 
 ### FT-21: parameter detail pages carry synthesized canonical examples
 
@@ -146,9 +146,53 @@
 - **When:** `pipeline.run(".matrix count::?")` is called; separately an empty/`?` value fails coercion on the sensitive parameter
 - **Then:** The count error appends `Did you mean 'count::??' for parameter help?`; the sensitive parameter's error carries no nudge (and no echoed value)
 
-### FT-24: CLI binary parity — argv `??`, spelled-route printing, byte-identity, footer
+### FT-24: CLI binary parity — argv `?`/`??`, `help::1`, spelled-route printing, byte-identity, footer
 
 - **Given:** The `unilang_cli` binary with `.math.add` registered (Integer parameters `a`, `b`)
-- **When:** The binary is invoked as `unilang_cli .math.add a::1 ??`, `unilang_cli .math.add.help`, `unilang_cli .math.add ??`, and bare `unilang_cli`
-- **Then:** `a::1 ??` renders the command page (argv absorption never glues a standalone `??` into a named value — no coercion error); `.math.add.help` prints a non-empty page (the binary prints the interpreter's returned `OutputData`); `.math.add ??` and `.math.add.help` stdout are byte-identical; the bare listing's footer advertises `'<command> ??' or '<command>.help'` with example `.list ??`
-- **Maps to:** `tests/help/cli_invocation.rs` (T8.8–T8.11) and `module/unilang_parser/tests/parse_from_argv_boundary_test.rs` (T07–T09)
+- **When:** The binary is invoked as `unilang_cli .math.add a::1 ??`, `unilang_cli .math.add a::1 ?`, `unilang_cli .math.add help::1`, `unilang_cli .math.add.help`, `unilang_cli .math.add ??`, and bare `unilang_cli`
+- **Then:** `a::1 ??` and `a::1 ?` render the command page (argv absorption never glues a standalone `?` or `??` into a named value — no coercion error); `.math.add.help` prints a non-empty page (the binary prints the interpreter's returned `OutputData`); `.math.add help::1`, `.math.add ??` and `.math.add.help` stdout are byte-identical; the bare listing's footer advertises `'<command> ??' or '<command>.help'` with example `.list ??`
+- **Maps to:** `tests/help/cli_invocation.rs` (T8.8–T8.13) and `module/unilang_parser/tests/parse_from_argv_boundary_test.rs` (T07–T11)
+
+### FT-25: `help::1` renders the command page; `help::0` runs as if absent
+
+- **Given:** `.matrix` with a routine echoing the names of the arguments it receives
+- **When:** `pipeline.run(".matrix help::1")`, `".matrix help::true"`, `".matrix help::yes"`, then `".matrix tag::x help::0"` and `".matrix tag::x help::false"`
+- **Then:** Each true form succeeds with a page byte-identical to `.matrix.help`'s, and the routine doesn't run; each false form runs the routine, which receives `tag` and no `help`
+
+### FT-26: a help request wins over binding, but not over a named `name::??`
+
+- **Given:** `.strict` with a required Integer parameter `count` and a routine that records being called; `.matrix` as above
+- **When:** `pipeline.run(".strict help::1")`, `".strict count::abc help::1"`, and `".matrix tag::?? help::1"`
+- **Then:** The first two render `.strict`'s page with no missing-argument or coercion error, and the routine never runs; the third renders the `tag` detail page
+
+### FT-27: `help` values must be booleans; any true value among several wins
+
+- **Given:** `.matrix`
+- **When:** `pipeline.run(".matrix help::maybe")`, `".matrix help::?"`, `".matrix help::0 help::1"`, and `".matrix help::1 help::maybe"`
+- **Then:** `help::maybe` fails with `UNILANG_ARGUMENT_TYPE_MISMATCH` naming `help`; `help::?` fails the same way and appends `Did you mean 'help::??' for parameter help?`; `help::0 help::1` renders the page; `help::1 help::maybe` fails, because every value is checked before any is acted on
+
+### FT-28: `?` is shorthand for `help::1`; bare `?` mirrors the listing
+
+- **Given:** `.matrix`
+- **When:** `pipeline.run(".matrix ?")`, `".matrix count::5 ?"`, `"?"`, and `"? extra"`
+- **Then:** `.matrix ?` and `.matrix count::5 ?` render a page byte-identical to `.matrix help::1`'s; bare `?` renders the listing bare `.` renders; `? extra` fails command lookup instead of dropping `extra`
+
+### FT-29: `help` without a command path, `help::??`, typo suggestions, and pages
+
+- **Given:** A registry with `.matrix`; a second registry with `.matrix` as its default command (FR-REG-10)
+- **When:** `pipeline.run("help::1")` on each; then `".matrix help::??"`, `".matrix hlep::1"`, `".matrix help::1"`, and `".matrix bogus::??"` on the first
+- **Then:** `help::1` renders the global listing on the first registry and `.matrix`'s page on the second; `help::??` renders a detail page describing `help` as a `Boolean`; `hlep::1` fails as an unknown parameter with `Did you mean 'help'?`; neither `.matrix`'s page nor the `bogus::??` listing lists `help` among `.matrix`'s parameters
+
+### FT-30: registration rejects a parameter or alias named `help`, and only that name
+
+- **Given:** Command definitions declaring an argument named `help`; an argument `topic` with alias `help`; arguments named `helper` and `help_text`
+- **When:** Each is registered with `CommandRegistry::register_with_routine()`, and the first through `CommandRegistryBuilder::command()`
+- **Then:** The `help` argument and the `help` alias fail with `Error::Registration` naming the command and `help`; `helper` and `help_text` register
+- **Maps to:** `tests/semantic/command_validation.rs`
+
+### FT-31: build time and compile time reject the reserved name
+
+- **Given:** Build-time YAML manifests declaring an argument named `help` and an argument with alias `help`; `StaticArgumentDefinition::new( "help", … )` and `.with_aliases( &[ "help" ] )` in `const` items; a `#[command]` function with a parameter `help : bool`
+- **When:** The build script's validation runs on each manifest, and each Rust item is compiled
+- **Then:** Each manifest fails, naming the command and `help`; each `const` fails during constant evaluation; the macro fails with an error on the `help` parameter
+- **Maps to:** `tests/build/help_parameter_build_time.rs`, `tests/compile_fail/t62_static_argument_named_help.rs`, `tests/compile_fail/t63_static_argument_alias_help.rs`, and `module/unilang_meta/tests/ui/31_help_param_fails.rs`

@@ -1226,16 +1226,17 @@ impl Parser
             break;
           }
 
-          // Fix(manual-test-2026-08-20): A standalone `??` argv element is the positional
+          // Fix(manual-test-2026-08-20): A standalone `?` or `??` argv element is a positional
           // help token — never absorb it into a preceding named value.
           // Root cause: the multiword absorption loop only broke on `::`, dot-prefixed, and
           //   path-bearing tokens, so `app .cmd a::1 ??` glued into a::"1 ??" and the help
           //   request surfaced as a coercion error instead of the command help page.
-          // Pitfall: the equivalent in-process string form `.cmd a::1 ??` already yields a
-          //   separate positional `??` token; argv parsing must match, or CLI binaries and
-          //   in-process pipelines disagree on help behavior. A quoted literal (`'"??"'`)
-          //   arrives with its own inner quotes, never equals bare `??`, and still absorbs.
-          if next_arg == "??"
+          // Pitfall: the equivalent in-process string form `.cmd a::1 ?` already yields a
+          //   separate positional token; argv parsing must match, or CLI binaries and
+          //   in-process pipelines disagree on help behavior. Both spellings need the check:
+          //   `?` became a help token later than `??`. A quoted literal (`'"?"'`) arrives
+          //   with its own inner quotes, never equals a bare token, and still absorbs.
+          if next_arg == "?" || next_arg == "??"
           {
             break;
           }

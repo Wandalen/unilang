@@ -77,14 +77,14 @@ fn test_in3_no_implicit_magic_no_hidden_commands()
   );
 }
 
-/// IN-4: Consistent Help Access — `??` and `.cmd.help` produce equivalent content.
+/// IN-4: Consistent Help Access — `help::1`, `?`, `??` and `.cmd.help` produce equivalent content.
 ///
-/// Both help routes must contain the same command name and argument descriptions.
-/// Since both render through the same `unilang_help` renderer, the pages must be
+/// Every help route must contain the same command name and argument descriptions.
+/// Since all render through the same `unilang_help` renderer, the pages must be
 /// byte-identical — no information is exclusive to one route.
 // test_kind: in_spec(IN-4)  [invariant/03_governing_principles]
 #[ test ]
-fn test_in4_consistent_help_access_three_routes_equivalent()
+fn test_in4_consistent_help_access_four_routes_equivalent()
 {
   let mut registry = CommandRegistry::new();
   let greet_command = CommandDefinition::former()
@@ -148,6 +148,14 @@ fn test_in4_consistent_help_access_three_routes_equivalent()
 
   // Both routes render through the same renderer — pages must be identical
   assert_eq!( help_q, help_dot, "?? and .cmd.help must render the identical page" );
+
+  // Routes 3 and 4: the universal `help` parameter and its `?` shorthand
+  for route in [ ".greet help::1", ".greet ?" ]
+  {
+    let result = pipeline.process_command( route, ExecutionContext::default() );
+    assert!( result.success, "Route '{route}' must succeed; error: {:?}", result.error );
+    assert_eq!( &result.outputs[ 0 ].content, help_q, "{route} must render the page ?? renders" );
+  }
 }
 
 /// IN-5: Single Source of Truth — duplicate command registration is rejected.

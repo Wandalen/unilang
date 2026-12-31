@@ -1,0 +1,8 @@
+# Invalid YAML: command without an output_schema
+# Every command must declare what it returns (FR-SCHEMA-1), so build.rs must fail, naming it
+- name: ".test.no_schema"
+  namespace: ""
+  description: "Declares no output schema - should fail the build"
+  arguments: []
+  status: "stable"
+  version: "1.0.0"

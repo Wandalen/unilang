@@ -1,6 +1,7 @@
 use super::dynamic::CommandRegistry;
 use super::static_reg::StaticCommandRegistry;
 
+// BUG-136 task/unilang/bug/136_from_static_silently_drops_rejected_commands.md — `From` can't report a rejected command, so it logs and drops it; make the conversion TryFrom
 /// Conversion from StaticCommandRegistry to CommandRegistry.
 ///
 /// This enables the pattern: `Pipeline::new(static_registry.into())`

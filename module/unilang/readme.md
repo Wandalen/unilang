@@ -85,20 +85,23 @@ See [docs/parameter_syntax.md](docs/parameter_syntax.md) for the full reference.
 
 ## Getting Help
 
-A single token — `??` — covers every help surface; its position selects the scope:
+Every command accepts `help::1` without declaring it, and `?` is shorthand for it:
 
 ```bash
-??                # list all commands (same as bare .)
-.greet ??         # command help page
+.greet help::1    # command help page — the form for shells and scripts
+.greet ?          # same page (so is `.greet ??`)
 .greet name::??   # parameter detail page (aliases work too)
-.greet.help       # spelled route — identical page to `.greet ??`
+?                 # list all commands (same as bare .)
+.greet.help       # spelled route — identical page to `.greet help::1`
 .greet.help name  # spelled route to the parameter detail page
 ```
 
-A mistyped `unknown::??` lists the command's valid parameters instead of failing.
-Quoting opts out: `name::"??"` passes the literal string `??` as a value. Embedders
-can disable detection entirely with `Pipeline::with_help_detection( false )` (also
-available on `SemanticAnalyzer`); every `??` then flows through as an ordinary value.
+Help is answered before arguments are checked, so a broken or missing argument never
+hides the page, and the command never runs. A mistyped `unknown::??` lists the
+command's valid parameters instead of failing. No command can declare a parameter
+named `help`. Quoting passes a token through as data: `"?"` and `name::"??"` are
+literal values. From a shell, prefer `help::1`: bash expands an unquoted `?` or `??`
+into matching one- or two-character file names, and zsh rejects it when nothing matches.
 
 ## Documentation
 

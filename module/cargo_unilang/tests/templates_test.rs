@@ -9,6 +9,7 @@ fn test_cargo_toml_minimal()
 {
   let content = cargo_toml( "my-cli", None, None );
   assert!( content.contains( "name = \"my-cli\"" ) );
+  // BUG-133 task/cargo_unilang/bug/133_new_projects_never_compile.md — asserts the stale pin; should assert the current unilang version
   assert!( content.contains( "unilang = \"0.46\"" ) );
   assert!( content.contains( "Do NOT create build.rs" ) );
   assert!( content.contains( "license = \"MIT\"" ) );
@@ -44,6 +45,27 @@ fn test_commands_yaml_full_has_multiple_commands()
   assert!( content.contains( ".greet" ) );
   assert!( content.contains( ".echo" ) );
   assert!( content.contains( ".help" ) );
+}
+
+/// Every command in both `commands.yaml` templates declares an `output_schema` that unilang's
+/// own `OutputSchema` accepts. A manifest command without one fails the build, and a scaffolded
+/// project that doesn't build would be the first thing a new user sees.
+#[test]
+fn test_commands_yaml_templates_declare_output_schemas()
+{
+  for ( template, content ) in [ ( "minimal", commands_yaml_minimal() ), ( "full", commands_yaml_full() ) ]
+  {
+    let commands : Vec< serde_yaml_ng::Value > = serde_yaml_ng::from_str( content )
+      .unwrap_or_else( | error | panic!( "the {template} template isn't valid YAML: {error}" ) );
+    assert!( !commands.is_empty(), "the {template} template defines no commands" );
+    for command in &commands
+    {
+      let name = command[ "name" ].as_str().unwrap_or_default();
+      let schema : unilang::data::OutputSchema = serde_yaml_ng::from_value( command[ "output_schema" ].clone() )
+        .unwrap_or_else( | error | panic!( "{template} template: {name} has no valid output_schema: {error}" ) );
+      assert_eq!( schema.kind, unilang::data::Kind::String, "{template} template: {name} prints text" );
+    }
+  }
 }
 
 #[test]

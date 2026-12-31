@@ -1,3 +1,4 @@
+// BUG-127 task/unilang/bug/127_cli_builder_ok_after_module_load_failure.md — add build()/build_static() failure cases: missing path, unreadable file, bad YAML, missing output_schema
 //!
 //! Comprehensive tests for `CliBuilder` API
 //!

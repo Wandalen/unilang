@@ -17,13 +17,12 @@ pub struct Pipeline
 {
   pub( in super ) parser : Parser,
   pub( in super ) registry : CommandRegistry,
-  pub( in super ) help_detection : bool,
 }
 
 impl Pipeline
 {
   ///
-  /// Creates a new pipeline with the given command registry and help detection enabled.
+  /// Creates a new pipeline with the given command registry.
   ///
   #[ must_use ]
   pub fn new( registry : CommandRegistry ) -> Self
@@ -32,22 +31,7 @@ impl Pipeline
     {
       parser : Parser::new( UnilangParserOptions::default() ),
       registry,
-      help_detection : true,
     }
-  }
-
-  ///
-  /// Sets whether unquoted `??` tokens are intercepted as help requests
-  /// (default: `true`).
-  ///
-  /// With detection disabled, `??` reaches argument binding as an ordinary
-  /// literal value. Quoting a single value (`param::"??"`) is the per-value
-  /// opt-out that works without disabling detection globally.
-  #[ must_use ]
-  pub fn with_help_detection( mut self, help_detection : bool ) -> Self
-  {
-    self.help_detection = help_detection;
-    self
   }
 
   ///
@@ -80,6 +64,7 @@ impl Pipeline
   /// # Feature Gate
   ///
   /// Requires the `static_registry` feature to be enabled.
+  // BUG-136 task/unilang/bug/136_from_static_silently_drops_rejected_commands.md — the conversion below drops rejected commands; surface its error instead
   #[ must_use ]
   #[ cfg( feature = "static_registry" ) ]
   pub fn from_static( static_registry : crate::registry::StaticCommandRegistry ) -> Self
@@ -98,7 +83,6 @@ impl Pipeline
     {
       parser : Parser::new( parser_options ),
       registry,
-      help_detection : true,
     }
   }
 
@@ -166,8 +150,7 @@ impl Pipeline
 
     // Step 2: Semantic Analysis
     let instructions = [ instruction ];
-    let analyzer = SemanticAnalyzer::new( &instructions, &self.registry )
-      .with_help_detection( self.help_detection );
+    let analyzer = SemanticAnalyzer::new( &instructions, &self.registry );
     let verified_commands = match analyzer.analyze()
     {
       Ok( commands ) => commands,
@@ -252,8 +235,7 @@ impl Pipeline
 
     // Step 2: Semantic Analysis
     let instructions = [ instruction ];
-    let analyzer = SemanticAnalyzer::new( &instructions, &self.registry )
-      .with_help_detection( self.help_detection );
+    let analyzer = SemanticAnalyzer::new( &instructions, &self.registry );
     analyzer.analyze()?;
 
     Ok(())

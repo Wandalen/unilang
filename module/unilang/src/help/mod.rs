@@ -9,10 +9,12 @@
 //!
 //! # Help Invocation Surfaces
 //!
-//! - `??` alone — global command listing (mirror of bare `.`)
-//! - `.cmd ??` — command help page (any position, unquoted)
-//! - `.cmd param::??` — parameter detail page (unquoted; quote as `"??"` for the literal)
-//! - `.cmd.help` / `.cmd.help param` — spelled equivalents of the two above
+//! - `.cmd help::1` — command help page; every command accepts `help` (invariant 009)
+//! - `.cmd ?` / `.cmd ??` — the same page (any position, unquoted)
+//! - `?` / `??` alone — global command listing (mirror of bare `.`)
+//! - `.cmd param::??` — parameter detail page (unquoted; quote as `"??"` for the literal);
+//!   `help::??` describes `help` itself
+//! - `.cmd.help` / `.cmd.help param` — spelled equivalents of the command and parameter pages
 //!
 //! # Verbosity Levels
 //!
@@ -121,6 +123,7 @@ mod private
   {
     let mut data = HelpParamData::default();
     data.name = arg.name.clone();
+    // BUG-139 task/unilang/bug/139_kind_text_grammar_not_round_trip.md — a map with an explicit delimiter renders here as malformed text
     data.kind = arg.kind.to_string();
     data.kind_compact = compact_kind( &arg.kind );
     data.description = arg.description.clone();
@@ -197,11 +200,13 @@ mod private
     examples
   }
 
-  /// Finds a parameter by canonical name or alias.
+  /// Finds a parameter by canonical name or alias, falling back to the `help` parameter
+  /// every command accepts without declaring it.
   fn find_parameter< 'd >( command : & 'd CommandDefinition, param_name : &str ) -> Option< & 'd ArgumentDefinition >
   {
     command.arguments().iter()
       .find( | arg | arg.name == param_name || arg.aliases.iter().any( | alias | alias == param_name ) )
+      .or_else( || ( param_name == crate::data::HELP_PARAMETER ).then( super::help_parameter_definition ) )
   }
 
   /// Renders the standard help page for a command definition, honoring
@@ -220,7 +225,8 @@ mod private
 
   /// Renders the parameter detail page for one parameter, honoring display-option
   /// environment overrides. Accepts the canonical name or any alias; `None` when
-  /// the command has no such parameter.
+  /// the command has no such parameter. `help`, which every command accepts, always
+  /// has a page.
   #[ must_use ]
   pub fn parameter_help_text( command : &CommandDefinition, param_name : &str ) -> Option< String >
   {
@@ -552,6 +558,23 @@ impl< 'a > HelpGenerator< 'a >
       .join( " " )
   }
 }
+}
+
+/// The `help` parameter every command accepts without declaring it (FR-HELP-13), as its
+/// detail page (`.cmd help::??`) and its coercion errors describe it.
+pub( crate ) fn help_parameter_definition() -> &'static crate::data::ArgumentDefinition
+{
+  static DEFINITION : std::sync::OnceLock< crate::data::ArgumentDefinition > = std::sync::OnceLock::new();
+  DEFINITION.get_or_init( ||
+  {
+    crate::data::ArgumentDefinition::new( crate::data::HELP_PARAMETER, crate::data::Kind::Boolean )
+      .with_optional( Some( "false" ) )
+      .with_description
+      (
+        "Shows this command's help page instead of running it. Every command accepts help; \
+        a standalone ? or ?? is shorthand for help::1."
+      )
+  })
 }
 
 mod_interface::mod_interface!

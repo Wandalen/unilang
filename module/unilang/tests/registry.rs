@@ -28,5 +28,6 @@ mod registry {
   mod default_command;
   mod unregister;
   mod register_or_replace;
+  mod register_typed;
   mod concurrency;
 }

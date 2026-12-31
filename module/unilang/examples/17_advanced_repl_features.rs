@@ -318,10 +318,15 @@ fn run_advanced_repl( pipeline : &Pipeline ) -> Result< (), Box< dyn core::error
         session_state.add_command( input.clone() );
         session_state.session_count += 1;
 
-        // Handle auto-completion suggestions — a single trailing `?` on a partial
-        // command name. Never intercept the `??` help token: `??`, `.cmd ??`, and
-        // `name::??` must reach the pipeline so unilang renders its help pages.
-        if input.ends_with( '?' ) && !input.ends_with( "??" )
+        // Handle auto-completion suggestions — a single `?` glued to a partial command
+        // name (`fs?`). Everything else must reach the pipeline so unilang renders its
+        // help pages: a standalone `?` or `??` (`?`, `.cmd ?`, `.cmd ??`) and `name::??`.
+        let is_completion_request = input.len() > 1
+          && input.ends_with( '?' )
+          && !input.ends_with( "??" )
+          && !input.contains( char::is_whitespace )
+          && !input.contains( "::" );
+        if is_completion_request
         {
           let partial_command = input.trim_end_matches( '?' );
           suggest_completions( partial_command );
@@ -497,7 +502,6 @@ fn suggest_completions( partial_command : &str )
   
   let suggestions = match partial_command
   {
-    "" => vec![ "fs.list", "net.ping", "data.process", "help", "history", "stats" ],
     "fs" | "fs." => vec![ "fs.list" ],
     "net" | "net." => vec![ "net.ping" ],
     "data" | "data." => vec![ "data.process" ],

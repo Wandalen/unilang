@@ -1,3 +1,4 @@
+// BUG-139 task/unilang/bug/139_kind_text_grammar_not_round_trip.md — the Display -> FromStr round-trip test below covers only a single-level Enum
 //!
 //! # `Kind` Serialize/Deserialize Asymmetry Regression-Pinning Tests
 //!
