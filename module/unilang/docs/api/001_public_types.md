@@ -20,13 +20,15 @@ The public API exposes the following data structures to integrators:
 - **ArgumentAttributes**: Behavioral flags for arguments — optional, multiple, sensitive, interactive.
 - **Kind**: Data type enum for arguments — String, Integer, Float, Boolean, Path, File, Directory, Enum, Url, DateTime, Pattern, List, Map, JsonString, Object. Its flat-string grammar and serialize/deserialize asymmetry are a cross-cutting contract — see [007_kind_description_language.md](../invariant/007_kind_description_language.md).
 - **ValidationRule**: Constraint for argument validation — Min, Max, MinLength, MaxLength, Pattern, MinItems.
-- **OutputSchema**: Optional, declared description of a command's successful result shape — a `Kind` plus, for record-shaped results (`Kind::Object`) or list-of-records results (`Kind::List(Box::new(Kind::Object), _)`), a list of `OutputFieldDefinition`s describing the record (or each list item). Set via `CommandDefinition::with_output_schema()`; `None` by default.
+- **OutputSchema**: Mandatory description of a command's successful result shape — a `Kind` plus, for record-shaped results (`Kind::Object`) or list-of-records results (`Kind::List(Box::new(Kind::Object), _)`), a list of `OutputFieldDefinition`s describing the record (or each list item). Every `CommandDefinition` carries one (`output_schema()` returns `&OutputSchema`); see [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md). `From<Kind>` builds a bare-kind schema, so `.output_schema( Kind::String )` is enough for text output. `check_output()` compares an `OutputData` with the schema (FR-SCHEMA-7).
 - **OutputFieldDefinition**: One named field within a record-shaped `OutputSchema` — name, kind, description, and whether it may be absent from a given result.
+- **CommandOutput**: Trait tying a Rust type to its `OutputSchema` and to the `OutputData` it produces — implemented for `String`, `&'static str`, the integer types, `f64`, `bool`, `PathBuf`, `Vec<T: OutputValue>`, and by `#[derive( unilang_meta::CommandOutput )]` for records. Used by `#[command]` and `register_typed()` (FR-SCHEMA-6, FR-REG-14).
+- **OutputValue**: Trait for a type usable inside structured output — one record field or one list item: its `Kind`, whether it is optional, its record fields if it is a record, and its JSON form.
 - **OutputData**: Standardized result for successful command execution — content, format, and optional execution timing (auto-populated by the Interpreter).
 - **ErrorData**: Standardized error structure — typed `ErrorCode` enum and human-readable message.
 - **Value**: Runtime argument value union type matching the `Kind` enum variants.
 - **StaticCommandMap**: Opaque wrapper for compile-time optimized command maps; hides PHF implementation from downstream crates.
-- **StaticCommandDefinition**: Const-compatible command definition for static storage.
+- **StaticCommandDefinition**: Const-compatible command definition for static storage. `new( name, namespace, description, output_schema )` takes the schema; the field isn't an `Option`.
 - **StaticArgumentDefinition**: Const-compatible argument definition for static storage; converts to `ArgumentDefinition` via `From<&StaticArgumentDefinition>`.
 - **StaticArgumentAttributes**: Const-compatible version of `ArgumentAttributes` for static argument definitions.
 - **StaticKind**: Const-compatible version of `Kind` for static argument definitions.
@@ -39,9 +41,9 @@ The public API exposes the following data structures to integrators:
 
 ### Operations
 
-**Command Construction**: `CommandDefinition::former()` provides a type-state builder requiring at minimum a name and description. The `end()` method provides sensible defaults; `build()` requires all fields to be set explicitly. `CommandName`, `NamespaceType`, `VersionType`, and `CommandStatus` newtypes enforce valid states at construction time.
+**Command Construction**: `CommandDefinition::former()` provides a type-state builder requiring at minimum a name, a description, and an output schema (`.output_schema( impl Into< OutputSchema > )`). The `end()` method provides sensible defaults for the rest; `build()` requires namespace, hint, status, and version too. There is no `CommandDefinition::new()`. `CommandName`, `NamespaceType`, `VersionType`, and `CommandStatus` newtypes enforce valid states at construction time.
 
-**Command Registration**: `CommandRegistry` accepts commands via `register_with_routine()` (single command with full validation) or `register_with_auto_help()` (with automatic `.command.help` companion). `CommandRegistryBuilder` provides a fluent builder API where `build_checked()` propagates registration errors explicitly (preferred over `build()` which silently ignores errors for backward compatibility). `CommandRegistry::set_default_command()` (or the builder's `default_command()`) optionally configures a fallback command name that an empty command path carrying arguments routes to instead of failing with an unknown-parameter error; `default_command()` reports the active configuration, or `None` if unconfigured. Strictly opt-in — a registry that never calls it sees unchanged behavior (see FR-REG-10).
+**Command Registration**: `CommandRegistry` accepts commands via `register_with_routine()` (single command with full validation), `register_with_auto_help()` (with automatic `.command.help` companion), or `register_typed()`, whose routine returns a `CommandOutput` type checked against the declared schema at registration (FR-REG-14; also on `StaticCommandRegistry`). Every registration method rejects a malformed output schema (FR-SCHEMA-5). `CommandRegistryBuilder::command_with_routine( name, description, output_schema, routine )` takes the schema explicitly. `CommandRegistryBuilder` provides a fluent builder API where `build_checked()` propagates registration errors explicitly (preferred over `build()` which silently ignores errors for backward compatibility). `CommandRegistry::set_default_command()` (or the builder's `default_command()`) optionally configures a fallback command name that an empty command path carrying arguments routes to instead of failing with an unknown-parameter error; `default_command()` reports the active configuration, or `None` if unconfigured. Strictly opt-in — a registry that never calls it sees unchanged behavior (see FR-REG-10).
 
 **Pipeline Execution**: `Pipeline::process_command()` orchestrates the full Parse → SemanticAnalysis → Interpret flow. `process_batch()` executes multiple commands independently, collecting all results regardless of failures. `process_sequence()` stops on the first failure. `process_command_from_argv()` and `process_command_from_argv_simple()` accept OS argument arrays directly, preserving argument boundaries without re-quoting.
 
@@ -68,7 +70,7 @@ All API errors are returned as `unilang::Error` wrapping an `ErrorData` struct w
 ### Compatibility Guarantees
 
 - Semver: Breaking changes increment major version
-- `StaticCommandDefinition` fields are additive — new fields have defaults (no breaking change)
+- `StaticCommandDefinition` fields are additive — new fields have defaults (no breaking change) — except where a requirement makes a field mandatory: `output_schema` became a required constructor parameter in a breaking release (FR-SCHEMA-1)
 - Environment variable names are stable after v1.0
 
 ### Analyses
@@ -97,6 +99,7 @@ All API errors are returned as `unilang::Error` wrapping an `ErrorData` struct w
 | [002_argument_system.md](../feature/002_argument_system.md) | ArgumentDefinition and Kind types |
 | [003_pipeline.md](../feature/003_pipeline.md) | Pipeline operations |
 | [004_help_system.md](../feature/004_help_system.md) | HelpGenerator and help verbosity |
+| [006_web_api_modality.md](../feature/006_web_api_modality.md) | OutputSchema, CommandOutput, and the conformance check |
 
 ### Invariants
 
@@ -104,6 +107,7 @@ All API errors are returned as `unilang::Error` wrapping an `ErrorData` struct w
 |------|--------------|
 | [002_non_functional_requirements.md](../invariant/002_non_functional_requirements.md) | NFRs that govern API performance |
 | [007_kind_description_language.md](../invariant/007_kind_description_language.md) | `Kind`'s flat-string grammar and the Serialize/Deserialize asymmetry hazard |
+| [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md) | Every command declares a well-formed `OutputSchema` |
 
 ### Types
 

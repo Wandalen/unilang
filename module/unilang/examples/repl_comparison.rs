@@ -16,7 +16,7 @@
 #![ allow( clippy::collapsible_else_if ) ]
 //!
 //! ## Features Comparison
-//! 
+//!
 //! | Feature | Basic REPL | Enhanced REPL |
 //! |---------|------------|---------------|
 //! | Command execution | ✅ | ✅ |
@@ -125,6 +125,7 @@ fn setup_demo_commands(registry: &mut CommandRegistry) -> Result<(), Error> {
                 tags: vec![],
             }
         ])
+        .output_schema(Kind::String)
         .end();
 
     let demo_routine = Box::new(|cmd: unilang::semantic::VerifiedCommand, _ctx| {
@@ -169,6 +170,7 @@ fn setup_demo_commands(registry: &mut CommandRegistry) -> Result<(), Error> {
                 tags: vec![],
             }
         ])
+        .output_schema(Kind::String)
         .end();
 
     let secure_routine = Box::new(|cmd: unilang::semantic::VerifiedCommand, _ctx| {

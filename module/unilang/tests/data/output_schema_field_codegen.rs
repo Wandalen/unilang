@@ -3,10 +3,10 @@
 //!
 //! ## What This Tests
 //!
-//! That `MultiYamlAggregator::generate_static_registry_source()` emits a correct
-//! `output_schema: Some( ... )` / `output_schema: None,` line for commands loaded from YAML,
-//! including a `StaticOutputSchema` const with nested `StaticOutputFieldDefinition` entries
-//! when the schema declares record fields.
+//! That `MultiYamlAggregator::generate_static_registry_source()` emits an
+//! `output_schema: <CONST>,` line backed by a `StaticOutputSchema` const for every command
+//! loaded from YAML, with nested `StaticOutputFieldDefinition` entries when the schema
+//! declares record fields, and that YAML without a schema never reaches codegen.
 //!
 //! ## Why This Matters
 //!
@@ -18,8 +18,8 @@
 //!
 //! ## Failure Interpretation
 //!
-//! - `codegen_omits_output_schema_when_absent` fails: generator emitting `Some(...)` for a
-//!   command that declared no `output_schema:` in YAML, or omitting the field outright.
+//! - `aggregator_rejects_yaml_without_output_schema` fails: a schemaless command got past
+//!   `process_yaml_files()`, so codegen would have to invent a schema for it.
 //! - `codegen_emits_scalar_output_schema` fails: `generate_output_schema_const()` broken for
 //!   the bare-scalar case — check `src/multi_yaml/aggregator/codegen.rs`.
 //! - `codegen_emits_record_output_schema_with_fields` fails: nested field array generation
@@ -33,7 +33,7 @@ use unilang::multi_yaml::{ MultiYamlAggregator, AggregationConfig, ModuleConfig,
 use std::path::PathBuf;
 use std::collections::HashMap;
 
-fn aggregator_from_yaml( yaml : &str ) -> MultiYamlAggregator
+fn aggregator_with_yaml( yaml : &str ) -> MultiYamlAggregator
 {
   let config = AggregationConfig
   {
@@ -56,35 +56,27 @@ fn aggregator_from_yaml( yaml : &str ) -> MultiYamlAggregator
 
   let mut aggregator = MultiYamlAggregator::new( config );
   aggregator.yaml_files_mut().insert( "test_mod".to_string(), yaml.to_string() );
+  aggregator
+}
+
+fn aggregator_from_yaml( yaml : &str ) -> MultiYamlAggregator
+{
+  let mut aggregator = aggregator_with_yaml( yaml );
   aggregator.process_yaml_files().expect( "inline test YAML should parse" );
   aggregator
 }
 
 #[ test ]
-fn codegen_omits_output_schema_when_absent()
+fn aggregator_rejects_yaml_without_output_schema()
 {
   let yaml = r#"---
 - name: ".no_schema"
   namespace: ""
   description: "A command with no output_schema"
-  hint: ""
-  arguments: []
-  routine_link: null
-  status: "stable"
-  version: "1.0.0"
-  tags: []
-  aliases: []
-  permissions: []
-  idempotent: true
-  deprecation_message: ""
-  http_method_hint: ""
-  examples: []
 "#;
 
-  let source = aggregator_from_yaml( yaml ).generate_static_registry_source();
-
-  assert!( source.contains( "output_schema: None," ), "absent output_schema should generate `output_schema: None,`" );
-  assert!( !source.contains( "output_schema: Some(" ), "absent output_schema must never generate a Some(...) line" );
+  let error = aggregator_with_yaml( yaml ).process_yaml_files().expect_err( "a command with no output_schema must not load" ).to_string();
+  assert!( error.contains( ".no_schema" ) && error.contains( "output_schema" ), "error must name the command and the field, got: {error}" );
 }
 
 #[ test ]
@@ -114,7 +106,7 @@ fn codegen_emits_scalar_output_schema()
 
   let source = aggregator_from_yaml( yaml ).generate_static_registry_source();
 
-  assert!( source.contains( "output_schema: Some(" ), "declared output_schema should generate a Some(...) reference" );
+  assert!( source.contains( "output_schema: _SCALAR_SCHEMA_OUTPUT_SCHEMA," ), "declared output_schema should generate a reference to its const, got:\n{source}" );
   assert!( source.contains( "StaticOutputSchema::new( StaticKind::Integer )" ), "schema kind should translate to StaticKind::Integer" );
   assert!( source.contains( "the computed total" ), "schema description should be emitted verbatim" );
 }

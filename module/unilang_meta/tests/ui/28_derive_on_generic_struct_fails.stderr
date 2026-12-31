@@ -1,0 +1,5 @@
+error: CommandOutput can't be derived for a generic struct: its output schema must be one fixed record
+ --> tests/ui/28_derive_on_generic_struct_fails.rs:6:15
+  |
+6 | struct Wrapper< T >
+  |               ^

@@ -78,6 +78,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "filesystem".to_string(), "list".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let list_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -185,6 +186,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "metadata".to_string(), "map".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let map_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |

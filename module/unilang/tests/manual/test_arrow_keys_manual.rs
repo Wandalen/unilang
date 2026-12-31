@@ -1,6 +1,6 @@
 #![allow(clippy::all)]
 //! Test arrow key functionality with rustyline
-//! 
+//!
 //! This is a minimal test to verify arrow keys work for command history.
 //! Run with: cargo run --example `test_arrow_keys` --features `enhanced_repl`
 

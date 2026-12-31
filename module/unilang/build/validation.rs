@@ -46,6 +46,33 @@ pub fn compute_full_name( namespace : &str, name : &str ) -> String
   }
 }
 
+/// Parses and checks a command's `output_schema` (FR-SCHEMA-1, FR-SCHEMA-5).
+///
+/// Deserializes into the runtime's own `OutputSchema` (`src/data/output_schema.rs`, compiled
+/// into the build script), so a build-time schema is accepted or rejected exactly as a
+/// runtime-loaded one: absent or `null` is an error, every `kind` must parse with `Kind`'s
+/// grammar (nothing silently becomes `String`), and the fields must fit the kind
+/// (`Kind::output_fields_error`). `full_name` is used only in error messages.
+pub fn parse_output_schema( full_name : &str, schema_value : &serde_yaml_ng::Value ) -> Result< crate::output_schema::OutputSchema, String >
+{
+  if schema_value.is_null()
+  {
+    return Err( format!(
+      "Command '{full_name}' has no output_schema; every command must declare one, e.g. `output_schema: {{ kind: String }}`"
+    ));
+  }
+
+  let schema : crate::output_schema::OutputSchema = serde_yaml_ng::from_value( schema_value.clone() )
+    .map_err( | e | format!( "Command '{full_name}' has an invalid output_schema: {e}" ) )?;
+
+  let field_names : Vec< &str > = schema.fields.iter().map( | field | field.name.as_str() ).collect();
+  match schema.kind.output_fields_error( &field_names )
+  {
+    Some( problem ) => Err( format!( "Command '{full_name}' has a malformed output_schema: {problem}" ) ),
+    None => Ok( schema ),
+  }
+}
+
 /// Validates a complete command definition.
 /// This validates the FINAL `full_name` after dots are properly added.
 /// Supports both YAML formats (FR-REG-6).

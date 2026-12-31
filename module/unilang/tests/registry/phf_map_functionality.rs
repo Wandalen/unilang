@@ -6,7 +6,7 @@
 //! command registry system.
 
 use unilang::prelude::*;
-use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap, StaticArgumentDefinition, StaticKind, StaticArgumentAttributes, StaticValidationRule };
+use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap, StaticArgumentDefinition, StaticKind, StaticArgumentAttributes, StaticValidationRule, StaticOutputSchema };
 use unilang::multi_yaml::{ MultiYamlAggregator, AggregationConfig, ModuleConfig };
 use unilang::registry::StaticCommandRegistry;
 use std::collections::HashMap;
@@ -54,7 +54,9 @@ fn create_test_static_command() -> &'static StaticCommandDefinition
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    // A struct literal rather than `StaticOutputSchema::new()`: this value is returned by
+    // reference, and only constant expressions without const fn calls get promoted to 'static
+    output_schema: StaticOutputSchema { kind: StaticKind::String, fields: &[], description: "" },
   }
 }
 
@@ -81,7 +83,7 @@ const TEST_STATIC_MAP_INTERNAL: phf::Map<&'static str, &'static StaticCommandDef
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    output_schema: StaticOutputSchema::new( StaticKind::String ),
   },
   "another_command" => &StaticCommandDefinition
   {
@@ -103,7 +105,7 @@ const TEST_STATIC_MAP_INTERNAL: phf::Map<&'static str, &'static StaticCommandDef
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    output_schema: StaticOutputSchema::new( StaticKind::String ),
   },
 };
 
@@ -523,7 +525,7 @@ static COMPLEX_COMMAND: StaticCommandDefinition = StaticCommandDefinition
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    output_schema: StaticOutputSchema::new( StaticKind::String ),
   };
 
 #[test]

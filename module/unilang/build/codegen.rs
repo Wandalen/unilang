@@ -49,28 +49,18 @@ pub fn generate_static_commands( dest_path : &Path, command_definitions : &[ ser
   }
   else
   {
-    // Check if we have any commands with arguments, output schemas, or output schema fields
+    // Every command has an output schema (FR-SCHEMA-1), so StaticKind and StaticOutputSchema
+    // are always used; argument and output-field types only when some command needs them
     let has_arguments = command_definitions.iter()
       .any( | cmd | cmd[ "arguments" ].as_sequence().is_some_and( | args | !args.is_empty() ) );
-    let has_output_schema = command_definitions.iter()
-      .any( | cmd | !cmd[ "output_schema" ].is_null() );
     let has_output_fields = command_definitions.iter()
       .any( | cmd | cmd[ "output_schema" ][ "fields" ].as_sequence().is_some_and( | fields | !fields.is_empty() ) );
 
-    let mut types = vec![ "StaticCommandDefinition" ];
+    let mut types = vec![ "StaticCommandDefinition", "StaticKind", "StaticOutputSchema" ];
     if has_arguments { types.push( "StaticArgumentDefinition" ); types.push( "StaticArgumentAttributes" ); }
-    if has_arguments || has_output_schema { types.push( "StaticKind" ); }
-    if has_output_schema { types.push( "StaticOutputSchema" ); }
     if has_output_fields { types.push( "StaticOutputFieldDefinition" ); }
 
-    if types.len() == 1
-    {
-      writeln!( f, "use ::unilang::static_data::StaticCommandDefinition;" ).unwrap();
-    }
-    else
-    {
-      writeln!( f, "use ::unilang::static_data::{{{}}};", types.join( ", " ) ).unwrap();
-    }
+    writeln!( f, "use ::unilang::static_data::{{{}}};", types.join( ", " ) ).unwrap();
   }
   writeln!( f ).unwrap();
 
@@ -200,7 +190,23 @@ pub fn generate_static_commands( dest_path : &Path, command_definitions : &[ ser
       }
     }
 
-    generate_command_const( &mut f, i, cmd_value );
+    // FR-SCHEMA-1/5: parsed with the runtime's own `OutputSchema`, so a schema the runtime
+    // loader would reject fails the build instead of being silently defaulted
+    let output_schema = crate::validation::parse_output_schema( &full_name, &cmd_value[ "output_schema" ] )
+      .unwrap_or_else( | problem | panic!(
+        "\n╔══════════════════════════════════════════════════════════════════════════════╗\n\
+         ║ BUILD ERROR: Invalid output schema                                            ║\n\
+         ╟──────────────────────────────────────────────────────────────────────────────╢\n\
+         ║ {problem:<76} ║\n\
+         ╟──────────────────────────────────────────────────────────────────────────────╢\n\
+         ║ Fix: Declare what the command returns, e.g.                                   ║\n\
+         ║        output_schema:                                                         ║\n\
+         ║          kind: String                                                         ║\n\
+         ║      Record kinds (Object, List(Object)) also need `fields`.                  ║\n\
+         ╚══════════════════════════════════════════════════════════════════════════════╝\n"
+      ));
+
+    generate_command_const( &mut f, i, cmd_value, &output_schema );
   }
 
   // Generate internal PHF map as const (not pub)
@@ -246,7 +252,12 @@ pub fn generate_static_commands( dest_path : &Path, command_definitions : &[ ser
 }
 
 #[cfg(feature = "static_registry")]
-fn generate_command_const( f : &mut BufWriter< File >, index : usize, cmd_value : &serde_yaml_ng::Value )
+fn generate_command_const(
+  f : &mut BufWriter< File >,
+  index : usize,
+  cmd_value : &serde_yaml_ng::Value,
+  output_schema : &crate::output_schema::OutputSchema,
+)
 {
   let name = cmd_value[ "name" ].as_str().unwrap_or( "" );
   let namespace = cmd_value[ "namespace" ].as_str().unwrap_or( "" );
@@ -267,13 +278,8 @@ fn generate_command_const( f : &mut BufWriter< File >, index : usize, cmd_value 
   let category = cmd_value[ "category" ].as_str().unwrap_or( "" );
   // Extract show_version_in_help from YAML (defaults to true)
   let show_version_in_help = cmd_value[ "show_version_in_help" ].as_bool().unwrap_or( true );
-  // Extract output_schema from YAML (optional; absent key => None, same as the builder DSL default)
-  let output_schema_value = &cmd_value[ "output_schema" ];
-  let has_output_schema = !output_schema_value.is_null();
-  if has_output_schema
-  {
-    generate_output_schema_const( f, index, output_schema_value );
-  }
+  // output_schema arrives already parsed and checked by `validation::parse_output_schema`
+  generate_output_schema_const( f, index, output_schema );
 
   // Generate arguments array
   if let Some( arguments ) = cmd_value[ "arguments" ].as_sequence()
@@ -345,21 +351,17 @@ fn generate_command_const( f : &mut BufWriter< File >, index : usize, cmd_value 
   writeln!( f, "  category: \"{}\",", escape_string( category ) ).unwrap();
   // Include show_version_in_help field in generated PHF const
   writeln!( f, "  show_version_in_help: {show_version_in_help}," ).unwrap();
-  // output_schema: describes the shape of this command's successful result, if declared
-  if has_output_schema
-  {
-    writeln!( f, "  output_schema: Some( CMD_{index}_OUTPUT_SCHEMA )," ).unwrap();
-  }
-  else
-  {
-    writeln!( f, "  output_schema: None," ).unwrap();
-  }
+  // output_schema: describes the shape of this command's successful result (mandatory, FR-SCHEMA-1)
+  writeln!( f, "  output_schema: CMD_{index}_OUTPUT_SCHEMA," ).unwrap();
   writeln!( f, "}};" ).unwrap();
   writeln!( f ).unwrap();
 }
 
-/// Maps a flat-string `Kind` name (the same grammar `generate_argument_const` accepts) to its
-/// `StaticKind::*` token. Shared so argument kinds and output-schema kinds stay in sync.
+/// Maps an argument's flat-string `Kind` name to its `StaticKind::*` token.
+///
+/// Argument kinds only, and lenient: composite and unknown kinds (`List(...)`, `Map(...)`,
+/// `Enum(...)`, mapping-form, typos) fall back to `StaticKind::String`. Output schema kinds
+/// don't come through here — `static_kind_expr` renders their parsed `Kind` exactly.
 #[cfg(feature = "static_registry")]
 fn kind_str_to_static_kind_token( kind_str : &str ) -> &'static str
 {
@@ -380,39 +382,73 @@ fn kind_str_to_static_kind_token( kind_str : &str ) -> &'static str
   }
 }
 
+/// Renders a parsed `Kind` as a const `StaticKind` expression, recursing through `List` and
+/// `Map` item kinds, e.g. `StaticKind::List( &StaticKind::Object, None )`. Nested `&` operands
+/// are constant expressions, so rustc promotes them to `'static`.
 #[cfg(feature = "static_registry")]
-fn generate_output_schema_const( f : &mut BufWriter< File >, cmd_index : usize, schema_value : &serde_yaml_ng::Value )
+fn static_kind_expr( kind : &crate::kind::Kind ) -> String
 {
-  let kind_str = schema_value[ "kind" ].as_str().unwrap_or( "String" );
-  let description = schema_value[ "description" ].as_str().unwrap_or( "" );
-  let static_kind = kind_str_to_static_kind_token( kind_str );
+  use crate::kind::Kind;
 
-  let fields = schema_value[ "fields" ].as_sequence();
-  let has_fields = fields.is_some_and( | fields | !fields.is_empty() );
+  let delimiter = | delimiter : &Option< char > | delimiter.map_or_else( || "None".to_string(), | c | format!( "Some( {c:?} )" ) );
+  match kind
+  {
+    Kind::String => "StaticKind::String".to_string(),
+    Kind::Integer => "StaticKind::Integer".to_string(),
+    Kind::Float => "StaticKind::Float".to_string(),
+    Kind::Boolean => "StaticKind::Boolean".to_string(),
+    Kind::Path => "StaticKind::Path".to_string(),
+    Kind::File => "StaticKind::File".to_string(),
+    Kind::Directory => "StaticKind::Directory".to_string(),
+    Kind::Url => "StaticKind::Url".to_string(),
+    Kind::DateTime => "StaticKind::DateTime".to_string(),
+    Kind::Pattern => "StaticKind::Pattern".to_string(),
+    Kind::JsonString => "StaticKind::JsonString".to_string(),
+    Kind::Object => "StaticKind::Object".to_string(),
+    Kind::Enum( choices ) =>
+    {
+      let choices : Vec< String > = choices.iter().map( | choice | format!( "\"{}\"", escape_string( choice ) ) ).collect();
+      format!( "StaticKind::Enum( &[ {} ] )", choices.join( ", " ) )
+    },
+    Kind::List( item, item_delimiter ) =>
+      format!( "StaticKind::List( &{}, {} )", static_kind_expr( item ), delimiter( item_delimiter ) ),
+    Kind::Map( key, value, entry_delimiter, kv_delimiter ) => format!(
+      "StaticKind::Map( &{}, &{}, {}, {} )",
+      static_kind_expr( key ),
+      static_kind_expr( value ),
+      delimiter( entry_delimiter ),
+      delimiter( kv_delimiter ),
+    ),
+  }
+}
 
-  if has_fields
+#[cfg(feature = "static_registry")]
+fn generate_output_schema_const( f : &mut BufWriter< File >, cmd_index : usize, schema : &crate::output_schema::OutputSchema )
+{
+  let fields_expr = if schema.fields.is_empty()
+  {
+    "&[]".to_string()
+  }
+  else
   {
     writeln!( f, "const CMD_{cmd_index}_OUTPUT_FIELDS: &[StaticOutputFieldDefinition] = &[" ).unwrap();
-    for field_value in fields.unwrap()
+    for field in &schema.fields
     {
-      let field_name = field_value[ "name" ].as_str().unwrap_or( "" );
-      let field_kind = kind_str_to_static_kind_token( field_value[ "kind" ].as_str().unwrap_or( "String" ) );
-      let field_description = field_value[ "description" ].as_str().unwrap_or( "" );
-      let field_optional = field_value[ "optional" ].as_bool().unwrap_or( false );
       writeln!(
         f,
-        "  StaticOutputFieldDefinition::new( \"{}\", {field_kind} ).with_description( \"{}\" ).with_optional( {field_optional} ),",
-        escape_string( field_name ),
-        escape_string( field_description ),
+        "  StaticOutputFieldDefinition::new( \"{}\", {} ).with_description( \"{}\" ).with_optional( {} ),",
+        escape_string( &field.name ),
+        static_kind_expr( &field.kind ),
+        escape_string( &field.description ),
+        field.optional,
       ).unwrap();
     }
     writeln!( f, "];" ).unwrap();
-  }
+    format!( "CMD_{cmd_index}_OUTPUT_FIELDS" )
+  };
 
-  let fields_expr = if has_fields { format!( "CMD_{cmd_index}_OUTPUT_FIELDS" ) } else { "&[]".to_string() };
-
-  writeln!( f, "const CMD_{cmd_index}_OUTPUT_SCHEMA: StaticOutputSchema = StaticOutputSchema::new( {static_kind} )" ).unwrap();
-  writeln!( f, "  .with_description( \"{}\" )", escape_string( description ) ).unwrap();
+  writeln!( f, "const CMD_{cmd_index}_OUTPUT_SCHEMA: StaticOutputSchema = StaticOutputSchema::new( {} )", static_kind_expr( &schema.kind ) ).unwrap();
+  writeln!( f, "  .with_description( \"{}\" )", escape_string( &schema.description ) ).unwrap();
   writeln!( f, "  .with_fields( {fields_expr} );" ).unwrap();
   writeln!( f ).unwrap();
 }

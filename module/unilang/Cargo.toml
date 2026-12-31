@@ -236,6 +236,7 @@ path = "examples/assess_quality_cli.rs"
 [build-dependencies]
 # Core (always available):
 serde_yaml_ng = { workspace = true }  # Always available for build.rs (only used when static_registry enabled)
+serde = { workspace = true, features = ["derive"] }  # build.rs compiles src/data/kind.rs and output_schema.rs, which derive serde
 
 # Build-time format parsers (optional, gated by infrastructure features):
 serde_json = { workspace = true, optional = true }     # Enabled by json_parser

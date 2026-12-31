@@ -17,6 +17,8 @@ r#"# Example command definitions for your unilang CLI
 - name: ".greet"
   namespace: ""
   description: "Greet someone"
+  output_schema:
+    kind: String
   hint: "Says hello to a person"
   status: "stable"
   version: "1.0.0"
@@ -36,6 +38,8 @@ r#"# Example command definitions for your unilang CLI
 - name: ".help"
   namespace: ""
   description: "Show help information"
+  output_schema:
+    kind: String
   hint: "Display available commands"
   status: "stable"
   version: "1.0.0"
@@ -57,6 +61,8 @@ r#"# Full-featured command definitions
 - name: ".greet"
   namespace: ""
   description: "Greet someone with customization"
+  output_schema:
+    kind: String
   hint: "Says hello with options"
   status: "stable"
   version: "1.0.0"
@@ -88,6 +94,8 @@ r#"# Full-featured command definitions
 - name: ".echo"
   namespace: ""
   description: "Echo a message"
+  output_schema:
+    kind: String
   hint: "Repeat what you say"
   status: "stable"
   version: "1.0.0"
@@ -106,6 +114,8 @@ r#"# Full-featured command definitions
 - name: ".help"
   namespace: ""
   description: "Show help information"
+  output_schema:
+    kind: String
   hint: "Display available commands"
   status: "stable"
   version: "1.0.0"

@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 use std::collections::HashMap;
-use unilang::data::{ CommandDefinition, CommandName, Kind };
+use unilang::data::Kind;
 use unilang::interpreter::ExecutionContext;
 use unilang::semantic::VerifiedCommand;
 use unilang::types::Value;
@@ -19,10 +19,9 @@ fn opt_types( label : Option< String >, flag : Option< bool >, path : Option< Pa
 
 fn make_cmd( args : HashMap< String, Value > ) -> VerifiedCommand
 {
-  let cn = CommandName::new( ".opt_types" ).unwrap();
   VerifiedCommand
   {
-    definition : CommandDefinition::new( cn, ".opt_types".to_string() ),
+    definition : __unilang_register_opt_types().clone(),
     arguments  : args,
   }
 }

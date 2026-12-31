@@ -75,6 +75,7 @@ fn main()
         tags : vec![ "output".to_string(), "format".to_string() ],
       },
     ] )
+    .output_schema( Kind::String )
     .end();
 
   // Mock routine (not executed in this demo)

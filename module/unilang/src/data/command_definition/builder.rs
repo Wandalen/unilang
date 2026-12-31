@@ -22,8 +22,9 @@ pub struct NotSet;
 
 /// Type-state builder for `CommandDefinition` that enforces required fields at compile time.
 ///
-/// This builder uses the type-state pattern to ensure all 6 required fields
-/// (name, description, namespace, hint, status, version) are set before building.
+/// This builder uses the type-state pattern to ensure required fields are set before
+/// building: name, description, and output schema for `end()`; those plus namespace, hint,
+/// status, and version for `build()`.
 ///
 /// # Design Rationale
 ///
@@ -57,26 +58,30 @@ pub struct NotSet;
 /// Each type parameter (`Name`, `Description`, etc.) is either `Set` or `NotSet`:
 ///
 /// ```text
-/// CommandDefinitionBuilder<NotSet, NotSet, NotSet, NotSet, NotSet, NotSet> // Initial
-///   .name(".test") → CommandDefinitionBuilder<Set, NotSet, NotSet, NotSet, NotSet, NotSet>
-///   .description("Test") → CommandDefinitionBuilder<Set, Set, NotSet, NotSet, NotSet, NotSet>
-///   .end() // OK - only requires Name and Description to be Set
+/// CommandDefinitionBuilder<NotSet, NotSet, NotSet, NotSet, NotSet, NotSet, NotSet> // Initial
+///   .name(".test") → CommandDefinitionBuilder<Set, NotSet, NotSet, NotSet, NotSet, NotSet, NotSet>
+///   .description("Test") → CommandDefinitionBuilder<Set, Set, NotSet, NotSet, NotSet, NotSet, NotSet>
+///   .output_schema(Kind::String) → CommandDefinitionBuilder<Set, Set, NotSet, NotSet, NotSet, NotSet, Set>
+///   .end() // OK - requires Name, Description, and Schema to be Set
 /// ```
 ///
 /// The `build()` method is only available when ALL type parameters are `Set`:
 ///
 /// ```text
-/// impl CommandDefinitionBuilder<Set, Set, Set, Set, Set, Set> {
+/// impl CommandDefinitionBuilder<Set, Set, Set, Set, Set, Set, Set> {
 ///   pub fn build(self) -> CommandDefinition { ... }
 /// }
 /// ```
+///
+/// The output schema is a type-state parameter rather than an optional setter because every
+/// command must declare one (FR-SCHEMA-1): a builder without it has no `end()` or `build()`.
 ///
 /// **Trade-off:** More complex type signatures, but catches errors at compile time instead
 /// of runtime. This is a **good trade-off** for domain objects where invalid states
 /// should be impossible.
 ///
 #[ derive( Debug ) ]
-pub struct CommandDefinitionBuilder< Name, Description, Namespace, Hint, Status, Version >
+pub struct CommandDefinitionBuilder< Name, Description, Namespace, Hint, Status, Version, Schema >
 {
   pub( super ) name : Option< String >,
   pub( super ) description : Option< String >,
@@ -101,10 +106,10 @@ pub struct CommandDefinitionBuilder< Name, Description, Namespace, Hint, Status,
   pub( super ) group : String,
   pub( super ) show_version_in_help : bool,
   pub( super ) output_schema : Option< OutputSchema >,
-  _marker : PhantomData< ( Name, Description, Namespace, Hint, Status, Version ) >,
+  _marker : PhantomData< ( Name, Description, Namespace, Hint, Status, Version, Schema ) >,
 }
 
-impl Default for CommandDefinitionBuilder< NotSet, NotSet, NotSet, NotSet, NotSet, NotSet >
+impl Default for CommandDefinitionBuilder< NotSet, NotSet, NotSet, NotSet, NotSet, NotSet, NotSet >
 {
   fn default() -> Self
   {
@@ -113,7 +118,7 @@ impl Default for CommandDefinitionBuilder< NotSet, NotSet, NotSet, NotSet, NotSe
 }
 
 // Start with all required fields NotSet
-impl CommandDefinitionBuilder< NotSet, NotSet, NotSet, NotSet, NotSet, NotSet >
+impl CommandDefinitionBuilder< NotSet, NotSet, NotSet, NotSet, NotSet, NotSet, NotSet >
 {
   /// Create a new builder with all required fields unset
   pub fn new() -> Self
@@ -148,9 +153,47 @@ impl CommandDefinitionBuilder< NotSet, NotSet, NotSet, NotSet, NotSet, NotSet >
   }
 }
 
+impl< Name, Desc, Ns, Hint, Status, Version, Schema >
+  CommandDefinitionBuilder< Name, Desc, Ns, Hint, Status, Version, Schema >
+{
+  /// Moves every field into a builder with different type-state markers, so each transition
+  /// below states only the one field it sets.
+  fn retype< Name2, Desc2, Ns2, Hint2, Status2, Version2, Schema2 >( self )
+    -> CommandDefinitionBuilder< Name2, Desc2, Ns2, Hint2, Status2, Version2, Schema2 >
+  {
+    CommandDefinitionBuilder
+    {
+      name : self.name,
+      description : self.description,
+      namespace : self.namespace,
+      hint : self.hint,
+      status : self.status,
+      version : self.version,
+      arguments : self.arguments,
+      routine_link : self.routine_link,
+      tags : self.tags,
+      aliases : self.aliases,
+      permissions : self.permissions,
+      idempotent : self.idempotent,
+      deprecation_message : self.deprecation_message,
+      http_method_hint : self.http_method_hint,
+      examples : self.examples,
+      auto_help_enabled : self.auto_help_enabled,
+      category : self.category,
+      short_desc : self.short_desc,
+      hidden_from_list : self.hidden_from_list,
+      priority : self.priority,
+      group : self.group,
+      show_version_in_help : self.show_version_in_help,
+      output_schema : self.output_schema,
+      _marker : PhantomData,
+    }
+  }
+}
+
 // Method to set name (transitions Name from NotSet to Set)
-impl< Desc, Ns, Hint, Status, Version >
-  CommandDefinitionBuilder< NotSet, Desc, Ns, Hint, Status, Version >
+impl< Desc, Ns, Hint, Status, Version, Schema >
+  CommandDefinitionBuilder< NotSet, Desc, Ns, Hint, Status, Version, Schema >
 {
   /// Sets the command name (required field).
   ///
@@ -165,235 +208,128 @@ impl< Desc, Ns, Hint, Status, Version >
   ///     .name(".my_command");
   /// ```
   pub fn name( self, name : impl Into< String > )
-    -> CommandDefinitionBuilder< Set, Desc, Ns, Hint, Status, Version >
+    -> CommandDefinitionBuilder< Set, Desc, Ns, Hint, Status, Version, Schema >
   {
-    CommandDefinitionBuilder
-    {
-      name : Some( name.into() ),
-      description : self.description,
-      namespace : self.namespace,
-      hint : self.hint,
-      status : self.status,
-      version : self.version,
-      arguments : self.arguments,
-      routine_link : self.routine_link,
-      tags : self.tags,
-      aliases : self.aliases,
-      permissions : self.permissions,
-      idempotent : self.idempotent,
-      deprecation_message : self.deprecation_message,
-      http_method_hint : self.http_method_hint,
-      examples : self.examples,
-      auto_help_enabled : self.auto_help_enabled,
-      category : self.category,
-      short_desc : self.short_desc,
-      hidden_from_list : self.hidden_from_list,
-      priority : self.priority,
-      group : self.group,
-      show_version_in_help : self.show_version_in_help,
-      output_schema : self.output_schema,
-      _marker : PhantomData,
-    }
+    let mut next = self.retype();
+    next.name = Some( name.into() );
+    next
   }
 }
 
 // Method to set description (transitions Description from NotSet to Set)
-impl< Name, Ns, Hint, Status, Version >
-  CommandDefinitionBuilder< Name, NotSet, Ns, Hint, Status, Version >
+impl< Name, Ns, Hint, Status, Version, Schema >
+  CommandDefinitionBuilder< Name, NotSet, Ns, Hint, Status, Version, Schema >
 {
   /// Sets the command description (required field).
   ///
   /// This method transitions the `Description` type parameter from `NotSet` to `Set`.
   pub fn description( self, description : impl Into< String > )
-    -> CommandDefinitionBuilder< Name, Set, Ns, Hint, Status, Version >
+    -> CommandDefinitionBuilder< Name, Set, Ns, Hint, Status, Version, Schema >
   {
-    CommandDefinitionBuilder
-    {
-      name : self.name,
-      description : Some( description.into() ),
-      namespace : self.namespace,
-      hint : self.hint,
-      status : self.status,
-      version : self.version,
-      arguments : self.arguments,
-      routine_link : self.routine_link,
-      tags : self.tags,
-      aliases : self.aliases,
-      permissions : self.permissions,
-      idempotent : self.idempotent,
-      deprecation_message : self.deprecation_message,
-      http_method_hint : self.http_method_hint,
-      examples : self.examples,
-      auto_help_enabled : self.auto_help_enabled,
-      category : self.category,
-      short_desc : self.short_desc,
-      hidden_from_list : self.hidden_from_list,
-      priority : self.priority,
-      group : self.group,
-      show_version_in_help : self.show_version_in_help,
-      output_schema : self.output_schema,
-      _marker : PhantomData,
-    }
+    let mut next = self.retype();
+    next.description = Some( description.into() );
+    next
   }
 }
 
 // Method to set namespace (transitions Namespace from NotSet to Set)
-impl< Name, Desc, Hint, Status, Version >
-  CommandDefinitionBuilder< Name, Desc, NotSet, Hint, Status, Version >
+impl< Name, Desc, Hint, Status, Version, Schema >
+  CommandDefinitionBuilder< Name, Desc, NotSet, Hint, Status, Version, Schema >
 {
   /// Sets the command namespace (required field).
   ///
   /// Use empty string `""` for global namespace commands.
   pub fn namespace( self, namespace : impl Into< String > )
-    -> CommandDefinitionBuilder< Name, Desc, Set, Hint, Status, Version >
+    -> CommandDefinitionBuilder< Name, Desc, Set, Hint, Status, Version, Schema >
   {
-    CommandDefinitionBuilder
-    {
-      name : self.name,
-      description : self.description,
-      namespace : Some( namespace.into() ),
-      hint : self.hint,
-      status : self.status,
-      version : self.version,
-      arguments : self.arguments,
-      routine_link : self.routine_link,
-      tags : self.tags,
-      aliases : self.aliases,
-      permissions : self.permissions,
-      idempotent : self.idempotent,
-      deprecation_message : self.deprecation_message,
-      http_method_hint : self.http_method_hint,
-      examples : self.examples,
-      auto_help_enabled : self.auto_help_enabled,
-      category : self.category,
-      short_desc : self.short_desc,
-      hidden_from_list : self.hidden_from_list,
-      priority : self.priority,
-      group : self.group,
-      show_version_in_help : self.show_version_in_help,
-      output_schema : self.output_schema,
-      _marker : PhantomData,
-    }
+    let mut next = self.retype();
+    next.namespace = Some( namespace.into() );
+    next
   }
 }
 
 // Method to set hint (transitions Hint from NotSet to Set)
-impl< Name, Desc, Ns, Status, Version >
-  CommandDefinitionBuilder< Name, Desc, Ns, NotSet, Status, Version >
+impl< Name, Desc, Ns, Status, Version, Schema >
+  CommandDefinitionBuilder< Name, Desc, Ns, NotSet, Status, Version, Schema >
 {
   /// Sets the command hint (required field).
   ///
   /// A short hint shown in help text.
   pub fn hint( self, hint : impl Into< String > )
-    -> CommandDefinitionBuilder< Name, Desc, Ns, Set, Status, Version >
+    -> CommandDefinitionBuilder< Name, Desc, Ns, Set, Status, Version, Schema >
   {
-    CommandDefinitionBuilder
-    {
-      name : self.name,
-      description : self.description,
-      namespace : self.namespace,
-      hint : Some( hint.into() ),
-      status : self.status,
-      version : self.version,
-      arguments : self.arguments,
-      routine_link : self.routine_link,
-      tags : self.tags,
-      aliases : self.aliases,
-      permissions : self.permissions,
-      idempotent : self.idempotent,
-      deprecation_message : self.deprecation_message,
-      http_method_hint : self.http_method_hint,
-      examples : self.examples,
-      auto_help_enabled : self.auto_help_enabled,
-      category : self.category,
-      short_desc : self.short_desc,
-      hidden_from_list : self.hidden_from_list,
-      priority : self.priority,
-      group : self.group,
-      show_version_in_help : self.show_version_in_help,
-      output_schema : self.output_schema,
-      _marker : PhantomData,
-    }
+    let mut next = self.retype();
+    next.hint = Some( hint.into() );
+    next
   }
 }
 
 // Method to set status (transitions Status from NotSet to Set)
-impl< Name, Desc, Ns, Hint, Version >
-  CommandDefinitionBuilder< Name, Desc, Ns, Hint, NotSet, Version >
+impl< Name, Desc, Ns, Hint, Version, Schema >
+  CommandDefinitionBuilder< Name, Desc, Ns, Hint, NotSet, Version, Schema >
 {
   /// Sets the command status (required field).
   ///
   /// Common values: `"stable"`, `"beta"`, `"experimental"`, `"deprecated"`.
   pub fn status( self, status : impl Into< String > )
-    -> CommandDefinitionBuilder< Name, Desc, Ns, Hint, Set, Version >
+    -> CommandDefinitionBuilder< Name, Desc, Ns, Hint, Set, Version, Schema >
   {
-    CommandDefinitionBuilder
-    {
-      name : self.name,
-      description : self.description,
-      namespace : self.namespace,
-      hint : self.hint,
-      status : Some( status.into() ),
-      version : self.version,
-      arguments : self.arguments,
-      routine_link : self.routine_link,
-      tags : self.tags,
-      aliases : self.aliases,
-      permissions : self.permissions,
-      idempotent : self.idempotent,
-      deprecation_message : self.deprecation_message,
-      http_method_hint : self.http_method_hint,
-      examples : self.examples,
-      auto_help_enabled : self.auto_help_enabled,
-      category : self.category,
-      short_desc : self.short_desc,
-      hidden_from_list : self.hidden_from_list,
-      priority : self.priority,
-      group : self.group,
-      show_version_in_help : self.show_version_in_help,
-      output_schema : self.output_schema,
-      _marker : PhantomData,
-    }
+    let mut next = self.retype();
+    next.status = Some( status.into() );
+    next
   }
 }
 
 // Method to set version (transitions Version from NotSet to Set)
-impl< Name, Desc, Ns, Hint, Status >
-  CommandDefinitionBuilder< Name, Desc, Ns, Hint, Status, NotSet >
+impl< Name, Desc, Ns, Hint, Status, Schema >
+  CommandDefinitionBuilder< Name, Desc, Ns, Hint, Status, NotSet, Schema >
 {
   /// Sets the command version (required field).
   ///
   /// Typically follows semantic versioning (e.g., `"1.0.0"`).
   pub fn version( self, version : impl Into< String > )
-    -> CommandDefinitionBuilder< Name, Desc, Ns, Hint, Status, Set >
+    -> CommandDefinitionBuilder< Name, Desc, Ns, Hint, Status, Set, Schema >
   {
-    CommandDefinitionBuilder
-    {
-      name : self.name,
-      description : self.description,
-      namespace : self.namespace,
-      hint : self.hint,
-      status : self.status,
-      version : Some( version.into() ),
-      arguments : self.arguments,
-      routine_link : self.routine_link,
-      tags : self.tags,
-      aliases : self.aliases,
-      permissions : self.permissions,
-      idempotent : self.idempotent,
-      deprecation_message : self.deprecation_message,
-      http_method_hint : self.http_method_hint,
-      examples : self.examples,
-      auto_help_enabled : self.auto_help_enabled,
-      category : self.category,
-      short_desc : self.short_desc,
-      hidden_from_list : self.hidden_from_list,
-      priority : self.priority,
-      group : self.group,
-      show_version_in_help : self.show_version_in_help,
-      output_schema : self.output_schema,
-      _marker : PhantomData,
-    }
+    let mut next = self.retype();
+    next.version = Some( version.into() );
+    next
   }
 }
 
+// Method to set the output schema (transitions Schema from NotSet to Set)
+impl< Name, Desc, Ns, Hint, Status, Version >
+  CommandDefinitionBuilder< Name, Desc, Ns, Hint, Status, Version, NotSet >
+{
+  /// Sets the output schema (required field, FR-SCHEMA-1).
+  ///
+  /// Takes anything convertible into `OutputSchema`, so a bare `Kind` works for a plain
+  /// result. Neither `end()` nor `build()` exists until this is called.
+  ///
+  /// # Examples
+  /// ```
+  /// use unilang::data::{ CommandDefinition, Kind, OutputFieldDefinition, OutputSchema };
+  ///
+  /// let greet = CommandDefinition::former()
+  ///   .name( ".greet" )
+  ///   .description( "Greets the user" )
+  ///   .output_schema( Kind::String )
+  ///   .end();
+  /// assert_eq!( greet.output_schema().kind, Kind::String );
+  ///
+  /// let status = CommandDefinition::former()
+  ///   .name( ".status" )
+  ///   .description( "Reports service status" )
+  ///   .output_schema( OutputSchema::new( Kind::Object ).with_fields( vec![
+  ///     OutputFieldDefinition::new( "healthy", Kind::Boolean ),
+  ///   ]))
+  ///   .end();
+  /// assert_eq!( status.output_schema().fields.len(), 1 );
+  /// ```
+  pub fn output_schema( self, output_schema : impl Into< OutputSchema > )
+    -> CommandDefinitionBuilder< Name, Desc, Ns, Hint, Status, Version, Set >
+  {
+    let mut next = self.retype();
+    next.output_schema = Some( output_schema.into() );
+    next
+  }
+}

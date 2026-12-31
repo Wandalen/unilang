@@ -21,7 +21,7 @@ use super::*;
   {
     fn from( static_cmd : &'static StaticCommandDefinition ) -> Self
     {
-      use crate::data::{ CommandName, CommandStatus, VersionType };
+      use crate::data::{ CommandStatus, OutputSchema, VersionType };
 
       // Destructure all fields so the compiler errors if StaticCommandDefinition gains a new field
       // without this conversion being updated — prevents the silent field-loss bug pattern.
@@ -48,7 +48,7 @@ use super::*;
         output_schema,
       } = static_cmd;
 
-      let output_schema = output_schema.map( | schema | ( &schema ).into() );
+      let output_schema : OutputSchema = ( &output_schema ).into();
 
       let cmd_status = if deprecation_message.is_empty()
       {
@@ -65,10 +65,12 @@ use super::*;
         }
       };
 
-      let cmd = crate::data::CommandDefinition::new(
-        CommandName::new( name ).expect( "valid static command name" ),
-        description.to_string(),
-      )
+      // Every field the builder defaults is overridden below, so `end()`'s defaults never leak.
+      crate::data::CommandDefinition::former()
+      .name( name )
+      .description( description )
+      .output_schema( output_schema )
+      .end()
       .with_namespace( namespace.to_string() )
       .with_hint( hint )
       .with_arguments( arguments.iter().map( core::convert::Into::into ).collect() )
@@ -88,16 +90,7 @@ use super::*;
       .with_hidden_from_list( false )
       .with_priority( 0 )
       .with_group( "" )
-      .with_show_version_in_help( show_version_in_help );
-
-      if let Some( schema ) = output_schema
-      {
-        cmd.with_output_schema( schema )
-      }
-      else
-      {
-        cmd
-      }
+      .with_show_version_in_help( show_version_in_help )
     }
   }
 

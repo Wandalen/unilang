@@ -47,6 +47,7 @@ fn main() -> Result<(), unilang::Error> {
         .status( "stable" )
         .version( "1.0.0" )
         .idempotent( true )
+        .output_schema( Kind::String )
         .end();
     
     let add_routine = Box::new(|cmd: VerifiedCommand, _ctx: ExecutionContext| {

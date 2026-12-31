@@ -64,6 +64,8 @@ fn test_yaml_single_file_yml_extension()
 - name: "yml_test"
   namespace: ".test"
   description: "Command with .yml extension"
+  output_schema:
+    kind: String
   arguments: []
   status: "stable"
   version: "1.0.0"

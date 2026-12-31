@@ -57,7 +57,7 @@ fn test_auto_help_enabled_conversion_preserves_true()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : unilang::data::CommandDefinition = ( &STATIC_CMD_WITH_HELP ).into();
@@ -106,7 +106,7 @@ fn test_auto_help_enabled_conversion_preserves_false()
     auto_help_enabled : false,
     category : "",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : unilang::data::CommandDefinition = ( &STATIC_HELP_CMD ).into();
@@ -132,10 +132,14 @@ fn test_auto_help_enabled_conversion_preserves_false()
 #[ test ]
 fn test_existing_conversion_test_includes_auto_help()
 {
-  use unilang::data::CommandName;
+  use unilang::data::{ CommandName, Kind };
 
   let name = CommandName::new( ".test" ).expect( "valid command name" );
-  let cmd = unilang::data::CommandDefinition::new( name, "Test command".to_string() )
+  let cmd = unilang::data::CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Test command" )
+    .output_schema( Kind::String )
+    .end()
     .with_auto_help( true );
 
   assert!( cmd.auto_help_enabled(), "CommandDefinition should support auto_help_enabled via with_auto_help" );

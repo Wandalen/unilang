@@ -33,6 +33,7 @@ use unilang::static_data::
   StaticValidationRule,
 };
 use unilang::data::CommandDefinition;
+use unilang::static_data::StaticOutputSchema;
 
 // ============================================================================
 // CC1: Command Creation Tests
@@ -48,6 +49,7 @@ fn test_cc1_1_basic_const_command_creation()
     ".greet",
     "",
     "Greets the user",
+    StaticOutputSchema::new( StaticKind::String ),
   );
 
   assert_eq!( CMD.name, ".greet" );
@@ -74,6 +76,7 @@ fn test_cc1_2_command_with_all_fields()
     ".greet",
     ".social",
     "Greets the user",
+    StaticOutputSchema::new( StaticKind::String ),
   )
   .with_hint( "Say hello to someone" )
   .with_status( "stable" )
@@ -109,6 +112,7 @@ fn test_cc1_3_fluent_builder_api()
     ".test",
     "",
     "Test command",
+    StaticOutputSchema::new( StaticKind::String ),
   )
   .with_hint( "Hint 1" )
   .with_status( "experimental" )
@@ -287,6 +291,7 @@ fn test_cc4_1_static_to_dynamic_command_conversion()
     ".convert_test",
     ".test",
     "Test conversion",
+    StaticOutputSchema::new( StaticKind::String ),
   )
   .with_hint( "Conversion test hint" )
   .with_version( "3.0.0" );
@@ -358,12 +363,14 @@ fn test_cc5_1_const_evaluation_works()
     ".test1",
     "",
     "Test 1",
+    StaticOutputSchema::new( StaticKind::String ),
   );
 
   const _CMD2 : StaticCommandDefinition = StaticCommandDefinition::new(
     ".test2",
     ".namespace",
     "Test 2",
+    StaticOutputSchema::new( StaticKind::String ),
   ).with_version( "1.2.3" );
 
   const _ARG : StaticArgumentDefinition = StaticArgumentDefinition::new(
@@ -394,6 +401,7 @@ fn test_cc5_2_can_be_used_in_const_context()
     ".multi_arg",
     "",
     "Command with multiple arguments",
+    StaticOutputSchema::new( StaticKind::String ),
   )
   .with_arguments( ARGS );
 

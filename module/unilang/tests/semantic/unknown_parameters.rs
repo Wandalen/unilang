@@ -37,6 +37,7 @@ fn create_test_command() -> CommandDefinition
         .description( "Dry run flag" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -154,6 +155,7 @@ fn test_no_params_command_rejects_any_named()
     .name( ".simple" )
     .description( "Command with no parameters" )
     .arguments( vec![] )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();

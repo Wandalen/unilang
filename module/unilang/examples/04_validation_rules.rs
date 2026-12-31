@@ -315,6 +315,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "web".to_string(), "security".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   // The validation routine is executed ONLY if all validation rules pass.

@@ -29,8 +29,7 @@ impl VerifiedCommand
   /// # use std::collections::HashMap;
   /// # let mut args = HashMap::new();
   /// # args.insert("name".to_string(), Value::String("Alice".to_string()));
-  /// # let cmd_name = CommandName::new(".test").unwrap();
-  /// # let definition = CommandDefinition::new(cmd_name, "Test".to_string());
+  /// # let definition = CommandDefinition::former().name(".test").description("Test").output_schema(Kind::String).end();
   /// # let cmd = VerifiedCommand { definition, arguments: args };
   /// let name = cmd.get_string("name").unwrap_or("World");
   /// assert_eq!(name, "Alice");
@@ -54,8 +53,7 @@ impl VerifiedCommand
   /// # use std::collections::HashMap;
   /// # let mut args = HashMap::new();
   /// # args.insert("name".to_string(), Value::String("Alice".to_string()));
-  /// # let cmd_name = CommandName::new(".test").unwrap();
-  /// # let definition = CommandDefinition::new(cmd_name, "Test".to_string());
+  /// # let definition = CommandDefinition::former().name(".test").description("Test").output_schema(Kind::String).end();
   /// # let cmd = VerifiedCommand { definition, arguments: args };
   /// let name = cmd.require_string("name")?;
   /// assert_eq!(name, "Alice");
@@ -82,8 +80,7 @@ impl VerifiedCommand
   /// # use std::collections::HashMap;
   /// # let mut args = HashMap::new();
   /// # args.insert("name".to_string(), Value::String("  Alice  ".to_string()));
-  /// # let cmd_name = CommandName::new(".test").unwrap();
-  /// # let definition = CommandDefinition::new(cmd_name, "Test".to_string());
+  /// # let definition = CommandDefinition::former().name(".test").description("Test").output_schema(Kind::String).end();
   /// # let cmd = VerifiedCommand { definition, arguments: args };
   /// let name = cmd.get_string_normalized("name");
   /// assert_eq!(name, Some("Alice"));
@@ -109,8 +106,7 @@ impl VerifiedCommand
   /// # use std::collections::HashMap;
   /// # let mut args = HashMap::new();
   /// # args.insert("name".to_string(), Value::String("  Alice  ".to_string()));
-  /// # let cmd_name = CommandName::new(".test").unwrap();
-  /// # let definition = CommandDefinition::new(cmd_name, "Test".to_string());
+  /// # let definition = CommandDefinition::former().name(".test").description("Test").output_schema(Kind::String).end();
   /// # let cmd = VerifiedCommand { definition, arguments: args };
   /// let name = cmd.require_string_normalized("name")?;
   /// assert_eq!(name, "Alice");

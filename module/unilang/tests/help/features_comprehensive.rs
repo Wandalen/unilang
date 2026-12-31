@@ -15,7 +15,7 @@
 #![ allow( clippy::bool_assert_comparison ) ]
 #![ allow( clippy::doc_markdown ) ]
 
-use unilang::data::CommandDefinition;
+use unilang::data::{ CommandDefinition, Kind };
 use unilang::registry::CommandRegistry;
 use unilang::help::HelpGenerator;
 
@@ -32,6 +32,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .category( "repository_management" )
     .priority( 1 )
     .auto_help_enabled( false )  // Disable auto-help (manual .add.help below)
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .add command" );
 
@@ -42,6 +43,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .category( "repository_management" )
     .priority( 2 )
     .auto_help_enabled( false )  // Disable auto-help (manual .clone.help below)
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .clone command" );
 
@@ -51,6 +53,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .short_desc( "List repositories" )
     .category( "repository_management" )
     .priority( 3 )
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .list command" );
 
@@ -61,6 +64,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .short_desc( "Detailed git status" )
     .category( "git_operations" )
     .priority( 1 )
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .git.status command" );
 
@@ -70,6 +74,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .short_desc( "Quick status" )
     .category( "git_operations" )
     .priority( 2 )
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .status command" );
 
@@ -79,6 +84,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .short_desc( "Pull changes" )
     .category( "git_operations" )
     .priority( 3 )
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .pull command" );
 
@@ -89,6 +95,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .short_desc( "Remove config + files" )
     .category( "removal_operations" )
     .priority( 1 )
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .remove.both command" );
 
@@ -98,6 +105,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .short_desc( "Delete files only" )
     .category( "removal_operations" )
     .priority( 2 )
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .remove.local command" );
 
@@ -107,6 +115,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .short_desc( "Remove from config" )
     .category( "removal_operations" )
     .priority( 3 )
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .remove.registry command" );
 
@@ -116,6 +125,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .short_desc( "Clean missing" )
     .category( "removal_operations" )
     .priority( 4 )
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .remove.missing command" );
 
@@ -125,6 +135,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .description( "Show detailed help for .add" )
     .short_desc( "Help for .add" )
     .hidden_from_list( true )  // ← Should be hidden!
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .add.help command" );
 
@@ -133,6 +144,7 @@ fn create_task084_test_registry() -> CommandRegistry
     .description( "Show detailed help for .clone" )
     .short_desc( "Help for .clone" )
     .hidden_from_list( true )  // ← Should be hidden!
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register .clone.help command" );
 
@@ -283,6 +295,7 @@ fn test_task084_all_yaml_fields_exist()
     .hidden_from_list( true )           // ✅ Field 3
     .priority( 5 )                      // ✅ Field 4
     .group( "test_group" )              // ✅ Field 5
+    .output_schema( Kind::String )
     .end();
 
   assert_eq!( cmd.name().to_string(), ".test" );

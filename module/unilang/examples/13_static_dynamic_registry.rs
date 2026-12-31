@@ -5,7 +5,7 @@
 
 use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, Kind, OutputData };
 use unilang::registry::CommandRegistry;
-use unilang::static_data::{ StaticArgumentDefinition, StaticArgumentAttributes, StaticCommandDefinition, StaticKind };
+use unilang::static_data::{ StaticArgumentDefinition, StaticArgumentAttributes, StaticCommandDefinition, StaticKind, StaticOutputSchema };
 
 #[allow(clippy::too_many_lines)]
 fn main() -> Result< (), unilang::error::Error >
@@ -59,7 +59,7 @@ fn main() -> Result< (), unilang::error::Error >
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    output_schema: StaticOutputSchema::new( StaticKind::String ),
   };
 
   println!( "📋 Static Command Definition:" );
@@ -118,6 +118,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "format".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let dynamic_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |

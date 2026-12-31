@@ -17,6 +17,8 @@
   deprecation_message: ""
   http_method_hint: "GET"
   examples: []
+  output_schema:
+    kind: String
 
 - name: ".help"
   namespace: ""
@@ -34,6 +36,8 @@
   deprecation_message: ""
   http_method_hint: "GET"
   examples: []
+  output_schema:
+    kind: String
 
 - name: ".status"
   namespace: ".system"
@@ -50,6 +54,8 @@
   deprecation_message: ""
   http_method_hint: "GET"
   examples: []
+  output_schema:
+    kind: String
 
 - name: ".info"
   namespace: ".system"
@@ -66,6 +72,8 @@
   deprecation_message: ""
   http_method_hint: "GET"
   examples: []
+  output_schema:
+    kind: String
 
 - name: ".stats"
   namespace: ".performance"
@@ -82,6 +90,8 @@
   deprecation_message: ""
   http_method_hint: "GET"
   examples: []
+  output_schema:
+    kind: String
 
 - name: ".search"
   namespace: ".test"
@@ -128,3 +138,5 @@
   examples:
     - ".test.search query::\"rust programming\""
     - ".test.search query::\"llm rust\" title::\"Tutorial\""
+  output_schema:
+    kind: String

@@ -78,6 +78,7 @@ fn create_command_with_parameter(
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
 }
 

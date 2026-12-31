@@ -54,7 +54,7 @@ use unilang::static_data::*;
 #[ test ]
 fn default_category_is_empty_string()
 {
-  let cmd = StaticCommandDefinition::new( ".test", "", "Test command" );
+  let cmd = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) );
   assert_eq!( cmd.category, "" );
 }
 
@@ -68,7 +68,7 @@ fn default_category_is_empty_string()
 #[ test ]
 fn with_category_sets_value()
 {
-  let cmd = StaticCommandDefinition::new( ".test", "", "Test command" )
+  let cmd = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) )
     .with_category( "git_operations" );
 
   assert_eq!( cmd.category, "git_operations" );
@@ -84,7 +84,7 @@ fn with_category_sets_value()
 #[ test ]
 fn with_category_is_chainable()
 {
-  let cmd = StaticCommandDefinition::new( ".test", "", "Test command" )
+  let cmd = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) )
     .with_category( "utilities" )
     .with_status( "experimental" )
     .with_version( "2.0.0" );
@@ -104,7 +104,7 @@ fn with_category_is_chainable()
 #[ test ]
 fn with_category_multiple_calls_last_wins()
 {
-  let cmd = StaticCommandDefinition::new( ".test", "", "Test command" )
+  let cmd = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) )
     .with_category( "first_category" )
     .with_category( "second_category" )
     .with_category( "final_category" );
@@ -122,7 +122,7 @@ fn with_category_multiple_calls_last_wins()
 #[ test ]
 fn category_field_is_const_fn_compatible()
 {
-  const CMD : StaticCommandDefinition = StaticCommandDefinition::new( ".test", "", "Test command" )
+  const CMD : StaticCommandDefinition = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) )
     .with_category( "const_category" );
 
   assert_eq!( CMD.category, "const_category" );
@@ -138,7 +138,7 @@ fn category_field_is_const_fn_compatible()
 #[ test ]
 fn empty_category_string_allowed()
 {
-  let cmd = StaticCommandDefinition::new( ".test", "", "Test command" )
+  let cmd = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) )
     .with_category( "" );
 
   assert_eq!( cmd.category, "" );
@@ -154,7 +154,7 @@ fn empty_category_string_allowed()
 #[ test ]
 fn category_with_spaces_allowed()
 {
-  let cmd = StaticCommandDefinition::new( ".test", "", "Test command" )
+  let cmd = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) )
     .with_category( "My Category" );
 
   assert_eq!( cmd.category, "My Category" );
@@ -170,7 +170,7 @@ fn category_with_spaces_allowed()
 #[ test ]
 fn category_preserves_exact_value()
 {
-  let cmd = StaticCommandDefinition::new( ".test", "", "Test command" )
+  let cmd = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) )
     .with_category( "  MiXeD_CaSe_WiTh_SpAcEs  " );
 
   assert_eq!( cmd.category, "  MiXeD_CaSe_WiTh_SpAcEs  " );
@@ -186,7 +186,7 @@ fn category_preserves_exact_value()
 #[ test ]
 fn category_field_accessible_directly()
 {
-  let cmd = StaticCommandDefinition::new( ".test", "", "Test command" )
+  let cmd = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) )
     .with_category( "test_category" );
 
   let category : &str = cmd.category;
@@ -203,7 +203,7 @@ fn category_field_accessible_directly()
 #[ test ]
 fn struct_with_all_fields_including_category()
 {
-  let cmd = StaticCommandDefinition::new( ".test", "namespace", "Test command" )
+  let cmd = StaticCommandDefinition::new( ".test", "namespace", "Test command", StaticOutputSchema::new( StaticKind::String ) )
     .with_hint( "test hint" )
     .with_arguments( &[] )
     .with_routine_link( "routine" )

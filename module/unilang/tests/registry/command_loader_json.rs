@@ -49,6 +49,7 @@ fn test_load_from_json_str_simple_command()
    {
     "name": ".hello_json",
     "description": "Says hello from JSON",
+    "output_schema": { "kind": "String" },
     "arguments": [],
     "routine_link": "dummy_hello_json_routine",
     "namespace": ".system",
@@ -95,6 +96,7 @@ fn test_load_from_json_str_all_scalar_types()
    {
     "name": ".scalar_command_json",
     "description": "Command with scalar arguments from JSON",
+    "output_schema": { "kind": "String" },
     "arguments": [
      { "name": "arg_string", "description": "A string argument", "kind": "String", "attributes": { "optional": false, "multiple": false, "interactive": false, "sensitive": false }, "validation_rules": [], "hint": "String hint", "aliases": [], "tags": [] },
      { "name": "arg_integer", "description": "An integer argument", "kind": "Integer", "attributes": { "optional": false, "multiple": false, "is_default_arg": false, "interactive": false, "sensitive": false }, "validation_rules": [], "hint": "Integer hint", "default_value": null, "aliases": [], "tags": [] },
@@ -171,6 +173,7 @@ fn test_load_from_json_str_collection_types()
    {
     "name": ".collection_command_json",
     "description": "Command with collection arguments from JSON",
+    "output_schema": { "kind": "String" },
     "arguments": [
      { "name": "arg_list_string", "description": "A list of strings", "kind": "List(String)", "attributes": { "optional": false, "multiple": false, "is_default_arg": false, "interactive": false, "sensitive": false }, "validation_rules": [], "hint": "List string hint", "default_value": null, "aliases": [], "tags": [] },
      { "name": "arg_list_integer_custom_delimiter", "description": "A list of integers with custom delimiter", "kind": "List(Integer,;)", "attributes": { "optional": false, "multiple": false, "is_default_arg": false, "interactive": false, "sensitive": false }, "validation_rules": [], "hint": "List integer hint", "default_value": null, "aliases": [], "tags": [] },
@@ -236,6 +239,7 @@ fn test_load_from_json_str_complex_types_and_attributes()
    {
     "name": ".complex_command_json",
     "description": "Command with complex types and attributes from JSON",
+    "output_schema": { "kind": "String" },
     "arguments": [
      { "name": "arg_json_string", "description": "A JSON string argument", "kind": "JsonString", "attributes": { "optional": false, "multiple": false, "is_default_arg": false, "interactive": false, "sensitive": false }, "validation_rules": [], "hint": "Json string hint", "default_value": null, "aliases": [], "tags": [] },
      { "name": "arg_object", "description": "An object argument", "kind": "Object", "attributes": { "optional": false, "multiple": false, "is_default_arg": false, "interactive": false, "sensitive": false }, "validation_rules": [], "hint": "Object hint", "default_value": null, "aliases": [], "tags": [] },
@@ -301,6 +305,7 @@ fn test_load_from_json_str_multiple_commands()
    {
     "name": ".command1_json",
     "description": "First command from JSON",
+    "output_schema": { "kind": "String" },
     "arguments": [],
     "namespace": ".group1",
     "hint": "Command 1 hint",
@@ -318,6 +323,7 @@ fn test_load_from_json_str_multiple_commands()
    {
     "name": ".command2_json",
     "description": "Second command from JSON",
+    "output_schema": { "kind": "String" },
     "arguments": [],
     "namespace": ".group1",
     "hint": "Command 2 hint",

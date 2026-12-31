@@ -143,13 +143,14 @@ impl CommandRegistry
   ///
   /// # Examples
   /// ```rust
-  /// use unilang::{registry::CommandRegistry, data::{CommandDefinition, OutputData}};
+  /// use unilang::{registry::CommandRegistry, data::{CommandDefinition, Kind, OutputData}};
   ///
   /// # fn example() -> Result<(), unilang::Error> {
   /// let mut registry = CommandRegistry::new();
   /// let cmd = CommandDefinition::former()
   ///     .name(".example")
   ///     .description("Example command".to_string())
+  ///     .output_schema(Kind::String)
   ///     .end()
   ///     .with_auto_help(true);
   ///
@@ -212,12 +213,13 @@ impl CommandRegistry
   /// registry construction and cannot be disabled or bypassed.
   pub( super ) fn register_mandatory_global_help_command( &mut self )
   {
-    use crate::data::{ CommandName, CommandStatus, VersionType };
+    use crate::data::{ CommandStatus, Kind, VersionType };
 
-    let global_help_command = CommandDefinition::new(
-      CommandName::new( ".help" ).expect( "valid help command name" ),
-      "Display help information for all available commands".to_string(),
-    )
+    let global_help_command = CommandDefinition::former()
+    .name( ".help" )
+    .description( "Display help information for all available commands" )
+    .output_schema( Kind::String ) // Help output is plain text
+    .end()
     .with_namespace( String::new() )
     .with_hint( "Global help system" )
     .with_status( CommandStatus::Active )

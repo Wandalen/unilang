@@ -85,6 +85,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "input".to_string() ],
     }
   ])
+  .output_schema( Kind::String )
   .end();
 
   // Step 3: Define the Execution Logic

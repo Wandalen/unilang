@@ -3,6 +3,7 @@
     "name": "multi_json_c",
     "namespace": ".multitest",
     "description": "First JSON command in multi-file setup",
+    "output_schema": { "kind": "String" },
     "arguments": [],
     "status": "stable",
     "version": "1.0.0",

@@ -5,6 +5,7 @@ fn main()
   let cmd = unilang::data::CommandDefinition::former()
   .name( ".test" )
   .description( String::from( "test" ) )
+  .output_schema( unilang::data::Kind::String )
   .end();
   let _ = cmd.description;
 }

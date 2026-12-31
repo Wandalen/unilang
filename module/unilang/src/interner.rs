@@ -115,7 +115,7 @@ mod private
     }
 
     /// Optimized command name construction and caching.
-    /// 
+    ///
     /// Constructs command names in the format ".command.subcommand" directly
     /// without intermediate string allocations when possible.
     #[allow(clippy::missing_panics_doc)]
@@ -187,7 +187,7 @@ mod private
   }
 
   /// Global singleton interner for use throughout the application.
-  /// 
+  ///
   /// Using a global instance reduces the need to thread the interner through
   /// all APIs while maintaining the performance benefits.
   static GLOBAL_INTERNER : std::sync::OnceLock< StringInterner > = std::sync::OnceLock::new();

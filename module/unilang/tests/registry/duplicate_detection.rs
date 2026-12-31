@@ -35,7 +35,7 @@
 //! - Second registration silently overwrites first
 
 
-use unilang::data::{ CommandDefinition, OutputData };
+use unilang::data::{ CommandDefinition, OutputData, Kind };
 use unilang::registry::CommandRegistry;
 use unilang::interpreter::ExecutionContext;
 use unilang::semantic::VerifiedCommand;
@@ -47,6 +47,7 @@ fn create_test_command( name : &str, description : &str ) -> CommandDefinition
     .name( name )
     .description( description )
     .hint( format!( "Hint for {name}" ) )
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -281,11 +282,11 @@ fn test_ft22_builder_build_silent_vs_build_checked_propagates()
 
   // .build() ignores the duplicate registration error silently
   let registry = CommandRegistry::builder()
-    .command_with_routine( ".dup_builder", "First implementation", | _cmd, _ctx |
+    .command_with_routine( ".dup_builder", "First implementation", Kind::String, | _cmd, _ctx |
     {
       Ok( unilang::data::OutputData::new( "first", "text" ) )
     })
-    .command_with_routine( ".dup_builder", "Second implementation", | _cmd, _ctx |
+    .command_with_routine( ".dup_builder", "Second implementation", Kind::String, | _cmd, _ctx |
     {
       Ok( unilang::data::OutputData::new( "second", "text" ) )
     })
@@ -300,11 +301,11 @@ fn test_ft22_builder_build_silent_vs_build_checked_propagates()
 
   // .build_checked() propagates the duplicate registration error
   let checked_result = CommandRegistry::builder()
-    .command_with_routine( ".dup_builder", "First implementation", | _cmd, _ctx |
+    .command_with_routine( ".dup_builder", "First implementation", Kind::String, | _cmd, _ctx |
     {
       Ok( unilang::data::OutputData::new( "first", "text" ) )
     })
-    .command_with_routine( ".dup_builder", "Second implementation", | _cmd, _ctx |
+    .command_with_routine( ".dup_builder", "Second implementation", Kind::String, | _cmd, _ctx |
     {
       Ok( unilang::data::OutputData::new( "second", "text" ) )
     })

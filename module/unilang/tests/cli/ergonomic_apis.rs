@@ -50,6 +50,7 @@ fn test_cli_builder_static_modules()
   let cmd = CommandDefinition::former()
     .name( ".test" )
     .description( "Test command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let builder = CliBuilder::new()
@@ -64,6 +65,7 @@ fn test_cli_builder_static_modules_with_prefix()
   let cmd = CommandDefinition::former()
     .name( ".test" )
     .description( "Test command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let builder = CliBuilder::new()
@@ -96,6 +98,7 @@ fn test_cli_builder_conditional_modules()
   let cmd = CommandDefinition::former()
     .name( ".conditional" )
     .description( "Conditional command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let builder = CliBuilder::new()
@@ -125,6 +128,7 @@ fn test_cli_builder_build_static_only()
   let cmd = CommandDefinition::former()
     .name( ".version" )
     .description( "Show version".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let registry = CliBuilder::new()
@@ -148,6 +152,7 @@ fn test_cli_builder_build_with_prefix()
   let cmd = CommandDefinition::former()
     .name( ".version" )
     .description( "Show version".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let registry = CliBuilder::new()
@@ -179,6 +184,7 @@ fn test_cli_builder_auto_mode_detection()
   let cmd = CommandDefinition::former()
     .name( ".test" )
     .description( "Test command" )
+    .output_schema( Kind::String )
     .end();
   let builder = CliBuilder::new()
     .mode( AggregationMode::Auto )
@@ -199,6 +205,7 @@ fn test_cli_builder_auto_mode_detection()
   let cmd = CommandDefinition::former()
     .name( ".test" )
     .description( "Test command" )
+    .output_schema( Kind::String )
     .end();
   let builder = CliBuilder::new()
     .mode( AggregationMode::Auto )
@@ -216,6 +223,7 @@ fn test_cli_builder_conditional_modules_enabled()
   let cmd = CommandDefinition::former()
     .name( ".debug" )
     .description( "Debug command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let registry = CliBuilder::new()
@@ -239,6 +247,7 @@ fn test_cli_builder_conditional_modules_disabled()
   let cmd = CommandDefinition::former()
     .name( ".disabled" )
     .description( "Disabled command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let registry = CliBuilder::new()
@@ -292,6 +301,7 @@ fn test_backward_compatibility_with_existing_apis()
   let cmd = CommandDefinition::former()
     .name( ".legacy" )
     .description( "Legacy command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   registry.register( cmd ).expect( "Registration should succeed" );
@@ -301,6 +311,7 @@ fn test_backward_compatibility_with_existing_apis()
   let new_cmd = CommandDefinition::former()
     .name( ".new" )
     .description( "New command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let new_registry = CliBuilder::new()
@@ -325,6 +336,7 @@ fn test_integration_with_hybrid_registry()
   let cmd = CommandDefinition::former()
     .name( ".hybrid_test" )
     .description( "Test hybrid registry integration".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CliBuilder::new()
@@ -395,11 +407,13 @@ fn test_complex_scenario_with_all_features()
   let static_cmd = CommandDefinition::former()
     .name( ".static_cmd" )
     .description( "Static command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let cond_cmd = CommandDefinition::former()
     .name( ".cond_cmd" )
     .description( "Conditional command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let registry = CliBuilder::new()

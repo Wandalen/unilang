@@ -16,7 +16,6 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use unilang::data::{ CommandDefinition, CommandName };
 use unilang::interpreter::ExecutionContext;
 use unilang::semantic::VerifiedCommand;
 use unilang::types::Value;
@@ -29,10 +28,9 @@ fn mixed( count : i32, size : usize, active : bool, path : PathBuf ) -> String
 
 fn make_cmd( args : HashMap< String, Value > ) -> VerifiedCommand
 {
-  let cn = CommandName::new( ".mixed" ).unwrap();
   VerifiedCommand
   {
-    definition : CommandDefinition::new( cn, ".mixed".to_string() ),
+    definition : __unilang_register_mixed().clone(),
     arguments  : args,
   }
 }

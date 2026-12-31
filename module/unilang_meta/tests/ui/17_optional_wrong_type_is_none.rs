@@ -15,7 +15,6 @@
 //! they return Err for both missing key and wrong type.
 
 use std::collections::HashMap;
-use unilang::data::{ CommandDefinition, CommandName };
 use unilang::interpreter::ExecutionContext;
 use unilang::semantic::VerifiedCommand;
 use unilang::types::Value;
@@ -28,10 +27,9 @@ fn maybe( label : Option< String >, flag : Option< bool > ) -> String
 
 fn make_cmd( args : HashMap< String, Value > ) -> VerifiedCommand
 {
-  let cn = CommandName::new( ".maybe" ).unwrap();
   VerifiedCommand
   {
-    definition : CommandDefinition::new( cn, ".maybe".to_string() ),
+    definition : __unilang_register_maybe().clone(),
     arguments  : args,
   }
 }

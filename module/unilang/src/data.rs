@@ -124,6 +124,8 @@ mod command_status;
 mod kind;
 mod argument_types;
 mod output_schema;
+mod output_conformance;
+mod command_output;
 mod namespace;
 mod command_definition;
 
@@ -142,6 +144,7 @@ mod_interface::mod_interface!
   exposed use kind::Kind;
   exposed use argument_types::{ ArgumentAttributes, ArgumentDefinition, ValidationRule };
   exposed use output_schema::{ OutputSchema, OutputFieldDefinition };
+  exposed use command_output::{ CommandOutput, OutputValue };
   exposed use command_definition::{ CommandDefinition, CommandDefinitionBuilder, Set, NotSet };
   exposed use namespace::{ Namespace, OutputData };
   exposed use error_types::{ ErrorData, ErrorCode };
@@ -154,6 +157,7 @@ mod_interface::mod_interface!
   prelude use kind::Kind;
   prelude use argument_types::{ ArgumentDefinition, ArgumentAttributes };
   prelude use output_schema::{ OutputSchema, OutputFieldDefinition };
+  prelude use command_output::CommandOutput;
   prelude use namespace::OutputData;
   prelude use error_types::{ ErrorData, ErrorCode };
 }

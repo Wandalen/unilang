@@ -39,6 +39,7 @@ fn test_automatic_help_command_generation()
     .hint( "Test command" )
     .status( "stable" )
     .version( "1.0.0" )
+    .output_schema( Kind::String )
     .end();
 
   let cmd = cmd.with_auto_help( true );
@@ -109,6 +110,7 @@ fn test_double_question_mark_parameter()
       ".test_command arg1::value arg2::123".to_string(),
       ".test_command value 456".to_string()
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_auto_help( cmd, Box::new( test_routine ) ).unwrap();
@@ -167,6 +169,7 @@ fn test_help_command_execution()
     .status( "stable" )
     .version( "1.0.0" )
     .examples( vec![ ".test_help_exec".to_string() ] )
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_auto_help( cmd, Box::new( test_routine ) ).unwrap();
@@ -207,6 +210,7 @@ fn test_help_conventions_api()
   let cmd1 = CommandDefinition::former()
     .name( ".test_mandatory_help" )
     .description( "Command with mandatory help" )
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_auto_help( cmd1, Box::new( test_routine ) ).unwrap();
@@ -219,6 +223,7 @@ fn test_help_conventions_api()
   let cmd2 = CommandDefinition::former()
     .name( ".test_force_help" )
     .description( "Command with forced help" )
+    .output_schema( Kind::String )
     .end();
 
   // With auto_help_enabled = true, help is explicitly generated
@@ -251,6 +256,7 @@ fn test_command_definition_builder_methods()
   let cmd = CommandDefinition::former()
     .name( ".test_builder" )
     .description( "Test builder methods" )
+    .output_schema( Kind::String )
     .end()
     .with_auto_help( true );
 
@@ -259,6 +265,7 @@ fn test_command_definition_builder_methods()
   let cmd2 = CommandDefinition::former()
     .name( ".test_builder2" )
     .description( "Test builder methods without auto help" )
+    .output_schema( Kind::String )
     .end()
     .with_auto_help( false );
 
@@ -332,6 +339,7 @@ fn test_help_content_formatting()
         tags : vec![ "optional".to_string() ],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_auto_help( cmd, Box::new( test_routine ) ).unwrap();

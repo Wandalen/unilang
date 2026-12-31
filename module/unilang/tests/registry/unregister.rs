@@ -7,9 +7,9 @@
 //!
 //! All tests use real implementations without mocking.
 
-use unilang::data::CommandDefinition;
+use unilang::data::{ CommandDefinition, Kind };
 use unilang::registry::{ CommandRegistry, StaticCommandRegistry };
-use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap };
+use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap, StaticKind, StaticOutputSchema };
 
 /// Removing a registered command returns its definition and makes it unresolvable.
 // test_kind: ft_spec(FT-27)  [feature/01_command_registry]
@@ -17,7 +17,11 @@ use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap };
 fn test_unregister_removes_command_from_dynamic_registry()
 {
   let mut registry = CommandRegistry::new();
-  let command = CommandDefinition::former().name( ".test.gone" ).description( "To be removed" ).end();
+  let command = CommandDefinition::former()
+    .name( ".test.gone" )
+    .description( "To be removed" )
+    .output_schema( Kind::String )
+    .end();
   registry.register( command ).unwrap();
 
   assert!( registry.command( ".test.gone" ).is_some(), "Command must be present before unregister" );
@@ -35,7 +39,11 @@ fn test_unregister_removes_command_from_dynamic_registry()
 fn test_unregister_cleans_up_auto_generated_help_companion()
 {
   let mut registry = CommandRegistry::new();
-  let command = CommandDefinition::former().name( ".test.withhelp" ).description( "Has an auto help companion" ).end();
+  let command = CommandDefinition::former()
+    .name( ".test.withhelp" )
+    .description( "Has an auto help companion" )
+    .output_schema( Kind::String )
+    .end();
   registry.register( command ).unwrap();
 
   assert!( registry.command( ".test.withhelp.help" ).is_some(), "Auto-help companion must exist after register" );
@@ -61,10 +69,18 @@ fn test_unregister_nonexistent_command_returns_none()
 fn test_unregister_then_reregister_same_name_succeeds()
 {
   let mut registry = CommandRegistry::new();
-  let original = CommandDefinition::former().name( ".test.swap" ).description( "Original" ).end();
+  let original = CommandDefinition::former()
+    .name( ".test.swap" )
+    .description( "Original" )
+    .output_schema( Kind::String )
+    .end();
   registry.register( original ).unwrap();
 
-  let duplicate = CommandDefinition::former().name( ".test.swap" ).description( "Duplicate" ).end();
+  let duplicate = CommandDefinition::former()
+    .name( ".test.swap" )
+    .description( "Duplicate" )
+    .output_schema( Kind::String )
+    .end();
   assert!( registry.register( duplicate.clone() ).is_err(), "Duplicate registration must still be rejected" );
 
   registry.unregister( ".test.swap" );
@@ -94,7 +110,7 @@ const TEST_STATIC_COMMANDS_INTERNAL : phf::Map< &'static str, &'static StaticCom
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    output_schema: StaticOutputSchema::new( StaticKind::String ),
   },
 };
 
@@ -106,7 +122,11 @@ static TEST_STATIC_COMMANDS : StaticCommandMap = StaticCommandMap::from_phf_inte
 fn test_static_registry_unregister_removes_dynamic_command()
 {
   let mut registry = StaticCommandRegistry::from_commands( &TEST_STATIC_COMMANDS );
-  let command = CommandDefinition::former().name( ".test.dynadd" ).description( "Added at runtime" ).end();
+  let command = CommandDefinition::former()
+    .name( ".test.dynadd" )
+    .description( "Added at runtime" )
+    .output_schema( Kind::String )
+    .end();
   registry.register( command );
 
   assert!( registry.contains( ".test.dynadd" ) );

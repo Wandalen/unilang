@@ -102,6 +102,7 @@ fn regression_task_024_exact_scenario_reproduction()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( regression_test_routine ) ).unwrap();
@@ -176,6 +177,7 @@ fn regression_task_024_with_multiple_true_still_works()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( regression_test_routine ) ).unwrap();
@@ -242,6 +244,7 @@ fn regression_performance_no_degradation()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( regression_test_routine ) ).unwrap();
@@ -295,6 +298,7 @@ fn regression_single_parameter_backward_compatibility()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( regression_test_routine ) ).unwrap();
@@ -347,6 +351,7 @@ fn regression_edge_case_prevention()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( regression_test_routine ) ).unwrap();

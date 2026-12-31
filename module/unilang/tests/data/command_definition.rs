@@ -52,6 +52,7 @@ use unilang::
     VersionType,
   },
 };
+use unilang::data::Kind;
 
 // ============================================================================
 // Construction Tests
@@ -61,7 +62,11 @@ use unilang::
 fn test_v2_basic_construction()
 {
   let name = CommandName::new( ".build" ).unwrap();
-  let cmd = CommandDefinition::new( name, "Build the project".to_string() );
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Build the project" )
+    .output_schema( Kind::String )
+    .end();
 
   assert_eq!( cmd.name().to_string(), ".build" );
   assert_eq!( cmd.description().to_string(), "Build the project" );
@@ -78,7 +83,11 @@ fn test_v2_fluent_api()
   let ns = NamespaceType::new( ".session" ).unwrap();
   let version = VersionType::new( "2.0.0" ).unwrap();
 
-  let cmd = CommandDefinition::new( name, "Test command".to_string() )
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Test command" )
+    .output_schema( Kind::String )
+    .end()
     .with_namespace( ns.to_string() )
     .with_version( version )
     .with_hint( "Test hint" )
@@ -95,7 +104,11 @@ fn test_v2_with_status_variants()
 {
   let name = CommandName::new( ".deprecated_cmd" ).unwrap();
 
-  let cmd = CommandDefinition::new( name, "Old command".to_string() )
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Old command" )
+    .output_schema( Kind::String )
+    .end()
     .with_status( CommandStatus::Deprecated
     {
       reason : "Use .new_cmd instead".to_string(),
@@ -118,7 +131,11 @@ fn test_v2_with_status_variants()
 fn test_v2_all_getters()
 {
   let name = CommandName::new( ".full" ).unwrap();
-  let cmd = CommandDefinition::new( name, "Full test".to_string() )
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Full test" )
+    .output_schema( Kind::String )
+    .end()
     .with_tags( vec![ "tag1".to_string(), "tag2".to_string() ] )
     .with_aliases( vec![ "alias1".to_string() ] )
     .with_permissions( vec![ "admin".to_string() ] )
@@ -153,7 +170,11 @@ fn test_v2_all_getters()
 fn test_v2_full_name_simple()
 {
   let name = CommandName::new( ".help" ).unwrap();
-  let cmd = CommandDefinition::new( name, "Help".to_string() );
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Help" )
+    .output_schema( Kind::String )
+    .end();
 
   assert_eq!( cmd.full_name(), ".help" );
 }
@@ -164,7 +185,11 @@ fn test_v2_full_name_namespaced()
   let name = CommandName::new( ".list" ).unwrap();
   let ns = NamespaceType::new( ".session" ).unwrap();
 
-  let cmd = CommandDefinition::new( name, "List sessions".to_string() )
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "List sessions" )
+    .output_schema( Kind::String )
+    .end()
     .with_namespace( ns.to_string() );
 
   assert_eq!( cmd.full_name(), ".session.list" );
@@ -174,7 +199,11 @@ fn test_v2_full_name_namespaced()
 fn test_v2_generate_help_command()
 {
   let name = CommandName::new( ".example" ).unwrap();
-  let cmd = CommandDefinition::new( name, "Example command".to_string() );
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Example command" )
+    .output_schema( Kind::String )
+    .end();
 
   let help_cmd = cmd.generate_help_command();
 
@@ -196,6 +225,8 @@ fn test_v2_serde_yaml_ng_basic()
   let yaml = r#"
 name: ".build"
 description: "Build the project"
+output_schema:
+  kind: String
 namespace: ""
 hint: "Build hint"
 status: "active"
@@ -215,6 +246,8 @@ fn test_v2_serde_yaml_ng_with_lists()
   let yaml = r#"
 name: ".test"
 description: "Test command"
+output_schema:
+  kind: String
 tags:
   - integration
   - testing
@@ -239,6 +272,8 @@ fn test_v2_serde_yaml_ng_validates_command_name()
   let yaml = r#"
 name: "invalid_no_dot"
 description: "Invalid"
+output_schema:
+  kind: String
 "#;
 
   let result : Result< CommandDefinition, _ > = serde_yaml_ng::from_str( yaml );
@@ -251,6 +286,8 @@ fn test_v2_serde_yaml_ng_validates_namespace()
   let yaml = r#"
 name: ".test"
 description: "Test"
+output_schema:
+  kind: String
 namespace: "invalid_no_dot"
 "#;
 
@@ -264,6 +301,8 @@ fn test_v2_serde_yaml_ng_validates_version()
   let yaml = r#"
 name: ".test"
 description: "Test"
+output_schema:
+  kind: String
 version: ""
 "#;
 
@@ -304,7 +343,11 @@ fn test_v2_realistic_command()
   let ns = NamespaceType::new( ".cloud" ).unwrap();
   let version = VersionType::new( "3.1.4" ).unwrap();
 
-  let cmd = CommandDefinition::new( name, "Deploy to cloud infrastructure".to_string() )
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Deploy to cloud infrastructure" )
+    .output_schema( Kind::String )
+    .end()
     .with_namespace( ns.to_string() )
     .with_version( version )
     .with_hint( "Deploy your application" )
@@ -332,7 +375,11 @@ fn test_v2_realistic_command()
 fn test_v2_help_command_generation()
 {
   let name = CommandName::new( ".parent" ).unwrap();
-  let cmd = CommandDefinition::new( name, "Parent command".to_string() );
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Parent command" )
+    .output_schema( Kind::String )
+    .end();
 
   let help_cmd = cmd.generate_help_command();
 

@@ -42,6 +42,7 @@ fn create_edge_case_test_command( name : &str ) -> CommandDefinition
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -323,6 +324,7 @@ fn test_empty_values_different_types()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register( cmd ).expect( "Failed to register command" );

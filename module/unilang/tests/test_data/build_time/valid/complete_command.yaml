@@ -5,6 +5,8 @@
 - name: ".test.complete"
   namespace: ""
   description: "Complete command with all fields for feature parity testing"
+  output_schema:
+    kind: String
   short_desc: "Complete test command"
   hidden_from_list: false
   priority: 10

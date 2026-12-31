@@ -1,0 +1,5 @@
+error: a unilang command must return a concrete type implementing unilang::data::CommandOutput, not `impl Trait`: the output schema is read from the named type
+ --> tests/ui/25_impl_trait_return_fails.rs:6:4
+  |
+6 | fn opaque() -> impl std::fmt::Display
+  |    ^^^^^^

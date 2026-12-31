@@ -5,6 +5,8 @@
 - name: "invalid_no_dot"
   namespace: ""
   description: "This command has no dot prefix - should fail validation"
+  output_schema:
+    kind: String
   arguments: []
   status: "stable"
   version: "1.0.0"

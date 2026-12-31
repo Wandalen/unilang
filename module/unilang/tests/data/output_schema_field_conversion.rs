@@ -4,8 +4,8 @@
 //! ## What This Tests
 //!
 //! That `output_schema` survives the `From<&'static StaticCommandDefinition> for CommandDefinition`
-//! conversion, for the "no schema declared", "schema declared" (bare scalar), single-record,
-//! and list-of-records cases.
+//! conversion, for the bare-scalar, single-record, and list-of-records cases, and for a
+//! definition built with the `StaticCommandDefinition::new()` constructor.
 //!
 //! ## Why This Matters
 //!
@@ -22,37 +22,38 @@
 //!   the static -> dynamic conversion chain in `src/static_data/private/conversions.rs`.
 
 use unilang::static_data::{ StaticCommandDefinition, StaticOutputSchema, StaticOutputFieldDefinition, StaticKind };
-use unilang::data::{ CommandDefinition, Kind };
+use unilang::data::{ CommandDefinition, Kind, OutputFieldDefinition, OutputSchema };
 
+/// IN-2: a schema passed to `StaticCommandDefinition::new()` converts to exactly its dynamic
+/// equivalent — kind, field order, optionality, and descriptions.
+// test_kind: in_spec(IN-2)  [invariant/08_mandatory_output_schema]
 #[ test ]
-fn absent_output_schema_converts_to_none()
+fn constructor_schema_converts_to_its_dynamic_equivalent()
 {
-  static STATIC_CMD : StaticCommandDefinition = StaticCommandDefinition
-  {
-    name : ".test_output_schema_absent",
-    namespace : "",
-    description : "Test command with no output_schema",
-    hint : "",
-    arguments : &[],
-    routine_link : None,
-    status : "stable",
-    version : "1.0.0",
-    tags : &[],
-    aliases : &[],
-    permissions : &[],
-    idempotent : true,
-    deprecation_message : "",
-    http_method_hint : "",
-    examples : &[],
-    auto_help_enabled : true,
-    category : "",
-    show_version_in_help : true,
-    output_schema : None,
-  };
+  static FIELDS : &[ StaticOutputFieldDefinition ] = &[
+    StaticOutputFieldDefinition::new( "path", StaticKind::Path ).with_description( "where it lives" ),
+    StaticOutputFieldDefinition::new( "size", StaticKind::Integer ).with_optional( true ),
+  ];
+  static STATIC_CMD : StaticCommandDefinition = StaticCommandDefinition::new
+  (
+    ".s",
+    "",
+    "d",
+    StaticOutputSchema::new( StaticKind::List( &StaticKind::Object, None ) )
+      .with_description( "one row per file" )
+      .with_fields( FIELDS ),
+  );
 
-  let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
+  let dynamic_cmd = CommandDefinition::from( &STATIC_CMD );
 
-  assert!( dynamic_cmd.output_schema().is_none(), "no declared schema should stay None after conversion" );
+  let expected = OutputSchema::new( Kind::List( Box::new( Kind::Object ), None ) )
+    .with_description( "one row per file" )
+    .with_fields( vec!
+    [
+      OutputFieldDefinition::new( "path", Kind::Path ).with_description( "where it lives" ),
+      OutputFieldDefinition::new( "size", Kind::Integer ).with_optional( true ),
+    ]);
+  assert_eq!( dynamic_cmd.output_schema(), &expected );
 }
 
 #[ test ]
@@ -81,12 +82,12 @@ fn bare_scalar_output_schema_is_preserved()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
-    output_schema : Some( SCHEMA ),
+    output_schema : SCHEMA,
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
 
-  let schema = dynamic_cmd.output_schema().expect( "schema should be Some after conversion" );
+  let schema = dynamic_cmd.output_schema();
   assert!( matches!( schema.kind, Kind::Integer ) );
   assert_eq!( schema.description, "the computed total" );
   assert!( schema.fields.is_empty() );
@@ -123,12 +124,12 @@ fn record_output_schema_with_fields_is_preserved()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
-    output_schema : Some( SCHEMA ),
+    output_schema : SCHEMA,
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
 
-  let schema = dynamic_cmd.output_schema().expect( "schema should be Some after conversion" );
+  let schema = dynamic_cmd.output_schema();
   assert!( matches!( schema.kind, Kind::Object ) );
   assert_eq!( schema.description, "a user record" );
   assert_eq!( schema.fields.len(), 2 );
@@ -173,12 +174,12 @@ fn list_of_object_output_schema_with_fields_is_preserved()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
-    output_schema : Some( SCHEMA ),
+    output_schema : SCHEMA,
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
 
-  let schema = dynamic_cmd.output_schema().expect( "schema should be Some after conversion" );
+  let schema = dynamic_cmd.output_schema();
   assert!( matches!( schema.kind, Kind::List( ref item, None ) if **item == Kind::Object ), "List's item Kind must survive conversion as Object, not be lost or substituted" );
   assert_eq!( schema.fields.len(), 2 );
   assert_eq!( schema.fields[ 0 ].name, "display_path" );

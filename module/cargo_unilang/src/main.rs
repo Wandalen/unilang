@@ -105,6 +105,7 @@ fn register_commands( registry : &mut CommandRegistry ) -> Result< (), String >
         ArgumentDefinition::new( "verbosity", Kind::String ).with_optional( Some( "2" ) ),
       ] )
       .auto_help_enabled( false )
+      .output_schema( Kind::String )
       .end();
     let routine : CommandRoutine = Box::new( | cmd : VerifiedCommand, _ctx : ExecutionContext |
     {
@@ -125,6 +126,7 @@ fn register_commands( registry : &mut CommandRegistry ) -> Result< (), String >
       .name( ".new.help" )
       .description( "Show help for .new command" )
       .auto_help_enabled( false )
+      .output_schema( Kind::String )
       .end();
     let routine : CommandRoutine = Box::new( | _cmd : VerifiedCommand, _ctx : ExecutionContext |
     {
@@ -147,6 +149,7 @@ fn register_commands( registry : &mut CommandRegistry ) -> Result< (), String >
         ArgumentDefinition::new( "fix", Kind::String ).with_optional( Some( "false" ) ),
       ] )
       .auto_help_enabled( false )
+      .output_schema( Kind::String )
       .end();
     let routine : CommandRoutine = Box::new( | cmd : VerifiedCommand, _ctx : ExecutionContext |
     {
@@ -170,6 +173,7 @@ fn register_commands( registry : &mut CommandRegistry ) -> Result< (), String >
       .name( ".check.help" )
       .description( "Show help for .check command" )
       .auto_help_enabled( false )
+      .output_schema( Kind::String )
       .end();
     let routine : CommandRoutine = Box::new( | _cmd : VerifiedCommand, _ctx : ExecutionContext |
     {

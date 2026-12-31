@@ -177,6 +177,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "username".to_string(), "validation".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let advanced_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |

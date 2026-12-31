@@ -13,7 +13,11 @@ use unilang::registry::CommandRegistry;
 
 fn command( name : &str, description : &str ) -> CommandDefinition
 {
-  CommandDefinition::former().name( name ).description( description ).end()
+  CommandDefinition::former()
+    .name( name )
+    .description( description )
+    .output_schema( Kind::String )
+    .end()
 }
 
 /// Replacing a registered command stores the new definition and returns the old one.
@@ -72,6 +76,7 @@ fn test_register_or_replace_invalid_replacement_leaves_existing_untouched()
       tags : vec![],
     }
   ])
+  .output_schema( Kind::String )
   .end();
 
   assert!( registry.register_or_replace( invalid ).is_err(), "invalid replacement must be rejected" );
@@ -94,6 +99,7 @@ fn test_register_or_replace_regenerates_help_companion_from_replacement()
   .name( ".test.help_swap" )
   .description( "replacement without auto help" )
   .auto_help_enabled( false )
+  .output_schema( Kind::String )
   .end();
   registry.register_or_replace( no_help ).unwrap();
   assert!( registry.command( ".test.help_swap.help" ).is_none(), "stale help companion must not outlive the replaced command" );

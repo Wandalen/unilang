@@ -41,7 +41,7 @@ const TEST_STATIC_COMMANDS_INTERNAL: phf::Map<&'static str, &'static StaticComma
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    output_schema: StaticOutputSchema::new( StaticKind::String ),
   },
 
   ".test.add" => &StaticCommandDefinition
@@ -101,7 +101,7 @@ const TEST_STATIC_COMMANDS_INTERNAL: phf::Map<&'static str, &'static StaticComma
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    output_schema: StaticOutputSchema::new( StaticKind::String ),
   },
 
   ".test.file.copy" => &StaticCommandDefinition
@@ -179,7 +179,7 @@ const TEST_STATIC_COMMANDS_INTERNAL: phf::Map<&'static str, &'static StaticComma
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    output_schema: StaticOutputSchema::new( StaticKind::String ),
   },
 
   ".test.deprecated" => &StaticCommandDefinition
@@ -202,7 +202,7 @@ const TEST_STATIC_COMMANDS_INTERNAL: phf::Map<&'static str, &'static StaticComma
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    output_schema: StaticOutputSchema::new( StaticKind::String ),
   },
 };
 
@@ -362,6 +362,7 @@ fn test_static_command_registry_with_dynamic_commands()
   let dynamic_cmd = CommandDefinition::former()
     .name( ".test.dynamic" )
     .description( "Dynamic test command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   registry.register( dynamic_cmd );
@@ -433,6 +434,7 @@ fn test_static_command_registry_registry_mode_behavior()
   let dynamic_cmd = CommandDefinition::former()
     .name( ".test.dynamic_only" )
     .description( "Dynamic only command".to_string() )
+    .output_schema( Kind::String )
     .end();
   registry.register( dynamic_cmd );
 
@@ -685,6 +687,7 @@ fn test_ft19_static_registry_help_companion_after_conversion()
     .name( ".report" )
     .description( "Generate a report" )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   let routine = Box::new( | _cmd, _ctx |
@@ -741,6 +744,7 @@ fn test_ft23_generated_help_companion_metadata()
     .name( ".example" )
     .description( "Example command" )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   registry.register( cmd ).expect( "Registering '.example' should succeed" );
@@ -786,6 +790,7 @@ fn test_ft24_builder_status_deprecated_produces_structured_metadata()
     .description( "Old command" )
     .status( "deprecated" )
     .deprecation_message( "Use .new instead" )
+    .output_schema( Kind::String )
     .end();
 
   match deprecated_cmd.status()
@@ -804,6 +809,7 @@ fn test_ft24_builder_status_deprecated_produces_structured_metadata()
   let active_cmd = CommandDefinition::former()
     .name( ".fresh" )
     .description( "Fresh command" )
+    .output_schema( Kind::String )
     .end();
 
   assert_eq!( active_cmd.status(), &CommandStatus::Active, "Command without .status(...) should default to CommandStatus::Active" );

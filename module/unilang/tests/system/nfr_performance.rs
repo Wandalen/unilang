@@ -19,10 +19,10 @@
 #[ test ]
 fn test_in1_static_registry_startup_zero_cost()
 {
-  use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap };
+  use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap, StaticKind, StaticOutputSchema };
   use phf::phf_map;
 
-  const STATIC_DEF : StaticCommandDefinition = StaticCommandDefinition::new( ".build", "", "Build the project" );
+  const STATIC_DEF : StaticCommandDefinition = StaticCommandDefinition::new( ".build", "", "Build the project", StaticOutputSchema::new( StaticKind::String ) );
 
   const INTERNAL_MAP : phf::Map< &'static str, &'static StaticCommandDefinition > = phf_map!
   {
@@ -67,14 +67,14 @@ fn test_in1_static_registry_startup_zero_cost()
 #[ test ]
 fn test_in2_static_registry_lookup_throughput_exceeds_5m_per_sec()
 {
-  use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap };
+  use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap, StaticKind, StaticOutputSchema };
   use phf::phf_map;
 
-  const DEF_A : StaticCommandDefinition = StaticCommandDefinition::new( ".cmd_a", "", "Command A" );
-  const DEF_B : StaticCommandDefinition = StaticCommandDefinition::new( ".cmd_b", "", "Command B" );
-  const DEF_C : StaticCommandDefinition = StaticCommandDefinition::new( ".cmd_c", "", "Command C" );
-  const DEF_D : StaticCommandDefinition = StaticCommandDefinition::new( ".cmd_d", "", "Command D" );
-  const DEF_E : StaticCommandDefinition = StaticCommandDefinition::new( ".cmd_e", "", "Command E" );
+  const DEF_A : StaticCommandDefinition = StaticCommandDefinition::new( ".cmd_a", "", "Command A", StaticOutputSchema::new( StaticKind::String ) );
+  const DEF_B : StaticCommandDefinition = StaticCommandDefinition::new( ".cmd_b", "", "Command B", StaticOutputSchema::new( StaticKind::String ) );
+  const DEF_C : StaticCommandDefinition = StaticCommandDefinition::new( ".cmd_c", "", "Command C", StaticOutputSchema::new( StaticKind::String ) );
+  const DEF_D : StaticCommandDefinition = StaticCommandDefinition::new( ".cmd_d", "", "Command D", StaticOutputSchema::new( StaticKind::String ) );
+  const DEF_E : StaticCommandDefinition = StaticCommandDefinition::new( ".cmd_e", "", "Command E", StaticOutputSchema::new( StaticKind::String ) );
 
   const INTERNAL_MAP : phf::Map< &'static str, &'static StaticCommandDefinition > = phf_map!
   {

@@ -6,8 +6,6 @@
 use unilang::semantic::VerifiedCommand;
 use unilang::interpreter::ExecutionContext;
 use unilang::types::Value;
-use unilang::data::CommandName;
-use unilang::data::CommandDefinition;
 use std::collections::HashMap;
 
 #[ unilang_meta::command( name = ".greet", description = "Greet the user" ) ]
@@ -18,10 +16,9 @@ fn greet( name : String ) -> String
 
 fn make_command( args : HashMap< String, Value > ) -> VerifiedCommand
 {
-  let cn = CommandName::new( ".greet" ).unwrap();
   VerifiedCommand
   {
-    definition : CommandDefinition::new( cn, "Greet the user".to_string() ),
+    definition : __unilang_register_greet().clone(),
     arguments  : args,
   }
 }

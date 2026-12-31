@@ -35,7 +35,7 @@
 //! - Manual help maintenance allows divergence
 
 
-use unilang::data::{ CommandDefinition, OutputData };
+use unilang::data::{ CommandDefinition, OutputData, Kind };
 use unilang::registry::CommandRegistry;
 use unilang::help::HelpGenerator;
 use unilang::interpreter::ExecutionContext;
@@ -49,6 +49,7 @@ fn create_test_command( name : &str, description : &str ) -> CommandDefinition
     .description( description )
     .hint( format!( "Hint for {name}" ) )
     .auto_help_enabled( true ) // Explicitly enable auto-help for testing
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -251,6 +252,7 @@ fn test_register_generates_help_like_register_with_routine() {
     let cmd = CommandDefinition::former()
         .name(".deploy")
         .description("Deploy application")
+        .output_schema(Kind::String)
         .end();  // auto_help_enabled defaults to true
 
     // Use register(), not register_with_routine()

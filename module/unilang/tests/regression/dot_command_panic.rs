@@ -34,6 +34,7 @@ use unilang::registry::CommandRegistry;
 use unilang::semantic::SemanticAnalyzer;
 use unilang::error::Error;
 use unilang_parser::{ Parser, UnilangParserOptions };
+use unilang::data::Kind;
 
 #[test]
 fn test_dot_command_shows_help_instead_of_panicking()
@@ -48,6 +49,7 @@ fn test_dot_command_shows_help_instead_of_panicking()
     .name(".test")
     .namespace("")
     .description("A test command")
+    .output_schema(Kind::String)
     .end();
 
   registry.register(test_command).expect("Failed to register test command");
@@ -113,12 +115,14 @@ fn test_dot_command_lists_multiple_commands()
     .name(".first")
     .namespace(".test")
     .description("First test command")
+    .output_schema(Kind::String)
     .end();
     
   let cmd2 = unilang::data::CommandDefinition::former()
     .name(".second")
     .namespace(".test")
     .description("Second test command")
+    .output_schema(Kind::String)
     .end();
 
   registry.register(cmd1).expect("Failed to register first command");

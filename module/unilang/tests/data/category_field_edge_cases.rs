@@ -74,7 +74,7 @@ fn category_very_long_name_200_chars()
     auto_help_enabled : true,
     category : LONG_CAT,
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -114,7 +114,7 @@ fn category_with_unicode_emoji()
     auto_help_enabled : true,
     category : "🔧 Operations",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -134,7 +134,7 @@ fn category_with_tabs_and_newlines()
 {
   // In practice, these would be escaped in YAML/generated code
   // This tests the struct can hold such values
-  let cmd = StaticCommandDefinition::new( ".test", "", "Test" )
+  let cmd = StaticCommandDefinition::new( ".test", "", "Test", StaticOutputSchema::new( StaticKind::String ) )
     .with_category( "test\twith\ttabs" );
 
   assert!( cmd.category.contains( '\t' ) );
@@ -170,7 +170,7 @@ fn category_with_all_special_markdown_chars()
     auto_help_enabled : true,
     category : "Code: *bold*, _italic_, [link]",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -208,7 +208,7 @@ fn category_only_whitespace()
     auto_help_enabled : true,
     category : "   ",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -246,7 +246,7 @@ fn all_commands_same_category()
     auto_help_enabled : true,
     category : "same_category",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   static CMD2 : StaticCommandDefinition = StaticCommandDefinition
@@ -269,7 +269,7 @@ fn all_commands_same_category()
     auto_help_enabled : true,
     category : "same_category",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let d1 : CommandDefinition = ( &CMD1 ).into();
@@ -309,7 +309,7 @@ fn all_commands_empty_category()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let d1 : CommandDefinition = ( &CMD1 ).into();
@@ -347,7 +347,7 @@ fn duplicate_category_names()
     auto_help_enabled : true,
     category : "duplicate",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   static CMD2 : StaticCommandDefinition = StaticCommandDefinition
@@ -370,7 +370,7 @@ fn duplicate_category_names()
     auto_help_enabled : true,
     category : "duplicate",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let d1 : CommandDefinition = ( &CMD1 ).into();
@@ -410,7 +410,7 @@ fn category_case_sensitivity()
     auto_help_enabled : true,
     category : "Git_Ops",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   static CMD2 : StaticCommandDefinition = StaticCommandDefinition
@@ -433,7 +433,7 @@ fn category_case_sensitivity()
     auto_help_enabled : true,
     category : "git_ops",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let d1 : CommandDefinition = ( &CMD1 ).into();
@@ -472,7 +472,7 @@ fn category_with_path_separators()
     auto_help_enabled : true,
     category : "file/operations",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -510,7 +510,7 @@ fn category_with_injection_chars()
     auto_help_enabled : true,
     category : "'; DROP TABLE commands; --",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();

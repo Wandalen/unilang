@@ -59,6 +59,7 @@ fn create_load_command() -> CommandDefinition
         .hint( "File path" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -79,6 +80,7 @@ fn create_build_command() -> CommandDefinition
         .hint( "Verbose flag" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -106,6 +108,7 @@ fn create_copy_command() -> CommandDefinition
         .hint( "Destination" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -126,6 +129,7 @@ fn create_verbose_command() -> CommandDefinition
         .hint( "Verbose flag" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -280,6 +284,7 @@ fn test_help_hint_uses_full_command_name()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
   registry.register( cmd ).expect( "Registration should succeed" );
 

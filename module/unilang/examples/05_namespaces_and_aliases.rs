@@ -58,6 +58,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "required".to_string() ],
     }
   ])
+  .output_schema( Kind::String )
   .end();
 
   let add_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -136,6 +137,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "required".to_string() ],
     }
   ])
+  .output_schema( Kind::String )
   .end();
 
   let multiply_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -211,6 +213,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "required".to_string() ],
     }
   ])
+  .output_schema( Kind::String )
   .end();
 
   let uppercase_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -279,6 +282,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "filesystem".to_string() ],
     }
   ])
+  .output_schema( Kind::String )
   .end();
 
   let list_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |

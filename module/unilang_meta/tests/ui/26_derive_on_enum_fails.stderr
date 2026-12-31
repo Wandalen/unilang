@@ -1,0 +1,5 @@
+error: CommandOutput can only be derived for a struct with named fields: the output schema is a record with one field per struct field
+ --> tests/ui/26_derive_on_enum_fails.rs:4:6
+  |
+4 | enum Outcome
+  |      ^^^^^^^

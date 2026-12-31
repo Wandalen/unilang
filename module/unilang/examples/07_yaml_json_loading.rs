@@ -20,6 +20,8 @@ fn main() -> Result< (), unilang::error::Error >
 - name: ".backup"
   namespace: ".system"
   description: "Creates a backup of specified files and directories"
+  output_schema:
+    kind: String
   hint: "Backup utility with compression"
   status: "stable"
   version: "3.2.1"
@@ -93,6 +95,8 @@ fn main() -> Result< (), unilang::error::Error >
 - name: ".restore"
   namespace: ".system"
   description: "Restores files from a backup archive"
+  output_schema:
+    kind: String
   hint: "Restore from backup archives"
   status: "beta"
   version: "2.1.0"
@@ -160,6 +164,7 @@ fn main() -> Result< (), unilang::error::Error >
     "name": ".monitor",
     "namespace": ".system",
     "description": "Monitors system resources and performance metrics",
+    "output_schema": { "kind": "String" },
     "hint": "Real-time system monitoring",
     "status": "experimental",
     "version": "0.5.2",
@@ -248,6 +253,7 @@ fn main() -> Result< (), unilang::error::Error >
     "name": ".deploy",
     "namespace": ".app",
     "description": "Deploys applications to various environments",
+    "output_schema": { "kind": "String" },
     "hint": "Application deployment utility",
     "status": "stable",
     "version": "4.1.0",

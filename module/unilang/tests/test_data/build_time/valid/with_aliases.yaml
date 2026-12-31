@@ -5,6 +5,8 @@
 - name: ".test.aliased"
   namespace: ""
   description: "Command with aliases for testing alias resolution"
+  output_schema:
+    kind: String
   short_desc: "Aliased command"
   hidden_from_list: false
   priority: 5

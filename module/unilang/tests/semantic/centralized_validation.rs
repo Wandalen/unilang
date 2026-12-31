@@ -65,6 +65,7 @@ use unilang::
   },
   data::CommandDefinition,
 };
+use unilang::data::Kind;
 
 // ============================================================================
 // V1: Command Name Validation Tests
@@ -216,6 +217,7 @@ fn test_v3_1_validate_complete_command_success()
     .idempotent( true )
     .http_method_hint( "GET" )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   assert!( validate_command_for_registration( &cmd ).is_ok() );
@@ -238,6 +240,7 @@ fn test_v3_2_validate_command_with_namespace()
     .idempotent( true )
     .http_method_hint( "GET" )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   assert!( validate_command_for_registration( &cmd ).is_ok() );
@@ -263,6 +266,7 @@ fn test_v3_3_validate_command_invalid_name()
     .idempotent( true )
     .http_method_hint( "GET" )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   // Phase 2: Passes because both construction and registration validation succeed
@@ -288,6 +292,7 @@ fn test_v3_4_validate_command_invalid_namespace()
     .idempotent( true )
     .http_method_hint( "GET" )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   assert!( validate_command_for_registration( &cmd ).is_err() );
@@ -312,6 +317,7 @@ fn test_v3_5_validate_command_both_invalid()
     .idempotent( true )
     .http_method_hint( "GET" )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   // Should fail on namespace validation at registration time
@@ -390,6 +396,7 @@ fn test_integration_validation_with_full_command()
     .http_method_hint( "GET" )
     .examples( vec![ ".social.greet name::Alice".to_string() ] )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   // Should pass validation

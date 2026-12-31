@@ -15,6 +15,7 @@ fn test_external_usage_with_prelude()
     .name( ".hello" )
     .namespace( String::new() )
     .description( "Says hello".to_string() )
+    .output_schema( Kind::String )
     .end();
   
   // Create a simple routine
@@ -71,6 +72,7 @@ fn test_external_usage_with_specific_imports()
         .attributes( ArgumentAttributes::default() )
         .end()
     ])
+    .output_schema( Kind::String )
     .end();
   
   let routine = Box::new( | cmd : VerifiedCommand, _ctx : ExecutionContext |
@@ -102,7 +104,7 @@ fn test_external_usage_with_module_imports()
 {
   // Import from specific modules
   use unilang::registry::CommandRegistry;
-  use unilang::data::{ CommandDefinition, OutputData };
+  use unilang::data::{ CommandDefinition, OutputData, Kind };
   use unilang::pipeline::Pipeline;
   use unilang::semantic::VerifiedCommand;
   use unilang::interpreter::ExecutionContext;
@@ -113,6 +115,7 @@ fn test_external_usage_with_module_imports()
     .name( ".test" )
     .namespace( String::new() )
     .description( "Test command".to_string() )
+    .output_schema( Kind::String )
     .end();
   
   let routine = Box::new( | _cmd : VerifiedCommand, _ctx : ExecutionContext |
@@ -163,6 +166,7 @@ fn test_external_usage_batch_processing()
     .name( ".echo" )
     .namespace( String::new() )
     .description( "Echo command".to_string() )
+    .output_schema( Kind::String )
     .end();
   
   let routine = Box::new( | _cmd : VerifiedCommand, _ctx : ExecutionContext |

@@ -65,6 +65,7 @@ fn test_in1_runtime_registration_rejects_name_without_dot()
     CommandDefinition::former()
     .name( "nodot" )   // ← no leading dot: panics here
     .description( "Invalid command" )
+    .output_schema( Kind::String )
     .end()
   });
 
@@ -107,6 +108,7 @@ fn test_in2_runtime_registration_accepts_name_with_dot()
     .tags( vec![] )
     .end()
   ])
+  .output_schema( Kind::String )
   .end();
 
   let result = registry.register_with_routine( &valid_cmd, create_test_routine() );

@@ -43,6 +43,8 @@ fn demonstrate_yaml_loading() -> Result< (), unilang::error::Error >
 - name: ".process_data"
   namespace: ".analytics"
   description: "Processes analytical data with comprehensive options"
+  output_schema:
+    kind: String
   hint: "Data processing pipeline with validation"
   status: "stable"
   version: "3.1.2"
@@ -260,6 +262,8 @@ fn demonstrate_yaml_loading() -> Result< (), unilang::error::Error >
 - name: ".simple_task"
   namespace: ".util"
   description: "Simple utility task with minimal configuration"
+  output_schema:
+    kind: String
   hint: "Basic utility"
   status: "experimental"
   version: "0.1.0"
@@ -323,6 +327,7 @@ fn demonstrate_json_loading() -> Result< (), unilang::error::Error >
     "name": ".deploy_service",
     "namespace": ".devops",
     "description": "Deploys microservices with comprehensive deployment options",
+    "output_schema": { "kind": "String" },
     "hint": "Production deployment tool",
     "status": "stable",
     "version": "2.5.1",
@@ -590,6 +595,8 @@ fn demonstrate_complex_features() -> Result< (), unilang::error::Error >
 - name: ".ml_pipeline"
   namespace: ".ai"
   description: "Machine learning pipeline with complex type validation"
+  output_schema:
+    kind: String
   hint: "AI/ML processing pipeline"
   status: "experimental"
   version: "0.8.0"

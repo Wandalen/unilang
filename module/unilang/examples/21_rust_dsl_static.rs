@@ -36,12 +36,15 @@ use unilang::
   semantic::VerifiedCommand,
   ExecutionContext,
 };
+use unilang::data::Kind;
+use unilang::static_data::StaticOutputSchema;
 
 // Example 1: Basic const command definition
 const GREET_CMD : StaticCommandDefinition = StaticCommandDefinition::new(
   ".greet",
   "",
   "Greets the user by name",
+  StaticOutputSchema::new( StaticKind::String ),
 );
 
 // Example 2: Command with all fields using fluent API
@@ -53,6 +56,7 @@ const GREET_CMD_FULL : StaticCommandDefinition = StaticCommandDefinition::new(
   ".greet",
   ".social",
   "Greets the user by name",
+  StaticOutputSchema::new( StaticKind::String ),
 )
 .with_hint( "Say hello to someone" )
 .with_status( "stable" )
@@ -82,6 +86,7 @@ const GREET_CMD_WITH_ARGS : StaticCommandDefinition = StaticCommandDefinition::n
   ".greet",
   "",
   "Greets the user by name",
+  StaticOutputSchema::new( StaticKind::String ),
 )
 .with_arguments( GREET_ARGS );
 
@@ -90,6 +95,7 @@ const VERSION_CMD : StaticCommandDefinition = StaticCommandDefinition::new(
   ".version",
   "",
   "Shows application version",
+  StaticOutputSchema::new( StaticKind::String ),
 )
 .with_hint( "Display version info" )
 .with_idempotent( true );
@@ -98,6 +104,7 @@ const CONFIG_CMD : StaticCommandDefinition = StaticCommandDefinition::new(
   ".config",
   "",
   "Shows configuration",
+  StaticOutputSchema::new( StaticKind::String ),
 )
 .with_hint( "Display current config" )
 .with_idempotent( true );
@@ -205,16 +212,19 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
     .command_with_routine(
       ".greet",
       "Greets the user by name",
+      Kind::String,
       greet_routine
     )
     .command_with_routine(
       ".version",
       "Shows application version",
+      Kind::String,
       version_routine
     )
     .command_with_routine(
       ".config",
       "Shows configuration",
+      Kind::String,
       config_routine
     )
     .build();

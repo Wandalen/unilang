@@ -43,6 +43,7 @@ fn test_command_registry_key_mismatch()
     .attributes( ArgumentAttributes::default() )
     .end()
   ])
+  .output_schema( Kind::String )
   .end();
 
   // Register the command and a dummy routine

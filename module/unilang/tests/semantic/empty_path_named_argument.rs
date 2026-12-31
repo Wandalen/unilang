@@ -42,6 +42,7 @@ use unilang::
   semantic::SemanticAnalyzer,
 };
 use unilang_parser::{ Parser, UnilangParserOptions };
+use unilang::data::Kind;
 
 /// bug_reproducer(issue-003)
 ///
@@ -60,6 +61,7 @@ fn test_empty_command_path_with_unknown_named_argument_should_error()
   let cmd = unilang::data::CommandDefinition::former()
     .name( ".test" )
     .description( "Test command used to prove registry is non-empty" )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();

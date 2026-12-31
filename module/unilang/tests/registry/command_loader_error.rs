@@ -86,6 +86,7 @@ fn test_load_from_json_str_invalid_json()
    {
     "name": "invalid_command_json",
     "description": "This is not valid json",
+    "output_schema": { "kind": "String" },
     "arguments": [
      { "name": "arg1", "kind": "String", "attributes": { "optional": false, "multiple": false, "interactive": false, "sensitive": false }, "validation_rules": [], "hint": "", "aliases": [], "tags": [] }
     ],
@@ -119,6 +120,8 @@ fn test_load_from_yaml_str_invalid_kind()
   let yaml_str = r#"
   - name: command_with_invalid_kind
     description: Command with an invalid kind
+    output_schema:
+      kind: String
     arguments:
     - name: arg1
       kind: NonExistentKind
@@ -163,6 +166,7 @@ fn test_load_from_json_str_invalid_kind()
    {
     "name": "command_with_invalid_kind_json",
     "description": "Command with an invalid kind from JSON",
+    "output_schema": { "kind": "String" },
     "arguments": [
      { "name": "arg1", "kind": "NonExistentKind", "attributes": { "optional": false, "multiple": false, "interactive": false, "sensitive": false }, "validation_rules": [], "hint": "", "aliases": [], "tags": [] }
     ],
@@ -195,6 +199,8 @@ fn test_load_from_yaml_str_invalid_list_format()
   let yaml_str = r#"
   - name: command_with_invalid_list
     description: Command with an invalid list kind
+    output_schema:
+      kind: String
     arguments:
     - name: arg1
       kind: List()
@@ -236,6 +242,8 @@ fn test_load_from_yaml_str_invalid_map_format()
   let yaml_str = r#"
   - name: command_with_invalid_map
     description: Command with an invalid map kind
+    output_schema:
+      kind: String
     arguments:
     - name: arg1
       kind: Map(String)
@@ -277,6 +285,8 @@ fn test_load_from_yaml_str_invalid_enum_format()
   let yaml_str = r#"
   - name: command_with_invalid_enum
     description: Command with an invalid enum kind
+    output_schema:
+      kind: String
     arguments:
     - name: arg1
       kind: Enum()

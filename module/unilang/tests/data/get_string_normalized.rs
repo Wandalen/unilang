@@ -24,7 +24,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use unilang::data::CommandDefinition;
+use unilang::data::{ CommandDefinition, Kind };
 use unilang::semantic::VerifiedCommand;
 use unilang::types::Value;
 
@@ -52,6 +52,7 @@ fn make_cmd( args : HashMap< String, Value > ) -> VerifiedCommand
       .http_method_hint( String::new() )
       .examples( vec![] )
       .routine_link( None )
+      .output_schema( Kind::String )
       .end(),
     arguments : args,
   }

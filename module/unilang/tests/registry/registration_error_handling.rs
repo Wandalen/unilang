@@ -33,7 +33,7 @@
 //! After refactoring, `register()` should also return Result<>.
 
 
-use unilang::data::{ CommandDefinition, OutputData };
+use unilang::data::{ CommandDefinition, OutputData, Kind };
 use unilang::registry::CommandRegistry;
 use unilang::interpreter::ExecutionContext;
 use unilang::semantic::VerifiedCommand;
@@ -45,6 +45,7 @@ fn create_test_command( name : &str ) -> CommandDefinition
     .name( name )
     .description( format!( "Test command {name}" ) )
     .hint( format!( "Hint for {name}" ) )
+    .output_schema( Kind::String )
     .end()
 }
 

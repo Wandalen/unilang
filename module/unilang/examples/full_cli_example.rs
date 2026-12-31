@@ -5,7 +5,7 @@
 //! pipeline, including argument parsing, semantic analysis, and command execution.
 
 use std::collections::HashMap;
-use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, OutputData };
+use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, OutputData, Kind };
 use unilang::data::Kind as ArgumentKind;
 use unilang::error::Error;
 use unilang::interpreter::Interpreter;
@@ -59,6 +59,7 @@ Result< (), Error >
       },
     ]
   )
+  .output_schema( Kind::String )
   .end();
 
   let cmd1_add_routine : CommandRoutine = Box::new( | cmd, _ctx |
@@ -115,6 +116,7 @@ Result< (), Error >
       },
     ]
   )
+  .output_schema( Kind::String )
   .end();
 
   let cmd1_sub_routine : CommandRoutine = Box::new( | cmd, _ctx |
@@ -163,6 +165,7 @@ Result< (), Error >
       },
     ]
   )
+  .output_schema( Kind::String )
   .end();
 
   let greet_routine : CommandRoutine = Box::new( | cmd, _ctx |
@@ -219,6 +222,7 @@ Result< (), Error >
       },
     ]
   )
+  .output_schema( Kind::String )
   .end();
 
   let config_set_routine : CommandRoutine = Box::new( | cmd, _ctx |

@@ -318,6 +318,7 @@ fn setup_calc_commands( registry : &mut CommandRegistry ) -> Result< (), unilang
       tags: vec![],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let add_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -375,6 +376,7 @@ fn setup_calc_commands( registry : &mut CommandRegistry ) -> Result< (), unilang
       tags: vec![],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let multiply_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -432,6 +434,7 @@ fn setup_calc_commands( registry : &mut CommandRegistry ) -> Result< (), unilang
       tags: vec![],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let divide_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -494,6 +497,7 @@ fn setup_text_commands( registry : &mut CommandRegistry ) -> Result< (), unilang
       tags: vec![],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let reverse_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -534,6 +538,7 @@ fn setup_util_commands( registry : &mut CommandRegistry ) -> Result< (), unilang
   .http_method_hint( "GET".to_string() )
   .examples( vec![ "util.timestamp".to_string() ] )
   .arguments( vec![] )
+  .output_schema( Kind::String )
   .end();
 
   let timestamp_routine = Box::new( | _cmd : unilang::semantic::VerifiedCommand, _ctx |

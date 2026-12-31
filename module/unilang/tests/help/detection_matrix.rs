@@ -69,6 +69,7 @@ fn build_registry() -> CommandRegistry
         tags : vec![],
       },
     ])
+    .output_schema( Kind::String )
     .end();
 
   let routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx : ExecutionContext |

@@ -59,7 +59,7 @@
 
 #![ allow( clippy::doc_markdown ) ]
 
-use unilang::data::{ CommandDefinition, CommandName, NamespaceType };
+use unilang::data::{ CommandDefinition, CommandName, NamespaceType, Kind };
 use unilang::registry::CommandRegistryBuilder;
 use unilang::pipeline::Pipeline;
 
@@ -75,6 +75,8 @@ fn test_mre_explicit_empty_namespace_help_resolves_via_pipeline()
 - name: ".session.delete"
   namespace: ""
   description: "Delete a saved conversation session"
+  output_schema:
+    kind: String
   arguments: []
 "#;
 
@@ -104,6 +106,8 @@ fn test_namespaced_command_help_resolves_via_pipeline()
 - name: "delete"
   namespace: ".session"
   description: "Delete a saved conversation session"
+  output_schema:
+    kind: String
   arguments: []
 "#;
 
@@ -129,7 +133,11 @@ fn test_help_command_full_name_includes_namespace()
 {
   let name = CommandName::new( ".delete" ).unwrap();
   let ns = NamespaceType::new( ".session" ).unwrap();
-  let cmd = CommandDefinition::new( name, "Delete a session".to_string() )
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Delete a session" )
+    .output_schema( Kind::String )
+    .end()
     .with_namespace( ns.to_string() );
 
   let help_cmd = cmd.generate_help_command();
@@ -146,7 +154,11 @@ fn test_namespace_equal_to_name_still_concatenates()
 {
   let name = CommandName::new( ".enabled" ).unwrap();
   let ns = NamespaceType::new( ".enabled" ).unwrap();
-  let cmd = CommandDefinition::new( name, "Toggle enabled state".to_string() )
+  let cmd = CommandDefinition::former()
+    .name( name.as_str() )
+    .description( "Toggle enabled state" )
+    .output_schema( Kind::String )
+    .end()
     .with_namespace( ns.to_string() );
 
   assert_eq!(
@@ -164,6 +176,8 @@ fn test_explicit_empty_namespace_not_split()
 name: ".session.delete"
 namespace: ""
 description: "Delete a saved conversation session"
+output_schema:
+  kind: String
 "#;
 
   let cmd : CommandDefinition = serde_yaml_ng::from_str( yaml ).unwrap();
@@ -182,6 +196,8 @@ fn test_omitted_namespace_compound_name_still_splits()
   let yaml = r#"
 name: ".session.list"
 description: "List saved conversation sessions"
+output_schema:
+  kind: String
 "#;
 
   let cmd : CommandDefinition = serde_yaml_ng::from_str( yaml ).unwrap();
@@ -203,6 +219,8 @@ fn test_three_level_namespace_help_resolves_via_pipeline()
 - name: "service"
   namespace: ".cloud.deploy"
   description: "Manage the deploy service"
+  output_schema:
+    kind: String
   arguments: []
 "#;
 

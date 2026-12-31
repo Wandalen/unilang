@@ -179,6 +179,7 @@ fn test_complete_workflow()
         .tags( vec![] )
         .end()
     ])
+    .output_schema( Kind::String )
     .end();
   
   // Define a routine
@@ -263,6 +264,7 @@ fn test_common_use_patterns()
         .attributes( ArgumentAttributes::default() )
         .end()
     ])
+    .output_schema( Kind::String )
     .end();
   
   // Pattern 3: Import for error handling

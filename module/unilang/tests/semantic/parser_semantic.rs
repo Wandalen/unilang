@@ -69,6 +69,7 @@ fn create_file_processor_command() -> CommandDefinition
     .http_method_hint( "POST" )
     .examples( vec![] )
     .auto_help_enabled( false )
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -257,6 +258,7 @@ fn test_backward_compatibility_single_parameter_integration()
     .http_method_hint( "POST" )
     .examples( vec![] )
     .auto_help_enabled( false )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -350,6 +352,7 @@ fn test_quote_handling_integration()
     .http_method_hint( "POST" )
     .examples( vec![] )
     .auto_help_enabled( false )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -487,6 +490,7 @@ fn test_multiple_parameter_performance()
     .http_method_hint( "POST" )
     .examples( vec![] )
     .auto_help_enabled( false )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();

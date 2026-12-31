@@ -58,6 +58,7 @@ fn create_test_registry() -> CommandRegistry
     .tags( vec![] )
     .end()
   ])
+  .output_schema( Kind::String )
   .end();
 
   let test_routine = Box::new( | cmd : VerifiedCommand, _ctx |
@@ -255,6 +256,7 @@ fn test_ft2_interactive_arg_absent_returns_interactive_required()
     .tags( vec![] )
     .end()
   ])
+  .output_schema( Kind::String )
   .end();
 
   let routine = Box::new( | cmd : VerifiedCommand, _ctx |
@@ -339,6 +341,7 @@ fn test_ft3_interactive_arg_provided_executes_without_prompt()
     .tags( vec![] )
     .end()
   ])
+  .output_schema( Kind::String )
   .end();
 
   let routine = Box::new( | cmd : VerifiedCommand, _ctx |
@@ -617,6 +620,7 @@ fn test_ft6_interactive_retry_round_trip()
     .tags( vec![] )
     .end()
   ])
+  .output_schema( Kind::String )
   .end();
 
   let routine = Box::new( | cmd : VerifiedCommand, _ctx |

@@ -9,6 +9,8 @@ Core domain types for command definitions, arguments, namespaces, and validated 
 | `command_definition/` | `CommandDefinition` struct, builder, and serde support |
 | `argument_types.rs` | `ArgumentDefinition`, `ArgumentAttributes`, `ValidationRule` |
 | `output_schema.rs` | `OutputSchema`, `OutputFieldDefinition` — declared result shape |
+| `output_conformance.rs` | `OutputSchema::check_output()` — actual output against declared shape |
+| `command_output.rs` | `CommandOutput`, `OutputValue` — Rust types that carry their schema |
 | `kind.rs` | `Kind` enum and its parse/conversion/format impls |
 | `command_status.rs` | `CommandStatus` enum (active, deprecated, etc.) |
 | `error_types.rs` | Domain-specific error variants for data operations |

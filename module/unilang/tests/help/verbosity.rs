@@ -54,6 +54,7 @@ fn create_test_command() -> CommandDefinition
         tags : vec![],
       },
     ] )
+    .output_schema( Kind::String )
     .end()
 }
 

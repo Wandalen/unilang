@@ -46,6 +46,8 @@ fn test_no_conflict_different_commands()
 - name: ".foo"
   namespace: ""
   description: "Command foo"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -54,6 +56,8 @@ fn test_no_conflict_different_commands()
 - name: ".bar"
   namespace: ""
   description: "Command bar"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -124,6 +128,8 @@ fn test_conflict_same_command_name()
 - name: ".foo"
   namespace: ""
   description: "Command foo from module A"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -132,6 +138,8 @@ fn test_conflict_same_command_name()
 - name: ".foo"
   namespace: ""
   description: "Command foo from module B"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -198,6 +206,8 @@ fn test_prefix_prevents_conflict()
 - name: ".foo"
   namespace: ""
   description: "Command foo"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -206,6 +216,8 @@ fn test_prefix_prevents_conflict()
 - name: ".foo"
   namespace: ""
   description: "Command foo with prefix"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -270,6 +282,8 @@ fn test_placeholder_regression()
 - name: ".review"
   namespace: ""
   description: "Review command"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -278,6 +292,8 @@ fn test_placeholder_regression()
 - name: ".list"
   namespace: ""
   description: "List command"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -342,16 +358,22 @@ fn test_real_wip_integration()
 - name: ".prs"
   namespace: ""
   description: "PR commands help"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 - name: ".prs.list"
   namespace: ""
   description: "List PRs"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 - name: ".orgs"
   namespace: ""
   description: "Org commands help"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -360,11 +382,15 @@ fn test_real_wip_integration()
 - name: ".review"
   namespace: ""
   description: "Execute PR review"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 - name: ".workflow.generate"
   namespace: ""
   description: "Generate workflow"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -431,6 +457,8 @@ fn test_ft16_build_time_validation_rejects_duplicate_manifest_command_names()
 - name: ".dup.command"
   namespace: ""
   description: "First occurrence of .dup.command"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;
@@ -439,6 +467,8 @@ fn test_ft16_build_time_validation_rejects_duplicate_manifest_command_names()
 - name: ".dup.command"
   namespace: ""
   description: "Second occurrence of .dup.command"
+  output_schema:
+    kind: String
   arguments: []
   examples: []
 "#;

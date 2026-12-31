@@ -109,6 +109,7 @@ fn test_empty_parameter() -> Result< (), Box< dyn std::error::Error > >
   let cmd = CommandDefinition::former()
     .name( ".test" )
     .description( "Test command" )
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( test_routine ))?;
@@ -151,6 +152,7 @@ fn test_unicode_parameters() -> Result< (), Box< dyn std::error::Error > >
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( test_routine ))?;
@@ -204,6 +206,7 @@ fn test_long_parameter() -> Result< (), Box< dyn std::error::Error > >
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( test_routine ))?;
@@ -250,6 +253,7 @@ fn test_multiline_parameter() -> Result< (), Box< dyn std::error::Error > >
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( test_routine ))?;
@@ -318,6 +322,7 @@ fn test_typo_suggestion() -> Result< (), Box< dyn std::error::Error > >
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( test_routine ))?;
@@ -369,6 +374,7 @@ fn test_multiple_params() -> Result< (), Box< dyn std::error::Error > >
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register_with_routine( &cmd, Box::new( test_routine ))?;

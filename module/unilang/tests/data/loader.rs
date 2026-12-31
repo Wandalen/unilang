@@ -12,6 +12,8 @@ fn test_load_command_definitions_from_yaml_str_success()
 - name: ".test_command"
   namespace: ".test"
   description: "A test command"
+  output_schema:
+    kind: String
   hint: "Test hint"
   status: "stable"
   version: "1.0.0"
@@ -71,6 +73,7 @@ fn test_load_command_definitions_from_json_str_success()
     "name": ".json_command",
     "namespace": ".json",
     "description": "A JSON test command",
+    "output_schema": { "kind": "String" },
     "hint": "JSON hint",
     "status": "beta",
     "version": "0.9.0",
@@ -174,6 +177,7 @@ fn test_resolve_routine_link_placeholder()
       .http_method_hint(String::new())
       .examples(vec![])
       .routine_link(Some(String::new()))
+      .output_schema(Kind::String)
       .end(),
     arguments : std::collections::HashMap::new(),
   };
@@ -200,6 +204,8 @@ fn test_load_command_definitions_yaml_with_complex_types()
 - name: ".complex_command"
   namespace: ".complex"
   description: "Command with complex argument types"
+  output_schema:
+    kind: String
   hint: "Complex types test"
   status: "experimental"  
   version: "0.1.0"

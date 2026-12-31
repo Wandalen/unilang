@@ -54,7 +54,7 @@ const TEST_COMMAND_0000: StaticCommandDefinition = StaticCommandDefinition
   auto_help_enabled: true,
   category: "",
   show_version_in_help: true,
-  output_schema: None,
+  output_schema: StaticOutputSchema::new( StaticKind::String ),
 };
 
 /// Static commands array for performance testing
@@ -114,6 +114,7 @@ fn setup_test_registries() -> Result< ( StaticCommandRegistry, CommandRegistry )
       .description( description )
       .hint( "Performance test command".to_string() )
       .namespace( ".test".to_string() )
+      .output_schema( Kind::String )
       .end() ).expect( "Failed to register test command" );
   }
 

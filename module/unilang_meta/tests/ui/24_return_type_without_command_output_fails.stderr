@@ -1,0 +1,44 @@
+error[E0277]: the trait bound `Plain: CommandOutput` is not satisfied
+ --> tests/ui/24_return_type_without_command_output_fails.rs:8:1
+  |
+8 | #[ unilang_meta::command( name = ".plain" ) ]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `CommandOutput` is not implemented for `Plain`
+ --> tests/ui/24_return_type_without_command_output_fails.rs:6:1
+  |
+6 | struct Plain;
+  | ^^^^^^^^^^^^
+  = help: the following other types implement trait `CommandOutput`:
+            &'static str
+            PathBuf
+            Vec<T>
+            bool
+            f64
+            i16
+            i32
+            i64
+          and $N others
+  = note: this error originates in the attribute macro `unilang_meta::command` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Plain: CommandOutput` is not satisfied
+ --> tests/ui/24_return_type_without_command_output_fails.rs:9:15
+  |
+9 | fn plain() -> Plain
+  |               ^^^^^ unsatisfied trait bound
+  |
+help: the trait `CommandOutput` is not implemented for `Plain`
+ --> tests/ui/24_return_type_without_command_output_fails.rs:6:1
+  |
+6 | struct Plain;
+  | ^^^^^^^^^^^^
+  = help: the following other types implement trait `CommandOutput`:
+            &'static str
+            PathBuf
+            Vec<T>
+            bool
+            f64
+            i16
+            i32
+            i64
+          and $N others

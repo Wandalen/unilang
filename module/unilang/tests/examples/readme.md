@@ -298,6 +298,7 @@ fn create_simple_test_command(name: &str) -> CommandDefinition {
     .name(name)
     .description("Simple test command")
     .arguments(vec![/* standard test arguments */])
+    .output_schema(Kind::String)
     .end()
 }
 ```

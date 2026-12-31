@@ -42,6 +42,7 @@ fn report_command() -> CommandDefinition
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -65,6 +66,7 @@ fn other_command() -> CommandDefinition
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
 }
 

@@ -84,7 +84,7 @@ mod private
     ///
     /// ```rust
     /// use unilang::simd_json_parser::SIMDJsonParser;
-    /// 
+    ///
     /// let json = r#"{"name": "test", "values": [1, 2, 3]}"#;
     /// let value = SIMDJsonParser::parse_to_serde_value(json).unwrap();
     /// assert!(!value.is_null());
@@ -243,7 +243,7 @@ mod private
     }
     
     /// Get information about SIMD acceleration status.
-    /// 
+    ///
     /// Returns a string indicating whether SIMD acceleration is enabled or disabled.
     #[cfg(not(feature = "simd-json"))]
     pub fn simd_info() -> &'static str
@@ -300,7 +300,7 @@ mod private
   }
 
   /// Fallback implementation when SIMD is not available.
-  /// 
+  ///
   /// This provides the same API as the SIMD version but uses standard
   /// `serde_json` parsing for compatibility when SIMD features are disabled.
   #[cfg(not(feature = "simd-json"))]
@@ -314,7 +314,7 @@ mod private
   impl FastJsonValue
   {
     /// Parse JSON string to owned value using standard serde parsing.
-    /// 
+    ///
     /// This fallback method provides the same API as the SIMD version
     /// but uses standard JSON parsing when SIMD features are not available.
     #[allow(clippy::missing_errors_doc)]
@@ -325,7 +325,7 @@ mod private
     }
     
     /// Convert this `FastJsonValue` to a standard `serde_json::Value`.
-    /// 
+    ///
     /// This consumes the `FastJsonValue` and returns the underlying serde value.
     pub fn to_serde_value( self ) -> SerdeValue
     {
@@ -333,7 +333,7 @@ mod private
     }
     
     /// Get a reference to the underlying serde value.
-    /// 
+    ///
     /// This provides access to the internal value without consuming the `FastJsonValue`.
     pub fn as_simd_value( &self ) -> &SerdeValue
     {

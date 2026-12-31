@@ -71,6 +71,7 @@ fn register_comprehensive_commands( registry : &mut CommandRegistry ) -> Result<
       tags: vec![ "filesystem".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let ls_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -138,6 +139,7 @@ fn register_comprehensive_commands( registry : &mut CommandRegistry ) -> Result<
       tags: vec![ "count".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let ping_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -224,6 +226,7 @@ fn register_comprehensive_commands( registry : &mut CommandRegistry ) -> Result<
       tags: vec![ "format".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let process_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |

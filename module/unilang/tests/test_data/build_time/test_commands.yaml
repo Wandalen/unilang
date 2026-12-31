@@ -3,6 +3,8 @@
 - name: "build_yaml_cmd"
   namespace: ".test"
   description: "Command loaded from YAML at build-time"
+  output_schema:
+    kind: String
   arguments:
     - name: "param"
       kind: "String"

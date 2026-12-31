@@ -47,6 +47,8 @@ fn test_load_from_yaml_str_simple_command()
   let yaml_str = r#"
   - name: .hello
     description: Says hello
+    output_schema:
+      kind: String
     arguments: []
     routine_link: dummy_hello_routine
     namespace: .system
@@ -90,6 +92,8 @@ fn test_load_from_yaml_str_all_scalar_types()
   let yaml_str = r#"
   - name: .scalar_command
     description: Command with scalar arguments
+    output_schema:
+      kind: String
     arguments:
       - name: arg_string
         description: A string argument
@@ -292,6 +296,8 @@ fn test_load_from_yaml_str_collection_types()
   let yaml_str = r#"
   - name: .collection_command
     description: Command with collection arguments
+    output_schema:
+      kind: String
     arguments:
     - name: arg_list_string
       description: A list of strings
@@ -401,6 +407,8 @@ fn test_load_from_yaml_str_complex_types_and_attributes()
   let yaml_str = r#"
   - name: .complex_command
     description: Command with complex types and attributes
+    output_schema:
+      kind: String
     arguments:
     - name: arg_json_string
       description: A JSON string argument
@@ -521,6 +529,8 @@ fn test_load_from_yaml_str_multiple_commands()
   let yaml_str = r#"
   - name: .command1
     description: First command
+    output_schema:
+      kind: String
     arguments: []
     namespace: .group1
     hint: Command 1 hint
@@ -536,6 +546,8 @@ fn test_load_from_yaml_str_multiple_commands()
     auto_help_enabled: false
   - name: .command2
     description: Second command
+    output_schema:
+      kind: String
     arguments: []
     namespace: .group1
     hint: Command 2 hint
@@ -579,6 +591,8 @@ fn test_ft15_yaml_format1_and_format2_produce_identical_command_name()
   let yaml_format1 = r#"
   - name: .session.list
     description: List active sessions
+    output_schema:
+      kind: String
     arguments: []
     namespace: ""
     hint: List sessions
@@ -597,6 +611,8 @@ fn test_ft15_yaml_format1_and_format2_produce_identical_command_name()
   let yaml_format2 = r#"
   - name: list
     description: List active sessions
+    output_schema:
+      kind: String
     arguments: []
     namespace: .session
     hint: List sessions

@@ -1,5 +1,5 @@
 //! Test explicit command naming validation (FR-REG-6)
-//! 
+//!
 //! Tests that the framework enforces explicit dot prefixes and rejects
 //! commands that don't follow the naming requirements.
 
@@ -9,7 +9,7 @@
 #![ allow( clippy::single_char_pattern ) ]
 
 
-use unilang::{ CommandDefinition, CommandRegistry, ExecutionContext, VerifiedCommand, OutputData, ErrorData };
+use unilang::{ CommandDefinition, CommandRegistry, ExecutionContext, VerifiedCommand, OutputData, ErrorData, Kind };
 
 fn dummy_handler(_cmd: VerifiedCommand, _ctx: ExecutionContext) -> Result< OutputData, ErrorData >
 {
@@ -28,6 +28,7 @@ fn test_reject_commands_without_dot_prefix()
   let _invalid_cmd = CommandDefinition::former()
     .name( "chat" ) // ❌ Missing dot prefix - panics here
     .description( "This should be rejected" )
+    .output_schema( Kind::String )
     .end();
 }
 
@@ -40,6 +41,7 @@ fn test_reject_invalid_namespace()
   let mut invalid_cmd = CommandDefinition::former()
     .name( ".list" ) // ✅ Correct name
     .description( "This should be rejected" )
+    .output_schema( Kind::String )
     .end();
 
   // Manually set invalid namespace after creation
@@ -68,6 +70,7 @@ fn test_accept_correctly_formatted_commands()
   let root_cmd = CommandDefinition::former()
     .name( ".test_chat" ) // ✅ Correct dot prefix
     .description( "Correctly formatted root command" )
+    .output_schema( Kind::String )
     .end(); // ✅ Empty namespace for root
   
     let result = registry.register_with_routine(&root_cmd, Box::new(dummy_handler));
@@ -78,6 +81,7 @@ fn test_accept_correctly_formatted_commands()
   let mut namespaced_cmd = CommandDefinition::former()
     .name( ".list" ) // ✅ Correct dot prefix
     .description( "Correctly formatted namespaced command" )
+    .output_schema( Kind::String )
     .end();
 
   // Set valid namespace
@@ -107,6 +111,7 @@ fn test_principle_minimum_implicit_magic()
   let cmd = CommandDefinition::former()
     .name( ".chat" )
     .description( "Testing name: .chat" )
+    .output_schema( Kind::String )
     .end();
 
     let result = registry.register_with_routine(&cmd, Box::new(dummy_handler));
@@ -129,6 +134,7 @@ fn test_principle_minimum_implicit_magic_rejects_invalid()
   let _invalid_cmd = CommandDefinition::former()
     .name( "chat" ) // ❌ Missing dot prefix - panics here
     .description( "Testing name: chat" )
+    .output_schema( Kind::String )
     .end();
 }
 /// An `Enum` parameter whose default is not among its own choices could never
@@ -160,6 +166,7 @@ fn test_enum_default_outside_choices_rejected_at_registration()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let result = registry.register( cmd );
@@ -199,6 +206,7 @@ fn test_enum_default_within_choices_accepted()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   assert!( registry.register( cmd ).is_ok(), "Enum default within choices must register" );
@@ -233,6 +241,7 @@ fn test_string_choice_list_description_warns_but_registers()
           tags : vec![],
         }
       ])
+      .output_schema( Kind::String )
       .end()
   };
 

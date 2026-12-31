@@ -151,6 +151,27 @@ impl< 'a > Interpreter< 'a >
       {
         Ok( Ok( mut output ) ) =>
         {
+          // FR-SCHEMA-7: a mandatory schema can still be wrong. Debug builds catch a routine
+          // whose output contradicts its own declaration before any consumer trusts it;
+          // release builds skip the cost (hosts can call `check_output()` themselves).
+          if cfg!( debug_assertions )
+          {
+            if let Err( mismatch ) = command.definition.output_schema().check_output( &output )
+            {
+              return Err( Error::Execution( ErrorData::new(
+                ErrorCode::InternalError,
+                format!(
+                  "Internal Error: Command '{}' returned output that doesn't match its declared output_schema \
+                  (kind '{}', format '{}'): {}. This is a bug in the command implementation.",
+                  full_command_name,
+                  command.definition.output_schema().kind,
+                  output.format,
+                  mismatch
+                ),
+              )));
+            }
+          }
+
           // Add execution timing to output
           output.execution_time_ms = Some( execution_time_ms );
           results.push( output );

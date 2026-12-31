@@ -40,6 +40,7 @@ fn create_cmd1_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".multiply" )
@@ -61,6 +62,7 @@ fn create_cmd1_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }
@@ -86,6 +88,7 @@ fn create_file_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".copy" )
@@ -107,6 +110,7 @@ fn create_file_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }
@@ -143,6 +147,7 @@ fn create_database_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".migrate" )
@@ -161,6 +166,7 @@ fn create_database_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }
@@ -196,6 +202,7 @@ fn main() -> Result<(), unilang::Error>
     .name( ".info" )
     .description( "Show information about this aggregated CLI".to_string() )
     .hint( "CLI information".to_string() )
+    .output_schema( Kind::String )
     .end();
   registry.register( info_cmd ).expect( "Failed to register .info command" );
 

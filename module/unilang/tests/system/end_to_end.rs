@@ -1,5 +1,5 @@
 //! Complete system integration test demonstrating all implemented changes
-//! 
+//!
 //! This test validates that issue 017 has been completely resolved and that
 //! the governing principle of "Minimum Implicit Magic" is properly enforced.
 
@@ -12,6 +12,7 @@
 
 
 use unilang::{ CommandDefinition, CommandRegistry, Pipeline, ExecutionContext, VerifiedCommand, OutputData, ErrorData };
+use unilang::data::Kind;
 
 fn demo_handler(cmd: VerifiedCommand, _ctx: ExecutionContext) -> Result< OutputData, ErrorData >
 {
@@ -43,6 +44,7 @@ fn test_complete_system_integration()
       .status("stable")
       .version("1.0.0")
       .auto_help_enabled(false)
+      .output_schema(Kind::String)
       .end();
     
     let result = registry.register_with_routine(&cmd, Box::new(demo_handler));
@@ -66,6 +68,7 @@ fn test_complete_system_integration()
       .status("stable")
       .version("1.0.0")
       .auto_help_enabled(false)
+      .output_schema(Kind::String)
       .end();
     
     let result = registry.register_with_routine(&cmd, Box::new(demo_handler));
@@ -131,6 +134,7 @@ fn test_governing_principles_compliance()
     .name(".explicit_test")
     .description("Explicitly named command")
     .auto_help_enabled(false)
+    .output_schema(Kind::String)
     .end();
   
   let result = registry.register_with_routine(&explicit_cmd, Box::new(demo_handler));

@@ -1,7 +1,7 @@
 # unilang_meta — Trybuild UI Test Fixtures
 
 Each `.rs` file is a mini-program compiled by `trybuild` to verify the
-`#[unilang_meta::command]` proc-macro behaviour.  `.stderr` files are
+`#[unilang_meta::command]` and `#[derive( CommandOutput )]` proc-macro behaviour.  `.stderr` files are
 auto-generated snapshots of expected compiler error output.
 
 ## Responsibility Table
@@ -39,3 +39,19 @@ auto-generated snapshots of expected compiler error output.
 | 21_tuple_param_fails.rs | compile_fail | Tuple param produces error |
 | 21_tuple_param_fails.stderr | snapshot | Expected error for T21 |
 | 22_register_fn_idempotent.rs | pass | Register fn returns same pointer on repeated calls |
+| 23_no_return_type_fails.rs | compile_fail | Command without a return type produces error |
+| 23_no_return_type_fails.stderr | snapshot | Expected error for T23 |
+| 24_return_type_without_command_output_fails.rs | compile_fail | Return type without a `CommandOutput` impl produces error |
+| 24_return_type_without_command_output_fails.stderr | snapshot | Expected error for T24 |
+| 25_impl_trait_return_fails.rs | compile_fail | `impl Trait` return type produces error |
+| 25_impl_trait_return_fails.stderr | snapshot | Expected error for T25 |
+| 26_derive_on_enum_fails.rs | compile_fail | `#[derive( CommandOutput )]` on an enum produces error |
+| 26_derive_on_enum_fails.stderr | snapshot | Expected error for T26 |
+| 27_derive_on_tuple_struct_fails.rs | compile_fail | `#[derive( CommandOutput )]` on a tuple struct produces error |
+| 27_derive_on_tuple_struct_fails.stderr | snapshot | Expected error for T27 |
+| 28_derive_on_generic_struct_fails.rs | compile_fail | `#[derive( CommandOutput )]` on a generic struct produces error |
+| 28_derive_on_generic_struct_fails.stderr | snapshot | Expected error for T28 |
+| 29_derive_on_empty_struct_fails.rs | compile_fail | `#[derive( CommandOutput )]` on a fieldless struct produces error |
+| 29_derive_on_empty_struct_fails.stderr | snapshot | Expected error for T29 |
+| 30_derive_field_without_output_value_fails.rs | compile_fail | Field type without an `OutputValue` impl produces error |
+| 30_derive_field_without_output_value_fails.stderr | snapshot | Expected error for T30 |

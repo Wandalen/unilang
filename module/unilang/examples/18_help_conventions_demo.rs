@@ -120,6 +120,7 @@ fn register_demo_commands( registry : &mut CommandRegistry ) -> Result< (), Erro
         tags : vec![ "traversal".to_string() ],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let fs_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -200,6 +201,7 @@ fn register_demo_commands( registry : &mut CommandRegistry ) -> Result< (), Erro
         tags : vec![ "quantity".to_string() ],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let ping_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -232,6 +234,7 @@ fn register_demo_commands( registry : &mut CommandRegistry ) -> Result< (), Erro
     .status( "stable" )
     .version( "1.0.0" )
     .examples( vec![ ".sys.info".to_string() ] )
+    .output_schema( Kind::String )
     .end();
 
   let info_routine = Box::new( | _cmd : unilang::semantic::VerifiedCommand, _ctx |

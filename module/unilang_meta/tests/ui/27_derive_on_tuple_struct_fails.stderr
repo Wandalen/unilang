@@ -1,0 +1,5 @@
+error: CommandOutput can only be derived for a struct with named fields: the output schema is a record with one field per struct field
+ --> tests/ui/27_derive_on_tuple_struct_fails.rs:6:8
+  |
+6 | struct Pair( String, i64 );
+  |        ^^^^

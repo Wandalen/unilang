@@ -133,12 +133,13 @@ fn test_auto_categorize_edge_cases()
 #[ test ]
 fn test_explicit_categorization_required()
 {
-  use unilang::data::CommandDefinition;
+  use unilang::data::{ CommandDefinition, Kind };
 
   // Command WITHOUT explicit category - should have no category
   let cmd_no_category = CommandDefinition::former()
     .name( ".git.status" )
     .description( "Show git status" )
+    .output_schema( Kind::String )
     .end();
 
   assert_eq!(
@@ -152,6 +153,7 @@ fn test_explicit_categorization_required()
     .name( ".git.status" )
     .description( "Show git status" )
     .category( "version_control" )
+    .output_schema( Kind::String )
     .end();
 
   assert_eq!(

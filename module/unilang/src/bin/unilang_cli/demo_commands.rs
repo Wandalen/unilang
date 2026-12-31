@@ -7,7 +7,7 @@
 //! `main.rs` is the single printer of returned outputs. Routines must not
 //! `println!` themselves, or every command double-prints.
 
-use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, OutputData };
+use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, OutputData, Kind };
 use unilang::data::Kind as ArgumentKind;
 use unilang::registry::{ CommandRegistry, CommandRoutine };
 use unilang::types::Value;
@@ -41,6 +41,7 @@ fn cmd_math_add() -> ( CommandDefinition, CommandRoutine )
     .hint( "Second number." )
     .end(),
   ])
+  .output_schema( Kind::String )
   .end();
 
   let routine : CommandRoutine = Box::new( | cmd, _ctx |
@@ -91,6 +92,7 @@ fn cmd_math_sub() -> ( CommandDefinition, CommandRoutine )
     .hint( "Subtrahend." )
     .end(),
   ])
+  .output_schema( Kind::String )
   .end();
 
   let routine : CommandRoutine = Box::new( | cmd, _ctx |
@@ -144,6 +146,7 @@ fn cmd_greet() -> ( CommandDefinition, CommandRoutine )
     })
     .end()
   ])
+  .output_schema( Kind::String )
   .end();
 
   let routine : CommandRoutine = Box::new( | cmd, _ctx |
@@ -201,6 +204,7 @@ fn cmd_config_set() -> ( CommandDefinition, CommandRoutine )
     })
     .end(),
   ])
+  .output_schema( Kind::String )
   .end();
 
   let routine : CommandRoutine = Box::new( | cmd, _ctx |
@@ -252,6 +256,7 @@ fn cmd_echo() -> ( CommandDefinition, CommandRoutine )
     .end(),
   ])
   .routine_link( Some( ".system.echo".to_string() ) )
+  .output_schema( Kind::String )
   .end();
 
   let routine : CommandRoutine = Box::new( | _cmd, _ctx |
@@ -303,6 +308,7 @@ fn cmd_cat() -> ( CommandDefinition, CommandRoutine )
     .end()
   ])
   .routine_link( Some( ".files.cat".to_string() ) )
+  .output_schema( Kind::String )
   .end();
 
   let routine : CommandRoutine = Box::new( | cmd, _ctx |
@@ -396,6 +402,7 @@ fn cmd_video_search() -> ( CommandDefinition, CommandRoutine )
     .end(),
   ])
   .routine_link( Some( ".video.search".to_string() ) )
+  .output_schema( Kind::String )
   .end();
 
   let routine : CommandRoutine = Box::new( | cmd, _ctx |

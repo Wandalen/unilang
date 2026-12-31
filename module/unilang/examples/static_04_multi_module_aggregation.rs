@@ -47,6 +47,7 @@ fn create_auth_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".logout" )
@@ -66,6 +67,7 @@ fn create_auth_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".token" )
@@ -81,6 +83,7 @@ fn create_auth_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }
@@ -121,6 +124,7 @@ fn create_filesystem_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".move" )
@@ -143,6 +147,7 @@ fn create_filesystem_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".list" )
@@ -173,6 +178,7 @@ fn create_filesystem_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }
@@ -206,6 +212,7 @@ fn create_network_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".scan" )
@@ -232,6 +239,7 @@ fn create_network_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }

@@ -49,6 +49,7 @@ fn test_semantic_analyzer_integration()
     .status( "stable" )
     .version( "1.0.0" )
     .idempotent( true )
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register test command" );
   
@@ -252,6 +253,7 @@ fn test_pipeline_integration_correctness()
     .status( "stable" )
     .version( "1.0.0" )
     .idempotent( true )
+    .output_schema( Kind::String )
     .end()
   ).expect( "Failed to register test command" );
   

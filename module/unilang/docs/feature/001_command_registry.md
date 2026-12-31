@@ -3,7 +3,7 @@
 ### Scope
 
 - **Purpose:** Define behavioral requirements for command registration and lookup
-- **Responsibility:** FR-REG-1 through FR-REG-10: registration, naming, validation, parity, opt-in default-command routing
+- **Responsibility:** FR-REG-1 through FR-REG-14: registration, naming, validation, parity, opt-in default-command routing, unregistration, replacement, concurrency, typed routines
 - **In Scope:** Static/runtime registration requirements, naming rules, validation behavior, feature parity
 - **Out of Scope:** Implementation details, data structure internals, performance benchmarks
 
@@ -162,6 +162,17 @@ The framework **must** support adding and removing commands at runtime while oth
 
 **Implementation status:** ✅ Holds without production code changes; pinned by compile-time `Send + Sync` assertions and a multi-threaded shared-pipeline test (`tests/registry/concurrency.rs`).
 
+### FR-REG-14 (Typed Routine Registration)
+
+The framework **must** let a routine return a typed value instead of `OutputData`, and **must** check at registration that the routine's type matches the command's declared output schema (FR-SCHEMA-1, FR-SCHEMA-6 in `006_web_api_modality.md`).
+
+- **Scope:** `CommandRegistry::register_typed( &command, routine )` and `StaticCommandRegistry::register_typed( command, routine )` accept any `Fn( VerifiedCommand, ExecutionContext ) -> Result< T, ErrorData > + Send + Sync + 'static` where `T: CommandOutput`, and convert each result with `CommandOutput::into_output()`.
+- **Bind-Time Comparison:** Registration **must** fail with `Error::Registration` naming the command, its declared schema and the routine's schema whenever the two differ in kind, field names, field kinds, or field optionality. Descriptions and field order aren't compared: they don't change what a consumer receives.
+- **Same Rules Otherwise:** Validation, duplicate detection, and help-companion generation **must** match each registry's own `register_with_routine()`.
+- **Works for Every Definition Source:** The definition can come from the builder, from runtime YAML/JSON, or from a static PHF entry. For YAML and PHF commands, whose schema is written separately from the routine, this comparison is what keeps the two from drifting.
+
+**Implementation status:** ✅ Implemented (task 121) as `register_typed()` on `CommandRegistry` (`src/registry/dynamic.rs`) and `StaticCommandRegistry` (`src/registry/static_reg.rs`). Both share the comparison and routine wrapping in `src/registry/typed.rs`.
+
 ### Analyses
 
 | File | Relationship |
@@ -199,6 +210,7 @@ The framework **must** support adding and removing commands at runtime while oth
 | [003_governing_principles.md](../invariant/003_governing_principles.md) | Fail-fast validation principle |
 | [005_command_naming.md](../invariant/005_command_naming.md) | Dot-prefix naming invariant for all registered commands |
 | [006_build_runtime_separation.md](../invariant/006_build_runtime_separation.md) | Build-runtime separation ensures static registry zero parsing overhead |
+| [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md) | Every registered command declares an output schema; FR-REG-14 makes typed ones correct by construction |
 
 ### Types
 
@@ -229,6 +241,7 @@ The framework **must** support adding and removing commands at runtime while oth
 | `tests/registry/unregister.rs` | FR-REG-11: command removal, help-companion cleanup, static-tier immutability |
 | `tests/registry/register_or_replace.rs` | FR-REG-12: explicit replacement, validate-before-remove atomicity |
 | `tests/registry/concurrency.rs` | FR-REG-13: Send + Sync guarantee, shared-pipeline runtime add/remove |
+| `tests/registry/register_typed.rs` | FR-REG-14: typed routines, bind-time schema comparison on both registries |
 
 ### Guides
 

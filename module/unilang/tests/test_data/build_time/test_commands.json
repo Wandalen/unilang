@@ -3,6 +3,7 @@
     "name": "build_json_cmd",
     "namespace": ".test",
     "description": "Command loaded from JSON at build-time",
+    "output_schema": { "kind": "String" },
     "arguments": [
       {
         "name": "param",

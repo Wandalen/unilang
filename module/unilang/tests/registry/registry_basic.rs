@@ -10,7 +10,7 @@
 
 
 use unilang::registry::{ CommandRegistry, CommandRegistryTrait };
-use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap };
+use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap, StaticKind, StaticOutputSchema };
 use phf::phf_map;
 
 // Create a test static command map for testing (internal implementation)
@@ -34,7 +34,7 @@ const TEST_STATIC_COMMANDS_INTERNAL: phf::Map<&'static str, &'static StaticComma
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
-    output_schema: None,
+    output_schema: StaticOutputSchema::new(StaticKind::String),
   },
 };
 

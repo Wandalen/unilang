@@ -3,7 +3,7 @@
 use super::super::command_name::CommandName;
 use super::super::namespace_type::NamespaceType;
 use super::super::version_type::VersionType;
-use super::super::command_status::CommandStatus;
+use super::super::command_status::{ CommandStatus, construct_full_command_name };
 use super::super::argument_types::ArgumentDefinition;
 use super::super::output_schema::OutputSchema;
 use super::core::CommandDefinition;
@@ -376,6 +376,12 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
 
         // Validate namespace using NamespaceType validation rules
         NamespaceType::new( &namespace ).map_err( de::Error::custom )?;
+        // FR-SCHEMA-1: absent and explicit `null` are both rejected, with the command's name,
+        // rather than serde's generic "missing field" that doesn't say which entry lacks it.
+        let output_schema = output_schema.flatten().ok_or_else( || de::Error::custom( format!(
+          "command '{}' has no output_schema; every command must declare one, e.g. `output_schema: {{ kind: String }}`",
+          construct_full_command_name( &namespace, name.as_str() )
+        )))?;
         let hint = hint.unwrap_or_default();
         let status = status.unwrap_or( CommandStatus::Active );
         let version = version.unwrap_or_else( || VersionType::new( "1.0.0" ).expect( "default version valid" ) );
@@ -395,7 +401,6 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
         let priority = priority.unwrap_or( 0 );
         let group = group.unwrap_or_default();
         let show_version_in_help = show_version_in_help.unwrap_or( true );
-        let output_schema = output_schema.unwrap_or( None );
 
         Ok( CommandDefinition
         {

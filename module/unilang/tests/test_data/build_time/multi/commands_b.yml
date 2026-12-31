@@ -2,6 +2,8 @@
 - name: "multi_yaml_b"
   namespace: ".multitest"
   description: "Second YAML command in multi-file setup"
+  output_schema:
+    kind: String
   arguments: []
   status: "stable"
   version: "1.0.0"

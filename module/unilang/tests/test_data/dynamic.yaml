@@ -1,6 +1,8 @@
 - name: ".example"
   namespace: ""
   description: "Example dynamic command from dynamic module"
+  output_schema:
+    kind: String
   hint: "Dynamic command for testing"
   status: "stable"
   version: "1.0.0"

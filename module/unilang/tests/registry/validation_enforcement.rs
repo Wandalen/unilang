@@ -41,6 +41,7 @@
 //! {
 //!   let _cmd = CommandDefinition::former()
 //!     .name( "invalid" )  // ❌ Panics here
+//!     .output_schema( Kind::String )
 //!     .end();
 //! }
 //! ```
@@ -52,7 +53,7 @@
 use unilang::data::CommandDefinition;
 use unilang::registry::CommandRegistry;
 use unilang::interpreter::ExecutionContext;
-use unilang::data::{ OutputData, ErrorData };
+use unilang::data::{ OutputData, ErrorData, Kind };
 use unilang::semantic::VerifiedCommand;
 
 /// Helper: Create mock routine for testing
@@ -80,6 +81,7 @@ fn test_register_rejects_command_without_dot_prefix()
   let _invalid_cmd = CommandDefinition::former()
     .name( "build" )  // ❌ No dot prefix - panics here
     .description( "Build project" )
+    .output_schema( Kind::String )
     .end();
 }
 
@@ -94,6 +96,7 @@ fn test_register_with_routine_rejects_command_without_dot_prefix()
   let _invalid_cmd = CommandDefinition::former()
     .name( "build" )  // ❌ No dot prefix - panics here
     .description( "Build project" )
+    .output_schema( Kind::String )
     .end();
 }
 
@@ -112,6 +115,7 @@ fn test_register_rejects_invalid_namespace()
   let mut invalid_cmd = CommandDefinition::former()
     .name( ".build" )
     .description( "Build project" )
+    .output_schema( Kind::String )
     .end();
 
   // Non-empty namespace without dot prefix is invalid
@@ -146,11 +150,13 @@ fn test_register_rejects_duplicate_commands()
   let cmd1 = CommandDefinition::former()
     .name( ".build" )
     .description( "First build command" )
+    .output_schema( Kind::String )
     .end();
 
   let cmd2 = CommandDefinition::former()
     .name( ".build" )  // ← Same name
     .description( "Second build command" )
+    .output_schema( Kind::String )
     .end();
 
   // First registration should succeed
@@ -183,11 +189,13 @@ fn test_duplicate_rejection_preserves_first_command()
   let cmd1 = CommandDefinition::former()
     .name( ".build" )
     .description( "First build command" )
+    .output_schema( Kind::String )
     .end();
 
   let cmd2 = CommandDefinition::former()
     .name( ".build" )
     .description( "Second build command - should not replace first" )
+    .output_schema( Kind::String )
     .end();
 
   registry.register( cmd1 ).expect( "First registration should succeed" );
@@ -220,6 +228,7 @@ fn test_register_accepts_valid_command()
   let valid_cmd = CommandDefinition::former()
     .name( ".build" )
     .description( "Build project" )
+    .output_schema( Kind::String )
     .end();
 
   let result = registry.register( valid_cmd );
@@ -252,6 +261,7 @@ fn test_both_paths_reject_invalid_commands_identically()
   let _invalid_cmd = CommandDefinition::former()
     .name( "invalid" )  // ❌ No dot prefix - panics here
     .description( "Test" )
+    .output_schema( Kind::String )
     .end();
 }
 
@@ -267,6 +277,7 @@ fn test_both_paths_accept_valid_commands_identically()
   let valid_cmd = CommandDefinition::former()
     .name( ".test" )
     .description( "Test command" )
+    .output_schema( Kind::String )
     .end();
 
   // Both paths should accept
@@ -301,6 +312,7 @@ fn test_empty_namespace_is_valid()
     .name( ".build" )
     .description( "Build project" )
     // namespace defaults to empty string (root level)
+    .output_schema( Kind::String )
     .end();
 
   let result = registry.register( cmd );
@@ -322,6 +334,7 @@ fn test_namespace_with_dot_prefix_is_valid()
   let mut cmd = CommandDefinition::former()
     .name( ".build" )
     .description( "Build project" )
+    .output_schema( Kind::String )
     .end();
 
   cmd.namespace = ".admin".to_string();
@@ -350,8 +363,16 @@ fn test_error_messages_are_helpful()
   // construction time (see #[should_panic] tests above)
 
   // Test: Duplicate registration
-  let dup1 = CommandDefinition::former().name( ".test" ).description( "A" ).end();
-  let dup2 = CommandDefinition::former().name( ".test" ).description( "B" ).end();
+  let dup1 = CommandDefinition::former()
+    .name( ".test" )
+    .description( "A" )
+    .output_schema( Kind::String )
+    .end();
+  let dup2 = CommandDefinition::former()
+    .name( ".test" )
+    .description( "B" )
+    .output_schema( Kind::String )
+    .end();
 
   registry.register( dup1 ).unwrap();
   let err2 = registry.register( dup2 ).unwrap_err().to_string();
@@ -402,6 +423,7 @@ fn test_ft17_register_rejects_multiple_true_with_non_list_kind()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let result = registry.register( cmd );

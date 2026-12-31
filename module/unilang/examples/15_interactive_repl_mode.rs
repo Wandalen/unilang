@@ -126,6 +126,7 @@ fn register_interactive_commands( registry : &mut CommandRegistry ) -> Result< (
       tags: vec![ "required".to_string(), "secure".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let login_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -208,6 +209,7 @@ fn register_interactive_commands( registry : &mut CommandRegistry ) -> Result< (
       tags: vec![ "security".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let config_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -245,6 +247,7 @@ fn register_interactive_commands( registry : &mut CommandRegistry ) -> Result< (
   .http_method_hint( "GET".to_string() )
   .examples( vec![ "system.info".to_string() ] )
   .arguments( vec![] )
+  .output_schema( Kind::String )
   .end();
 
   let info_routine = Box::new( | _cmd : unilang::semantic::VerifiedCommand, _ctx |

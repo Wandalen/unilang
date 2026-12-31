@@ -6,13 +6,14 @@ use super::super::command_name::CommandName;
 use super::super::version_type::VersionType;
 use super::super::command_status::CommandStatus;
 
-// Generic end() method for partial builder - allows building with just name and description
-impl< Namespace, Hint, Status, Version > CommandDefinitionBuilder< Set, Set, Namespace, Hint, Status, Version >
+// Generic end() method for partial builder - allows building with just name, description, and output schema
+impl< Namespace, Hint, Status, Version > CommandDefinitionBuilder< Set, Set, Namespace, Hint, Status, Version, Set >
 {
   /// Builds the `CommandDefinition` with sensible defaults for unset fields.
   ///
-  /// This method allows building a command with only name and description set,
-  /// providing defaults for namespace (""), hint (""), status ("active"), and version ("1.0.0").
+  /// This method allows building a command with only name, description, and output schema
+  /// set, providing defaults for namespace (""), hint (""), status ("active"), and version
+  /// ("1.0.0"). The output schema has no default (FR-SCHEMA-1).
   ///
   /// # Default Values
   ///
@@ -54,7 +55,7 @@ impl< Namespace, Hint, Status, Version > CommandDefinitionBuilder< Set, Set, Nam
       priority : self.priority,
       group : self.group,
       show_version_in_help : self.show_version_in_help,
-      output_schema : self.output_schema,
+      output_schema : self.output_schema.expect( "type-state guarantees the output schema is set" ),
     }
   }
 }
@@ -79,20 +80,21 @@ fn parse_status_from_str( status_str : &str, deprecation_message : &str ) -> Com
 }
 
 // .build() ONLY available when ALL required fields are Set
-impl CommandDefinitionBuilder< Set, Set, Set, Set, Set, Set >
+impl CommandDefinitionBuilder< Set, Set, Set, Set, Set, Set, Set >
 {
   /// Builds the `CommandDefinition` from the fully-populated builder.
   ///
-  /// This method is only available when all 6 required fields have been set,
+  /// This method is only available when all 7 required fields have been set,
   /// providing compile-time safety against missing required fields.
   ///
   /// # Examples
   /// ```
-  /// use unilang::data::CommandDefinition;
+  /// use unilang::data::{ CommandDefinition, Kind };
   ///
   /// let cmd = CommandDefinition::former()
   ///     .name(".my_command")
   ///     .description("Does something useful")
+  ///     .output_schema(Kind::String)
   ///     .namespace("".to_string())
   ///     .hint("Brief hint")
   ///     .status("stable")
@@ -132,7 +134,7 @@ impl CommandDefinitionBuilder< Set, Set, Set, Set, Set, Set >
       priority : self.priority,
       group : self.group,
       show_version_in_help : self.show_version_in_help,
-      output_schema : self.output_schema,
+      output_schema : self.output_schema.expect( "type-state guarantees the output schema is set" ),
     }
   }
 }

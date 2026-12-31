@@ -1,0 +1,5 @@
+error: CommandOutput needs at least one field: a record with no fields describes nothing
+ --> tests/ui/29_derive_on_empty_struct_fails.rs:6:8
+  |
+6 | struct Nothing {}
+  |        ^^^^^^^

@@ -306,22 +306,28 @@ mod impl_core
       .unwrap_or_default();
     let hint_lit = syn::LitStr::new( &hint_str, proc_macro2::Span::call_site() );
 
-    // output_schema: infer from the return type when it maps to a supported scalar
-    // Kind (same list as parameter types). Anything else (custom struct, Vec<T>,
-    // Result<T,E>) or no return type leaves output_schema unset, same as the
-    // builder DSL default — richer output shapes require the builder explicitly.
-    let output_schema_stmt = match &func.sig.output
+    // The output schema comes from the return type's `CommandOutput` impl, and the wrapper
+    // produces the output with the same impl, so the two can't disagree (FR-SCHEMA-6).
+    // A type without the impl fails to compile at the generated `< Ret as CommandOutput >`.
+    let return_type = match &func.sig.output
     {
-      syn::ReturnType::Type( _, ty ) => match type_to_kind_and_inner( ty )
-      {
-        Ok( ( kind_tokens, _, _ ) ) => qt!
-        {
-          def = def.with_output_schema( ::unilang::data::OutputSchema::new( #kind_tokens ) );
-        },
-        Err( _ ) => qt! {},
-      },
-      syn::ReturnType::Default => qt! {},
+      syn::ReturnType::Type( _, ty ) => ty.as_ref().clone(),
+      syn::ReturnType::Default => return Err( syn_err!
+      (
+        fn_ident.span(),
+        "a unilang command must return a value whose type implements unilang::data::CommandOutput \
+        (for example String); the command's output schema comes from that type"
+      )),
     };
+    if let syn::Type::ImplTrait( _ ) = return_type
+    {
+      return Err( syn_err!
+      (
+        fn_ident.span(),
+        "a unilang command must return a concrete type implementing unilang::data::CommandOutput, \
+        not `impl Trait`: the output schema is read from the named type"
+      ));
+    }
 
     let output = qt!
     {
@@ -340,8 +346,8 @@ mod impl_core
       ) -> ::std::result::Result< ::unilang::data::OutputData, ::unilang::data::ErrorData >
       {
         #( #extractions )*
-        let result = #fn_ident( #( #param_idents ),* );
-        ::std::result::Result::Ok( ::unilang::data::OutputData::new( result, "text" ) )
+        let result : #return_type = #fn_ident( #( #param_idents ),* );
+        ::std::result::Result::Ok( ::unilang::data::CommandOutput::into_output( result ) )
       }
 
       // --- Public registration accessor ---
@@ -354,15 +360,173 @@ mod impl_core
             .description( #description_lit )
             .hint( #hint_lit )
             .arguments( vec![ #( #arg_defs ),* ] )
+            .output_schema( < #return_type as ::unilang::data::CommandOutput >::output_schema() )
             .end();
           def.namespace = #namespace_lit.to_string();
-          #output_schema_stmt
           def
         })
       }
     };
 
     Ok( output )
+  }
+
+  // ============================================================
+  // #[derive( CommandOutput )]
+  // ============================================================
+
+  /// The `///` comment on an item or field as one line: each doc line trimmed, blank
+  /// lines dropped, the rest joined with spaces.
+  pub fn doc_text( attrs : &[ syn::Attribute ] ) -> String
+  {
+    attrs.iter()
+      .filter( | attr | attr.path().is_ident( "doc" ) )
+      .filter_map( | attr | match &attr.meta
+      {
+        syn::Meta::NameValue( syn::MetaNameValue { value : syn::Expr::Lit( syn::ExprLit { lit : syn::Lit::Str( text ), .. } ), .. } ) =>
+          Some( text.value().trim().to_string() ),
+        _ => None,
+      })
+      .filter( | line | !line.is_empty() )
+      .collect::< Vec< _ > >()
+      .join( " " )
+  }
+
+  pub fn command_output_impl( input : proc_macro2::TokenStream ) -> macro_tools::Result< proc_macro2::TokenStream >
+  {
+    let item : syn::DeriveInput = syn::parse2( input )?;
+    let ident = &item.ident;
+    let record_only = "CommandOutput can only be derived for a struct with named fields: \
+      the output schema is a record with one field per struct field";
+
+    if !item.generics.params.is_empty()
+    {
+      return Err( syn_err!( item.generics.span(), "CommandOutput can't be derived for a generic struct: its output schema must be one fixed record" ) );
+    }
+    let syn::Data::Struct( data ) = &item.data
+    else
+    {
+      return Err( syn_err!( ident.span(), "{}", record_only ) );
+    };
+    let syn::Fields::Named( named ) = &data.fields
+    else
+    {
+      return Err( syn_err!( ident.span(), "{}", record_only ) );
+    };
+    if named.named.is_empty()
+    {
+      return Err( syn_err!( ident.span(), "CommandOutput needs at least one field: a record with no fields describes nothing" ) );
+    }
+
+    let mut field_defs = Vec::new();
+    let mut field_writes = Vec::new();
+    for ( index, field ) in named.named.iter().enumerate()
+    {
+      let field_ident = field.ident.as_ref().expect( "named fields have identifiers" );
+      let field_name = syn::ext::IdentExt::unraw( field_ident ).to_string();
+      let field_ty = &field.ty;
+      let name_lit = syn::LitStr::new( &field_name, field_ident.span() );
+      let doc_lit = syn::LitStr::new( &doc_text( &field.attrs ), field_ident.span() );
+      field_defs.push( qt!
+      {
+        ::unilang::data::OutputFieldDefinition::new( #name_lit, < #field_ty as ::unilang::data::OutputValue >::output_kind() )
+          .with_description( #doc_lit )
+          .with_optional( < #field_ty as ::unilang::data::OutputValue >::is_optional() )
+      });
+      // Field names are Rust identifiers, so the JSON key needs no escaping.
+      let key_lit = syn::LitStr::new( &format!( "{}\"{}\":", if index == 0 { "" } else { "," }, field_name ), field_ident.span() );
+      field_writes.push( qt!
+      {
+        out.push_str( #key_lit );
+        ::unilang::data::OutputValue::write_json( &self.#field_ident, out );
+      });
+    }
+    let struct_doc_lit = syn::LitStr::new( &doc_text( &item.attrs ), ident.span() );
+
+    Ok( qt!
+    {
+      impl ::unilang::data::OutputValue for #ident
+      {
+        fn output_kind() -> ::unilang::data::Kind
+        {
+          ::unilang::data::Kind::Object
+        }
+
+        fn record_fields() -> ::std::vec::Vec< ::unilang::data::OutputFieldDefinition >
+        {
+          ::std::vec![ #( #field_defs ),* ]
+        }
+
+        fn write_json( &self, out : &mut ::std::string::String )
+        {
+          out.push( '{' );
+          #( #field_writes )*
+          out.push( '}' );
+        }
+      }
+
+      impl ::unilang::data::CommandOutput for #ident
+      {
+        fn output_schema() -> ::unilang::data::OutputSchema
+        {
+          ::unilang::data::OutputSchema::new( ::unilang::data::Kind::Object )
+            .with_description( #struct_doc_lit )
+            .with_fields( < Self as ::unilang::data::OutputValue >::record_fields() )
+        }
+
+        fn into_output( self ) -> ::unilang::data::OutputData
+        {
+          let mut content = ::std::string::String::new();
+          ::unilang::data::OutputValue::write_json( &self, &mut content );
+          ::unilang::data::OutputData::new( content, "json" )
+        }
+      }
+    })
+  }
+}
+
+///
+/// Derives `unilang::data::CommandOutput` and `unilang::data::OutputValue` for a record.
+///
+/// The struct becomes a `Kind::Object` output schema with one field per struct field, in
+/// declaration order: the field's name (without `r#`), its kind from the field type's
+/// `OutputValue` impl, its `///` comment as the description, and `optional` when the type
+/// is `Option< T >`. The struct's own `///` comment becomes the schema's description. Values
+/// are written as a JSON object with format `"json"`; a `None` field is written as `null`.
+///
+/// Only non-generic structs with at least one named field are accepted. Every field type
+/// must implement `unilang::data::OutputValue`: `String`, `&'static str`, the integer
+/// types, `f64`, `bool`, `PathBuf`, `Option< T >`, `Vec< T >`, or another derived record.
+///
+/// # Example
+///
+/// ```ignore
+/// /// One build target.
+/// #[ derive( unilang_meta::CommandOutput ) ]
+/// struct Target
+/// {
+///   /// Target name.
+///   name : String,
+///   /// Size in bytes, when built.
+///   size : Option< u64 >,
+/// }
+///
+/// #[ unilang_meta::command( name = ".targets" ) ]
+/// fn targets() -> Vec< Target >
+/// {
+///   vec![ Target { name : "app".into(), size : Some( 1024 ) } ]
+/// }
+/// // .targets declares List(Object) { name: String, size: Integer? } and returns
+/// // [{"name":"app","size":1024}] as "json".
+/// ```
+#[ cfg( feature = "enabled" ) ]
+#[ proc_macro_derive( CommandOutput ) ]
+pub fn derive_command_output( input : proc_macro::TokenStream ) -> proc_macro::TokenStream
+{
+  match impl_core::command_output_impl( input.into() )
+  {
+    Ok( tokens ) => tokens.into(),
+    Err( err ) => err.to_compile_error().into(),
   }
 }
 
@@ -393,6 +557,14 @@ mod impl_core
 ///
 /// `String`, `bool`, `PathBuf`, `i64`, `i32`, `u64`, `u32`, `usize`, `isize`,
 /// and `Option<T>` for each of those (produces an optional argument).
+///
+/// # Return type
+///
+/// Required, and it must implement `unilang::data::CommandOutput`: `String`,
+/// `&'static str`, an integer type, `f64`, `bool`, `PathBuf`, `Vec< T >`, or a
+/// `#[derive( CommandOutput )]` record. The command's output schema is
+/// `< Ret as CommandOutput >::output_schema()` and the wrapper converts the result with
+/// `CommandOutput::into_output()`, so the declaration can't drift from the output.
 ///
 /// # Example
 ///

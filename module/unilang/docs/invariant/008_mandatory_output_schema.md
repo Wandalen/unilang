@@ -1,0 +1,67 @@
+# Invariant: Mandatory Output Schema
+
+### Scope
+
+- **Purpose:** Guarantee every command describes its successful result, so output-consuming modalities never meet an undeclared command
+- **Responsibility:** States the no-undeclared-output property, the two strengths of guarantee behind it, and where each authoring path enforces it
+- **In Scope:** The non-`Option` `output_schema` field, per-path rejection points, schema well-formedness, typed-output correctness, the debug-build conformance check
+- **Out of Scope:** `Kind → JSON Schema` translation (FR-SCHEMA-2..4), the `Kind` grammar itself (see [007_kind_description_language.md](007_kind_description_language.md)), `OutputData` formats other than `json` and text
+
+### Invariant Statement
+
+Every `CommandDefinition` that exists at runtime carries a well-formed `OutputSchema`. No authoring path can produce a command without one, and no consumer handles absence: `CommandDefinition::output_schema()` returns `&OutputSchema`, and `StaticCommandDefinition::output_schema` is a plain `StaticOutputSchema`.
+
+Two strengths of guarantee sit behind that statement:
+
+- **Declared**, on every path: the schema exists (FR-SCHEMA-1) and its `fields` agree with its `kind` (FR-SCHEMA-5).
+- **Correct by construction**, on the typed paths: when a `CommandOutput` type produces the output — a `#[command]` function, or a routine registered with `register_typed` — the schema is derived from that same type, or compared with it at registration, so declaration and output can't disagree (FR-SCHEMA-6, FR-REG-14).
+
+Untyped routines (`register_with_routine`, `command_with_routine`) return `OutputData`, which carries no schema. The interpreter compares their output with their declaration in debug and test builds (FR-SCHEMA-7); in release builds a host can call `OutputSchema::check_output()` itself.
+
+### Enforcement Mechanism
+
+The type carries most of the weight. Because the field isn't an `Option`, every construction path has to supply a value, and each path turns that into an error at its earliest point — compile time for Rust code, build time for build-time YAML/JSON, load time for runtime YAML/JSON. FR-SCHEMA-1's table lists the mechanism per path. Commands the framework itself creates (the global `.help`, `.command.help` companions, the `aggregate_cli_*` demo commands) declare `Kind::String`, which is truthful for their plain-text output.
+
+The build script parses output kinds with the runtime's own parser by compiling `src/data/kind.rs` into itself (`#[path]` module: shared source, not shared linkage, the same pattern [006_build_runtime_separation.md](006_build_runtime_separation.md) describes). So a build-time `kind` means exactly what it would mean at runtime, and a kind the runtime couldn't parse fails the build rather than becoming `String`. The well-formedness rule, `Kind::output_fields_error()`, lives in the same file, so registration and the build script can't drift apart on it.
+
+### Violation Consequences
+
+If any path could produce a command without a schema, every consumer of `output_schema()` would have to handle absence, and REST/MCP generation would have to either omit the response schema, publishing an untyped endpoint, or invent one, publishing a contract nobody declared. A build-time kind that silently becomes `String` fails the same way one level down: the declaration exists, but it says something its author didn't write. And a malformed schema (an `Object` with no fields, a scalar with fields) is a declaration no consumer can interpret consistently.
+
+### Features
+
+| File | Relationship |
+|------|--------------|
+| [006_web_api_modality.md](../feature/006_web_api_modality.md) | FR-SCHEMA-1 (mandatory field), FR-SCHEMA-5 (well-formedness), FR-SCHEMA-6 (typed output), FR-SCHEMA-7 (conformance check) |
+| [001_command_registry.md](../feature/001_command_registry.md) | FR-REG-14: typed routine registration and its bind-time schema comparison |
+
+### Invariants
+
+| File | Relationship |
+|------|--------------|
+| [006_build_runtime_separation.md](006_build_runtime_separation.md) | Shared-source pattern the build script uses to compile `src/data/kind.rs` |
+| [007_kind_description_language.md](007_kind_description_language.md) | The `Kind` grammar every `output_schema` `kind` is written in |
+
+### APIs
+
+| File | Relationship |
+|------|--------------|
+| [001_public_types.md](../api/001_public_types.md) | `OutputSchema`, `CommandOutput`, `OutputValue`, `StaticOutputSchema` public type definitions |
+
+### Sources
+
+| File | Relationship |
+|------|--------------|
+| `src/data/command_definition/` | Non-`Option` field, accessor, builder typestate, serde rejection |
+| `src/static_data/mod.rs` | Non-`Option` `StaticCommandDefinition::output_schema` and its constructor parameter |
+| `src/data/kind.rs` | `Kind::output_fields_error()`, the well-formedness rule shared with the build script |
+| `build/codegen.rs` | Build-time rejection of a missing schema; strict kind parsing |
+
+### Tests
+
+| File | Relationship |
+|------|--------------|
+| `tests/data/output_schema_mandatory.rs` | Load-time rejection and well-formedness at registration |
+| `tests/build/output_schema_build_time.rs` | Build-time rejection and strict kinds |
+| `tests/compile_fail/t60_builder_missing_output_schema.rs` | Builder without a schema doesn't compile |
+| `tests/compile_fail/t61_static_literal_missing_output_schema.rs` | `StaticCommandDefinition` literal without a schema doesn't compile |

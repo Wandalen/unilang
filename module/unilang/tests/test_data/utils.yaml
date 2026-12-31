@@ -1,6 +1,8 @@
 - name: ".example"
   namespace: ""
   description: "Example utility command from utils module"
+  output_schema:
+    kind: String
   hint: "Utility command for testing"
   status: "stable"
   version: "1.0.0"

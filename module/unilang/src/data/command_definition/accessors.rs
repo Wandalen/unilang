@@ -167,11 +167,11 @@ impl CommandDefinition
     self.show_version_in_help
   }
 
-  /// Returns the output schema, if declared
+  /// Returns the output schema. Every command has one (FR-SCHEMA-1).
   #[ must_use ]
-  pub fn output_schema( &self ) -> Option< &OutputSchema >
+  pub fn output_schema( &self ) -> &OutputSchema
   {
-    self.output_schema.as_ref()
+    &self.output_schema
   }
 
   // ===================================================================
@@ -354,11 +354,11 @@ impl CommandDefinition
     self
   }
 
-  /// Sets the output schema
+  /// Replaces the output schema
   #[ must_use ]
-  pub fn with_output_schema( mut self, schema : OutputSchema ) -> Self
+  pub fn with_output_schema( mut self, schema : impl Into< OutputSchema > ) -> Self
   {
-    self.output_schema = Some( schema );
+    self.output_schema = schema.into();
     self
   }
 }

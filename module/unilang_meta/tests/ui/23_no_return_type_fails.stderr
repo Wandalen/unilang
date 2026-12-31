@@ -1,0 +1,5 @@
+error: a unilang command must return a value whose type implements unilang::data::CommandOutput (for example String); the command's output schema comes from that type
+ --> tests/ui/23_no_return_type_fails.rs:7:4
+  |
+7 | fn noop()
+  |    ^^^^

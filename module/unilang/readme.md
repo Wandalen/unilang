@@ -36,6 +36,8 @@ Create `unilang.commands.yaml`:
 ```yaml
 - name: ".greet"
   description: "Greeting command"
+  output_schema:
+    kind: String
   arguments:
     - name: "name"
       kind: "String"

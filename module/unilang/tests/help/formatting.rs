@@ -69,6 +69,7 @@ fn test_help_formatting_is_readable()
     .version("0.1.0")
     .tags(vec!["automation".to_string(), "file".to_string()])
     .idempotent(true)
+    .output_schema(Kind::String)
     .end();
 
   registry.register(test_cmd).expect("Registration should succeed");
@@ -184,6 +185,7 @@ fn test_help_formatting_visual_hierarchy()
     .status("stable")
     .version("1.0.0")
     .idempotent(true)
+    .output_schema(Kind::String)
     .end();
   
   registry.register(test_cmd).expect("Registration should succeed");

@@ -58,6 +58,17 @@ mod discovery;
 mod type_hints;
 #[cfg(feature = "static_registry")]
 mod validation;
+#[cfg(feature = "static_registry")]
+mod error;
+// The runtime's own `Kind` and `OutputSchema`, compiled in unchanged so a build-time
+// `output_schema` is parsed and checked exactly as a runtime-loaded one (FR-SCHEMA-1, FR-SCHEMA-5).
+#[cfg(feature = "static_registry")]
+#[path = "../src/data/kind.rs"]
+mod kind;
+#[cfg(feature = "static_registry")]
+#[allow(dead_code)] // Builder-style helpers the build script doesn't call
+#[path = "../src/data/output_schema.rs"]
+mod output_schema;
 
 #[cfg(feature = "static_registry")]
 use type_hints::{ TypeAnalyzer, HintGenerator };

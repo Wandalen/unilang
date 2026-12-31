@@ -104,6 +104,7 @@ fn main() -> Result< (), Box< dyn core::error::Error > >
       tags: vec![ "security".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let validate_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |

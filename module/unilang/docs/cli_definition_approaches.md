@@ -133,6 +133,8 @@ Ridiculous/impractical approaches have been excluded (e.g., Windows Registry, HT
 - name: ".video.search"
   namespace: ""
   description: "Search for videos"
+  output_schema:
+    kind: String
   arguments:
     - name: "query"
       kind: "String"
@@ -229,6 +231,7 @@ let registry = CommandRegistry::builder()
   .command_with_routine(
     ".greet",
     "Greets the user by name",
+    Kind::String,
     |cmd, _ctx| {
       let name = cmd.arguments.get("name")
         .and_then(|v| {
@@ -283,6 +286,7 @@ const GREET_CMD: StaticCommandDefinition = StaticCommandDefinition::new(
   ".greet",
   "",
   "Greets the user by name",
+  StaticOutputSchema::new( StaticKind::String ),
 )
 .with_hint("Say hello to someone")
 .with_version("2.0.0");
@@ -309,7 +313,7 @@ fn greet_routine(cmd: VerifiedCommand, _ctx: ExecutionContext)
 
 // Register with named routine
 let registry = CommandRegistry::builder()
-  .command_with_routine(".greet", "Greets the user", greet_routine)
+  .command_with_routine(".greet", "Greets the user", Kind::String, greet_routine)
   .build();
 ```
 
@@ -387,6 +391,7 @@ fn main() {
   let cmd = CommandDefinition::former()
     .name(".search")
     .description("Search command")
+    .output_schema(Kind::String)
     .end();
 
   let routine = Box::new(|cmd, ctx| { /* ... */ });
@@ -555,6 +560,8 @@ command! {
 const COMMANDS: &str = r#"
 - name: example
   description: Example command
+  output_schema:
+    kind: String
   arguments: []
 "#;
 

@@ -144,6 +144,7 @@ impl CommandRegistry
   /// - Command name doesnt start with '.' prefix
   /// - Namespace is non-empty but doesnt start with '.' prefix
   /// - Parameter has `multiple:true` but non-List storage type
+  /// - Output schema is malformed (FR-SCHEMA-5)
   /// - Command with same name already exists (duplicate)
   pub fn register( &mut self, command : CommandDefinition ) -> Result< (), Error >
   {
@@ -285,6 +286,50 @@ impl CommandRegistry
     }
 
     Ok(())
+  }
+
+  ///
+  /// Registers a command with a typed routine (FR-REG-14).
+  ///
+  /// The routine returns any `T : CommandOutput` instead of `OutputData`. Before anything is
+  /// registered, `T`'s schema is compared with the command's declared `output_schema` —
+  /// kind, field names, field kinds, field optionality; descriptions and field order aren't
+  /// compared — so a definition loaded from YAML can't drift from the routine bound to it.
+  /// Otherwise identical to `register_with_routine()`.
+  ///
+  /// # Errors
+  ///
+  /// `Error::Registration` naming both schemas when they differ, plus everything
+  /// `register_with_routine()` returns.
+  ///
+  /// # Examples
+  ///
+  /// ```rust
+  /// use unilang::data::{ CommandDefinition, Kind };
+  /// use unilang::registry::CommandRegistry;
+  ///
+  /// let mut registry = CommandRegistry::new();
+  /// let count = CommandDefinition::former()
+  ///   .name( ".count" )
+  ///   .description( "Counts things" )
+  ///   .output_schema( Kind::Integer )
+  ///   .end();
+  /// registry.register_typed( &count, | _cmd, _ctx | Ok( 42_i64 ) ).unwrap();
+  ///
+  /// let drifted = CommandDefinition::former()
+  ///   .name( ".drifted" )
+  ///   .description( "Declares text but returns a number" )
+  ///   .output_schema( Kind::String )
+  ///   .end();
+  /// assert!( registry.register_typed( &drifted, | _cmd, _ctx | Ok( 42_i64 ) ).is_err() );
+  /// ```
+  pub fn register_typed< T, F >( &mut self, command_def : &CommandDefinition, routine : F ) -> Result< (), Error >
+  where
+    T : crate::data::CommandOutput,
+    F : Fn( crate::semantic::VerifiedCommand, crate::interpreter::ExecutionContext ) -> Result< T, ErrorData > + Send + Sync + 'static,
+  {
+    let routine = super::typed::typed_routine( command_def, routine )?;
+    self.register_with_routine( command_def, routine )
   }
 
   ///

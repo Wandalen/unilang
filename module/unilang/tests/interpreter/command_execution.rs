@@ -17,7 +17,7 @@
 //! - `integration/end_to_end.rs` - Complete execution workflows
 
 
-use unilang::data::{ ArgumentDefinition, CommandDefinition, Kind, ArgumentAttributes, OutputData };
+use unilang::data::{ ArgumentDefinition, CommandDefinition, Kind, ArgumentAttributes, OutputData, OutputFieldDefinition, OutputSchema };
 use unilang::registry::CommandRegistry;
 use unilang::semantic::{ SemanticAnalyzer, VerifiedCommand };
 use unilang::interpreter::{ ExecutionContext, Interpreter };
@@ -88,6 +88,7 @@ fn create_test_command( name : &str ) -> CommandDefinition
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -308,6 +309,7 @@ fn test_execution_with_complex_arguments()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let complex_routine = Box::new( |cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
@@ -372,7 +374,11 @@ fn test_execution_performance()
 fn test_execution_output_formats()
 {
   let mut registry = CommandRegistry::new();
-  let cmd = create_test_command( ".format" );
+  let cmd = create_test_command( ".format" ).with_output_schema( OutputSchema::new( Kind::Object ).with_fields( vec!
+  [
+    OutputFieldDefinition::new( "message", Kind::String ),
+    OutputFieldDefinition::new( "status", Kind::String ),
+  ]));
 
   let format_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
     Ok( OutputData {

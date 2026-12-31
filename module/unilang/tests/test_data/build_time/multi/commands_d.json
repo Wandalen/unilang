@@ -3,6 +3,7 @@
     "name": "multi_json_d",
     "namespace": ".multitest",
     "description": "Second JSON command in multi-file setup",
+    "output_schema": { "kind": "String" },
     "arguments": [],
     "status": "stable",
     "version": "1.0.0",

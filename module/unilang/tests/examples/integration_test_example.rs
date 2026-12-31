@@ -5,7 +5,7 @@
 //! interactions and data flow through multiple system layers.
 
 
-use unilang::data::{ ArgumentDefinition, CommandDefinition, Kind, ArgumentAttributes };
+use unilang::data::{ ArgumentDefinition, CommandDefinition, Kind, ArgumentAttributes, OutputFieldDefinition, OutputSchema };
 use unilang::registry::CommandRegistry;
 use unilang::semantic::{ SemanticAnalyzer, VerifiedCommand };
 use unilang::interpreter::{ ExecutionContext, Interpreter };
@@ -29,7 +29,7 @@ fn test_complete_command_processing_pipeline()
   // Create a command that tests actual data flow
   let process_cmd = CommandDefinition::former()
     .name( ".process" )
-    .description( "Process data with specified format" )
+    .description( "Process data into a record" )
     .arguments( vec![
       ArgumentDefinition {
         name : "input".to_string(),
@@ -44,21 +44,8 @@ fn test_complete_command_processing_pipeline()
         aliases : vec![ "data".to_string() ],
         tags : vec![ "processing".to_string() ],
       },
-      ArgumentDefinition {
-        name : "format".to_string(),
-        description : "Output format".to_string(),
-        kind : Kind::String,
-        hint : "Format for output".to_string(),
-        attributes : ArgumentAttributes {
-          optional : true,
-          default : Some( "text".to_string() ),
-          ..Default::default()
-        },
-        validation_rules : vec![],
-        aliases : vec![],
-        tags : vec![],
-      }
     ])
+    .output_schema( OutputSchema::new( Kind::Object ).with_fields( vec![ OutputFieldDefinition::new( "processed", Kind::String ) ] ) )
     .end();
 
   // Integration test routine that demonstrates data processing
@@ -71,21 +58,11 @@ fn test_complete_command_processing_pipeline()
       None => return Err( ErrorData::new( ErrorCode::ArgumentMissing, "Input argument required".to_string() ) ),
     };
 
-    let format = cmd.arguments.get( "format" )
-      .map( |v| v.to_string() )
-      .unwrap_or_else( || "text".to_string() );
-
-    // Process data based on format (integration logic)
-    let processed_content = match format.as_str()
-    {
-      "json" => format!( r#"{{"processed": "{}"}}"#, input_value ),
-      "xml" => format!( "<processed>{}</processed>", input_value ),
-      _ => format!( "Processed: {}", input_value ),
-    };
-
+    // The declared output is a record, so it's returned as JSON; rendering a record
+    // for people is the host's job, not the routine's
     Ok( OutputData {
-      content : processed_content,
-      format,
+      content : format!( r#"{{"processed": "{}"}}"#, input_value ),
+      format : "json".to_string(),
       execution_time_ms : None,
     })
   });
@@ -93,7 +70,7 @@ fn test_complete_command_processing_pipeline()
   registry.register_with_routine( &process_cmd, integration_routine ).unwrap();
 
   // Act - Exercise complete pipeline with real data flow
-  let input_command = r#".process input::"test data" format::"json""#;
+  let input_command = r#".process input::"test data""#;
 
   // 1. Parse command
   let parser = Parser::new( UnilangParserOptions::default() );
@@ -114,7 +91,7 @@ fn test_complete_command_processing_pipeline()
   let output = outputs.into_iter().next().unwrap();
 
   // Assert - Verify complete data flow
-  assert_eq!( output.format, "json", "Output format should match requested format" );
+  assert_eq!( output.format, "json", "A record is returned as JSON" );
   assert!( output.content.contains( "test data" ), "Output should contain processed input data" );
   assert!( output.content.contains( "processed" ), "Output should indicate processing occurred" );
 
@@ -167,6 +144,7 @@ fn test_parser_semantic_analyzer_contract()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let contract_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {
@@ -231,6 +209,7 @@ fn test_pipeline_state_transitions()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let echo_routine = Box::new( |cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {
@@ -298,6 +277,7 @@ fn test_error_propagation_through_components()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let error_routine = Box::new( |cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {
@@ -391,6 +371,7 @@ fn test_integration_performance_characteristics()
           tags : vec![],
         }
       ])
+      .output_schema( Kind::String )
       .end();
 
     let perf_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {

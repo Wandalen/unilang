@@ -147,6 +147,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "pattern".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let types_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |

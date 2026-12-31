@@ -1,6 +1,8 @@
 - name: ".example"
   namespace: ""
   description: "Example command from external YAML module"
+  output_schema:
+    kind: String
   hint: "External command for testing"
   status: "stable"
   version: "1.0.0"

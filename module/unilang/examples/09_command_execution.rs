@@ -56,6 +56,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "personal".to_string() ],
     }
   ])
+  .output_schema( Kind::String )
   .end();
 
   let hello_routine = Box::new( | cmd : VerifiedCommand, _ctx : ExecutionContext |
@@ -110,6 +111,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "output".to_string() ],
     }
   ])
+  .output_schema( Kind::String )
   .end();
 
   let status_routine = Box::new( | cmd : VerifiedCommand, ctx : ExecutionContext |
@@ -193,6 +195,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "required".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let divide_routine = Box::new( | cmd : VerifiedCommand, _ctx : ExecutionContext |
@@ -281,6 +284,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "required".to_string(), "numeric".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let analyze_routine = Box::new( | cmd : VerifiedCommand, _ctx : ExecutionContext |

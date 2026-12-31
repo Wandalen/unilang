@@ -72,6 +72,7 @@ fn regression_task_024_multiple_parameter_collection_exact_reproduction()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let run_routine = Box::new( |cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {
@@ -169,6 +170,7 @@ fn regression_backward_compatibility_single_parameter_usage()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let test_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {
@@ -260,6 +262,7 @@ fn regression_multiple_parameter_performance_no_degradation()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let perf_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {
@@ -356,6 +359,7 @@ fn regression_edge_case_parameter_collection_robustness()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let edge_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {
@@ -501,6 +505,7 @@ fn regression_api_stability()
   let cmd = CommandDefinition::former()
     .name( ".api_test" )
     .description( "API stability test" )
+    .output_schema( Kind::String )
     .end();
 
   let api_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {
@@ -557,6 +562,7 @@ fn regression_output_format_stability()
         tags : vec![ "file".to_string() ],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let stable_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {

@@ -49,6 +49,8 @@ registry.register_with_routine(&greet_cmd, greet_routine)?;
 ```yaml
 - name: ".greet"
   description: "Greeting command"
+  output_schema:
+    kind: String
   arguments:
     - name: "name"
       kind: "String"

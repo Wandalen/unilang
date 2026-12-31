@@ -75,6 +75,7 @@ fn create_multiple_command( name : &str, param_name : &str, multiple_attr : bool
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -128,6 +129,7 @@ fn create_mixed_command() -> CommandDefinition
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
 }
 

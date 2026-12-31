@@ -5,6 +5,8 @@
 - name: ".test.empty_version"
   namespace: ""
   description: "This command has empty version - should fail validation"
+  output_schema:
+    kind: String
   arguments: []
   status: "stable"
   version: ""

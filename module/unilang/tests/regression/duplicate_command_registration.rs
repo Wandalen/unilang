@@ -31,6 +31,7 @@
 #![ allow( clippy::doc_markdown ) ]
 
 use unilang::{ CommandDefinition, CommandRegistry };
+use unilang::data::Kind;
 
 // test_kind: bug_reproducer(BUG-091)
 #[ test ]
@@ -41,6 +42,7 @@ fn test_duplicate_registration_fails()
   let cmd = CommandDefinition::former()
     .name( ".test" )
     .description( "Test command" )
+    .output_schema( Kind::String )
     .end();
 
   // First registration succeeds
@@ -73,6 +75,7 @@ fn test_merging_registries_with_duplicates()
   let cmd1 = CommandDefinition::former()
     .name( ".shared_test" )
     .description( "Shared test command" )
+    .output_schema( Kind::String )
     .end();
   registry1.register( cmd1.clone() ).unwrap();
 

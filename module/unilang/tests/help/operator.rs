@@ -36,6 +36,7 @@ fn test_help_operator_shows_help_not_error()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
   ).expect( "Registration should succeed" );
 
@@ -118,6 +119,7 @@ fn test_help_operator_with_multiple_required_args()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
   ).expect( "Registration should succeed" );
 
@@ -180,6 +182,7 @@ fn test_help_operator_takes_precedence_over_validation()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
   ).expect( "Registration should succeed" );
 
@@ -237,6 +240,7 @@ fn test_normal_command_without_help_operator_still_validates()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
   ).expect( "Registration should succeed" );
 

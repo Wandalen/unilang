@@ -81,6 +81,7 @@ fn test_static_register_validates_command_name()
       .name( "invalid_no_dot" )  // INVALID: missing dot prefix
       .description( "Invalid command" )
       .version( "1.0.0" )
+      .output_schema( Kind::String )
       .end()
   });
 
@@ -121,6 +122,7 @@ fn test_static_register_validates_namespace()
     .namespace( "invalid_namespace" )  // INVALID: non-empty without dot prefix
     .description( "Command with invalid namespace" )
     .version( "1.0.0" )
+    .output_schema( Kind::String )
     .end();
 
   // CommandRegistry correctly rejects this
@@ -156,6 +158,7 @@ fn test_static_registry_generates_auto_help()
     .description( "Test command for auto-help verification" )
     .version( "1.0.0" )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   static_reg.register( cmd );
@@ -187,6 +190,7 @@ fn test_static_registry_auto_help_content()
     .description( "This is my unique description for testing" )
     .version( "1.0.0" )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   static_reg.register( cmd );
@@ -221,6 +225,7 @@ fn test_static_registry_no_help_for_help()
     .description( "Test for help recursion prevention" )
     .version( "1.0.0" )
     .auto_help_enabled( true )
+    .output_schema( Kind::String )
     .end();
 
   static_reg.register( cmd );
@@ -257,6 +262,7 @@ fn test_alias_resolution_works_for_static()
     .description( "Command with aliases" )
     .version( "1.0.0" )
     .aliases( vec![ ".lcn".to_string(), ".lc".to_string() ] )
+    .output_schema( Kind::String )
     .end();
 
   static_reg.register( cmd );
@@ -299,6 +305,7 @@ fn test_conversion_preserves_aliases()
     .description( "Command with aliases" )
     .version( "1.0.0" )
     .aliases( vec![ ".ac".to_string() ] )
+    .output_schema( Kind::String )
     .end();
 
   static_reg.register( cmd );
@@ -336,12 +343,14 @@ fn test_static_register_detects_duplicates()
     .name( ".duplicate" )
     .description( "First registration" )
     .version( "1.0.0" )
+    .output_schema( Kind::String )
     .end();
 
   let cmd2 = CommandDefinition::former()
     .name( ".duplicate" )
     .description( "Second registration - should fail" )
     .version( "2.0.0" )
+    .output_schema( Kind::String )
     .end();
 
   static_reg.register( cmd1.clone() );

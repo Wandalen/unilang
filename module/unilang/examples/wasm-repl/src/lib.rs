@@ -92,6 +92,7 @@ impl UniLangWasmRepl {
           tags: Vec::new(),
         }
       ])
+      .output_schema(Kind::String)
       .end();
 
     let echo_routine = Box::new(|cmd: unilang::semantic::VerifiedCommand, _ctx| {
@@ -137,6 +138,7 @@ impl UniLangWasmRepl {
           tags: Vec::new(),
         },
       ])
+      .output_schema(Kind::String)
       .end();
 
     let add_routine = Box::new(|cmd: unilang::semantic::VerifiedCommand, _ctx| {

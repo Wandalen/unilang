@@ -232,6 +232,26 @@ impl StaticCommandRegistry {
     Ok(())
   }
 
+  /// Registers a command with a typed routine (FR-REG-14).
+  ///
+  /// Same schema comparison as `CommandRegistry::register_typed()`, which makes this the
+  /// safe way to bind a routine to a PHF command: the definition comes from YAML, the
+  /// routine from Rust, and registration fails if they disagree. Otherwise identical to
+  /// `register_with_routine()`.
+  ///
+  /// # Errors
+  ///
+  /// `Error::Registration` naming both schemas when the routine's schema differs from the
+  /// command's declared one.
+  pub fn register_typed< T, F >( &mut self, command : CommandDefinition, routine : F ) -> Result< (), Error >
+  where
+    T : crate::data::CommandOutput,
+    F : Fn( crate::semantic::VerifiedCommand, crate::interpreter::ExecutionContext ) -> Result< T, crate::data::ErrorData > + Send + Sync + 'static,
+  {
+    let routine = super::typed::typed_routine( &command, routine )?;
+    self.register_with_routine( command, routine )
+  }
+
   ///
   /// Removes a dynamically-registered command, returning its definition if it existed.
   ///

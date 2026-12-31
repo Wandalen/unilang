@@ -127,6 +127,7 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
       tags: vec![ "display".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   #[ allow( deprecated ) ]
@@ -225,6 +226,7 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
       tags: vec![ "output".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   #[ allow( deprecated ) ]
@@ -300,6 +302,7 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
       tags: vec![ "output".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   #[ allow( deprecated ) ]

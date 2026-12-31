@@ -366,6 +366,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "authentication".to_string(), "security".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   // Implementation routine - demonstrates handling of sensitive arguments
@@ -428,6 +429,7 @@ fn main() -> Result< (), unilang::error::Error >
   .http_method_hint( "GET".to_string() )
   .examples( vec![ "ping".to_string() ] ) // Simple usage
   .arguments( vec![] ) // No arguments - demonstrates minimal command
+  .output_schema( Kind::String )
   .end();
 
   let ping_routine = Box::new( | _cmd : unilang::semantic::VerifiedCommand, _ctx |

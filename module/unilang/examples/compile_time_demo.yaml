@@ -12,6 +12,8 @@
 - name: ".cmd1.process"
   namespace: ""
   description: "Process two values"
+  output_schema:
+    kind: String
   hint: "Generic processing operation"
   arguments:
     - name: "input1"
@@ -39,6 +41,8 @@
 - name: ".cmd1.execute"
   namespace: ""
   description: "Execute operation on two values"
+  output_schema:
+    kind: String
   hint: "Generic execution operation"
   arguments:
     - name: "value1"
@@ -66,6 +70,8 @@
 - name: ".cmd2.list"
   namespace: ""
   description: "List items"
+  output_schema:
+    kind: String
   hint: "Generic listing operation"
   arguments:
     - name: "target"
@@ -88,6 +94,8 @@
 - name: ".cmd2.copy"
   namespace: ""
   description: "Copy an item"
+  output_schema:
+    kind: String
   hint: "Generic copy operation"
   arguments:
     - name: "source"
@@ -117,6 +125,8 @@
 - name: ".svc1.connect"
   namespace: ""
   description: "Connect to service"
+  output_schema:
+    kind: String
   hint: "Generic service connection"
   arguments:
     - name: "endpoint"

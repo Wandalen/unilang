@@ -202,7 +202,7 @@ impl MultiYamlAggregator
     aliases_const_name : &str,
     permissions_const_name : &str,
     examples_const_name : &str,
-    output_schema_const_name : Option< &str >,
+    output_schema_const_name : &str,
   ) -> String
   {
     let mut content = String::new();
@@ -292,12 +292,8 @@ impl MultiYamlAggregator
     // show_version_in_help: controls whether version is displayed in help output
     content.push_str( &format!( "  show_version_in_help: {},\n", cmd.show_version_in_help() ) );
 
-    // output_schema: describes the shape of this command's successful result, if declared
-    match output_schema_const_name
-    {
-      Some( name ) => content.push_str( &format!( "  output_schema: Some( {} ),\n", name ) ),
-      None => content.push_str( "  output_schema: None,\n" ),
-    }
+    // output_schema: describes the shape of this command's successful result (mandatory, FR-SCHEMA-1)
+    content.push_str( &format!( "  output_schema: {},\n", output_schema_const_name ) );
 
     content
   }
@@ -337,13 +333,9 @@ impl MultiYamlAggregator
     if !cmd.permissions().is_empty() { code.push_str( &Self::generate_string_array( cmd.permissions(), &permissions_const_name ) ); }
     if !cmd.examples().is_empty() { code.push_str( &Self::generate_string_array( cmd.examples(), &examples_const_name ) ); }
 
-    // Output schema, if declared
-    let output_schema_const_name = cmd.output_schema().map( | schema |
-    {
-      let name = format!( "{}_OUTPUT_SCHEMA", const_name_base );
-      code.push_str( &Self::generate_output_schema_const( schema, &const_name_base, &name ) );
-      name
-    } );
+    // Output schema (every command has one)
+    let output_schema_const_name = format!( "{}_OUTPUT_SCHEMA", const_name_base );
+    code.push_str( &Self::generate_output_schema_const( cmd.output_schema(), &const_name_base, &output_schema_const_name ) );
 
     // Command definition static
     let const_name = format!( "{}_CMD", const_name_base );
@@ -355,7 +347,7 @@ impl MultiYamlAggregator
       &aliases_const_name,
       &permissions_const_name,
       &examples_const_name,
-      output_schema_const_name.as_deref(),
+      &output_schema_const_name,
     ) );
     code.push_str( "};\n\n" );
 

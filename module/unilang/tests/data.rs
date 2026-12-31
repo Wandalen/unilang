@@ -17,10 +17,10 @@ mod data {
   mod get_string_normalized;
   mod kind_serde_asymmetry;
   mod loader;
-  mod output_schema_field_backward_compat;
   mod output_schema_field_codegen;
   mod output_schema_field_conversion;
   mod output_schema_field_unit;
+  mod output_schema_mandatory;
   mod static_data;
   mod static_data_auto_help;
   mod static_data_category;

@@ -29,6 +29,7 @@ use unilang::
   data::OutputData,
   semantic::VerifiedCommand,
 };
+use unilang::data::Kind;
 
 // ============================================================================
 // IC1: Basic Registration Tests
@@ -44,6 +45,7 @@ fn test_ic1_1_single_inline_closure_registration()
     .command_with_routine(
       ".greet",
       "Greets the user",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -75,6 +77,7 @@ fn test_ic1_2_inline_closure_execution()
     .command_with_routine(
       ".echo",
       "Echoes input",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -121,6 +124,7 @@ fn test_ic2_1_multiple_inline_closures_chain()
     .command_with_routine(
       ".cmd1",
       "First command",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -133,6 +137,7 @@ fn test_ic2_1_multiple_inline_closures_chain()
     .command_with_routine(
       ".cmd2",
       "Second command",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -145,6 +150,7 @@ fn test_ic2_1_multiple_inline_closures_chain()
     .command_with_routine(
       ".cmd3",
       "Third command",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -172,6 +178,7 @@ fn test_ic2_2_each_closure_executes_independently()
     .command_with_routine(
       ".add",
       "Adds numbers",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -184,6 +191,7 @@ fn test_ic2_2_each_closure_executes_independently()
     .command_with_routine(
       ".multiply",
       "Multiplies numbers",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -232,6 +240,7 @@ fn test_ic3_1_auto_help_generated_for_inline()
     .command_with_routine(
       ".test",
       "Test command",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -265,6 +274,7 @@ fn test_ic3_2_help_command_execution()
     .command_with_routine(
       ".example",
       "Example command for help test",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -310,6 +320,7 @@ fn test_ic4_1_closure_captures_external_variables()
     .command_with_routine(
       ".capture",
       "Captures external variable",
+      Kind::String,
       move |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -348,6 +359,7 @@ fn test_ic4_2_multiple_closures_different_captures()
     .command_with_routine(
       ".first",
       "First captured",
+      Kind::String,
       move |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -360,6 +372,7 @@ fn test_ic4_2_multiple_closures_different_captures()
     .command_with_routine(
       ".second",
       "Second captured",
+      Kind::String,
       move |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -406,6 +419,8 @@ fn test_ic5_1_mix_yaml_and_inline_closures()
 - name: ".yaml_cmd"
   namespace: ""
   description: "YAML command"
+  output_schema:
+    kind: String
   hint: "From YAML"
   status: "stable"
   version: "1.0.0"
@@ -426,6 +441,7 @@ fn test_ic5_1_mix_yaml_and_inline_closures()
     .command_with_routine(
       ".inline_cmd",
       "Inline command",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -459,6 +475,7 @@ fn test_ic5_2_mix_json_and_inline_closures()
     "name": ".json_cmd",
     "namespace": "",
     "description": "JSON command",
+    "output_schema": { "kind": "String" },
     "hint": "From JSON",
     "status": "stable",
     "version": "1.0.0",
@@ -481,6 +498,7 @@ fn test_ic5_2_mix_json_and_inline_closures()
     .command_with_routine(
       ".inline_cmd",
       "Inline command",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -520,6 +538,7 @@ fn test_ic6_1_invalid_command_name_logs_error()
     .command_with_routine(
       "invalid", // ❌ Missing dot prefix - panics here
       "Invalid command",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -547,6 +566,7 @@ fn test_ic6_2_builder_chain_continues_after_error()
     .command_with_routine(
       "invalid1", // ❌ Missing dot prefix - panics here
       "Invalid 1",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -559,6 +579,7 @@ fn test_ic6_2_builder_chain_continues_after_error()
     .command_with_routine(
       ".valid",
       "Valid command",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -585,6 +606,7 @@ fn test_ic7_1_inline_command_found_in_registry()
     .command_with_routine(
       ".lookup_test",
       "Lookup test command",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {
@@ -615,6 +637,7 @@ fn test_ic7_2_command_metadata_correct()
     .command_with_routine(
       ".metadata_test",
       "This is the description",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData
         {

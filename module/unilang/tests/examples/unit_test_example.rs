@@ -45,6 +45,7 @@ fn test_semantic_analyzer_validates_required_arguments()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   // Register command with test routine
@@ -161,6 +162,7 @@ fn test_command_registry_runtime_integration()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   // Test routine that tracks if it was called
@@ -258,6 +260,7 @@ fn test_semantic_analyzer_error_conditions()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let test_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, ErrorData> {
@@ -329,6 +332,7 @@ fn create_simple_test_command( name : &str ) -> CommandDefinition
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
 }
 

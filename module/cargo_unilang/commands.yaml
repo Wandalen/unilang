@@ -7,6 +7,8 @@
 - name: "."
   namespace: ""
   description: "Show general help for cargo_unilang"
+  output_schema:
+    kind: String
   hint: "Display usage, commands, and examples"
   status: "stable"
   version: "1.0.0"
@@ -19,6 +21,8 @@
 - name: ".help"
   namespace: ""
   description: "Show general help for cargo_unilang (same as .)"
+  output_schema:
+    kind: String
   hint: "Display usage, commands, and examples"
   status: "stable"
   version: "1.0.0"
@@ -32,6 +36,8 @@
 - name: ".new"
   namespace: ""
   description: "Create new unilang project with correct structure"
+  output_schema:
+    kind: String
   hint: "Scaffold unilang CLI project preventing common mistakes"
   status: "stable"
   version: "1.0.0"
@@ -99,6 +105,8 @@
 - name: ".new.help"
   namespace: ""
   description: "Show help for .new command"
+  output_schema:
+    kind: String
   hint: "Display detailed .new command documentation"
   status: "stable"
   version: "1.0.0"
@@ -112,6 +120,8 @@
 - name: ".check"
   namespace: ""
   description: "Validate unilang project for common mistakes"
+  output_schema:
+    kind: String
   hint: "Check for custom build.rs, duplicate deps, deprecated API"
   status: "stable"
   version: "1.0.0"
@@ -157,6 +167,8 @@
 - name: ".check.help"
   namespace: ""
   description: "Show help for .check command"
+  output_schema:
+    kind: String
   hint: "Display detailed .check command documentation"
   status: "stable"
   version: "1.0.0"

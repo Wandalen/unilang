@@ -23,7 +23,7 @@ use core::time::Duration;
 use std::collections::HashMap;
 use tempfile::tempdir;
 use std::fs;
-use unilang::data::CommandDefinition;
+use unilang::data::{ CommandDefinition, Kind };
 
 // Test the static command registry performance requirements
 
@@ -300,6 +300,7 @@ fn create_minimal_command_definition( name: &str, description: &str ) -> Command
     .http_method_hint( "GET".to_string() )
     .examples( vec![] )
     .arguments( vec![] )
+    .output_schema( Kind::String )
     .end()
 }
 

@@ -32,6 +32,7 @@
 #![ allow( clippy::doc_markdown ) ]
 
 use unilang::{ CommandDefinition, CommandRegistry };
+use unilang::data::Kind;
 
 // test_kind: bug_reproducer(BUG-092)
 #[ test ]
@@ -42,6 +43,7 @@ fn test_namespace_requires_dot_prefix()
   let mut cmd = CommandDefinition::former()
     .name( ".test_command" )
     .description( "Test command" )
+    .output_schema( Kind::String )
     .end();
 
   // Invalid: namespace without dot prefix
@@ -71,6 +73,7 @@ fn test_valid_namespace_accepted()
   let mut cmd = CommandDefinition::former()
     .name( ".test_command" )
     .description( "Test command" )
+    .output_schema( Kind::String )
     .end();
 
   cmd.namespace = ".collections".to_string();
@@ -94,6 +97,7 @@ fn test_empty_namespace_accepted()
     .name( ".root_command" )
     .description( "Root command" )
     .namespace( String::new() )
+    .output_schema( Kind::String )
     .end();
 
   let result = registry.register( cmd );

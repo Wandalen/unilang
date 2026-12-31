@@ -75,6 +75,7 @@ fn create_run_command_definition() -> CommandDefinition
         .description( "Number of parallel executions" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end()
 }
 

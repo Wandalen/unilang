@@ -34,6 +34,7 @@ mod map;
 mod builder;
 mod dynamic;
 mod help;
+mod typed;
 mod trait_impl;
 #[ cfg( feature = "static_registry" ) ]
 mod static_reg;

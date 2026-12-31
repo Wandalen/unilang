@@ -91,6 +91,7 @@ fn create_run_command() -> CommandDefinition
         tags : vec![],
       },
     ])
+    .output_schema( Kind::String )
     .end()
 }
 

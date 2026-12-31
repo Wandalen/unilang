@@ -19,8 +19,8 @@
 //! - `HelpDisplayOptions` for global version hiding
 //! - `src/help.rs` for help formatting implementation
 
-use unilang::static_data::StaticCommandDefinition;
-use unilang::data::CommandDefinition;
+use unilang::static_data::{ StaticCommandDefinition, StaticKind, StaticOutputSchema };
+use unilang::data::{ CommandDefinition, Kind };
 use unilang::help::HelpDisplayOptions;
 
 //
@@ -34,6 +34,7 @@ fn command_definition_show_version_defaults_to_true()
   let cmd = CommandDefinition::former()
     .name( ".test" )
     .description( "Test command".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   assert!( cmd.show_version_in_help(), "show_version_in_help should default to true" );
@@ -50,6 +51,7 @@ fn command_definition_show_version_can_be_false()
   let cmd = CommandDefinition::former()
     .name( ".test" )
     .description( "Test command".to_string() )
+    .output_schema( Kind::String )
     .end()
     .with_show_version_in_help( false );
 
@@ -84,7 +86,7 @@ fn from_static_preserves_show_version_true()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -120,7 +122,7 @@ fn from_static_preserves_show_version_false()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : false,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -136,7 +138,7 @@ fn from_static_preserves_show_version_false()
 #[ test ]
 fn static_command_new_defaults_show_version_true()
 {
-  let static_cmd = StaticCommandDefinition::new( ".test", "", "Test command" );
+  let static_cmd = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) );
 
   assert!( static_cmd.show_version_in_help, "new() should default show_version_in_help to true" );
 }
@@ -149,7 +151,7 @@ fn static_command_new_defaults_show_version_true()
 #[ test ]
 fn static_command_with_show_version_in_help()
 {
-  let static_cmd = StaticCommandDefinition::new( ".test", "", "Test command" )
+  let static_cmd = StaticCommandDefinition::new( ".test", "", "Test command", StaticOutputSchema::new( StaticKind::String ) )
     .with_show_version_in_help( false );
 
   assert!( !static_cmd.show_version_in_help, "with_show_version_in_help(false) should set to false" );
@@ -169,6 +171,7 @@ fn help_output_includes_version_when_true()
     .name( ".test_version_shown" )
     .description( "Test command".to_string() )
     .version( "2.5.0".to_string() )
+    .output_schema( Kind::String )
     .end()
     .with_show_version_in_help( true );
 
@@ -196,6 +199,7 @@ fn help_output_excludes_version_when_false()
     .name( ".test_version_hidden" )
     .description( "Test command".to_string() )
     .version( "3.0.0".to_string() )
+    .output_schema( Kind::String )
     .end()
     .with_show_version_in_help( false );
 
@@ -236,6 +240,7 @@ fn test_ft15_hide_version_env_var_suppresses_show_version_flag()
     .name( ".test_ft15" )
     .description( "Test command".to_string() )
     .version( "4.2.0".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -293,6 +298,7 @@ fn test_t01_default_display_options_shows_version()
     .name( ".test_t01" )
     .description( "Test command".to_string() )
     .version( "1.2.3".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -317,6 +323,7 @@ fn test_t02_explicit_hide_version_suppresses_version()
     .name( ".test_t02" )
     .description( "Test command".to_string() )
     .version( "1.2.3".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -347,6 +354,7 @@ fn test_t03_env_var_via_from_env_suppresses_version()
     .name( ".test_t03" )
     .description( "Test command".to_string() )
     .version( "5.5.5".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -385,6 +393,7 @@ fn test_t04_env_var_suppresses_version_in_command_help_path()
     .name( ".test_t04" )
     .description( "Test command".to_string() )
     .version( "6.6.6".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -421,6 +430,7 @@ fn test_t05_per_command_false_not_overridden_by_permissive_global_default()
     .name( ".test_t05" )
     .description( "Test command".to_string() )
     .version( "7.7.7".to_string() )
+    .output_schema( Kind::String )
     .end()
     .with_show_version_in_help( false );
 
@@ -458,6 +468,7 @@ fn test_t06_hide_status_aliases_tags_all_suppressed()
     .status( "deprecated".to_string() )
     .aliases( vec![ "t06alias".to_string() ] )
     .tags( vec![ "t06tag".to_string() ] )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();

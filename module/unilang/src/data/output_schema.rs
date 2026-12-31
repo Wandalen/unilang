@@ -26,6 +26,18 @@ use super::kind::Kind;
   /// concrete need for two-level nesting exists; the escape hatch is `Kind::JsonString`/
   /// `Kind::Object`'s existing permissive fallback — see `docs/invariant/007_kind_description_language.md`).
   ///
+  /// Every `CommandDefinition` carries one: the field isn't an `Option` (FR-SCHEMA-1,
+  /// `docs/invariant/008_mandatory_output_schema.md`). `fields` must agree with `kind`
+  /// (`Kind::output_fields_error`, checked at registration and at build time), and
+  /// `check_output()` compares an actual `OutputData` with the declaration.
+  ///
+  /// In YAML/JSON only `kind` is required; `fields` and `description` default to empty:
+  ///
+  /// ```yaml
+  /// output_schema:
+  ///   kind: String
+  /// ```
+  ///
   /// # Design Note: Not `ArgumentDefinition`
   ///
   /// `OutputSchema`/`OutputFieldDefinition` are deliberately separate types from
@@ -43,8 +55,10 @@ use super::kind::Kind;
     /// Named fields describing one record: the record itself when `kind` is
     /// `Kind::Object`, or one list item when `kind` is `Kind::List(Box::new(Kind::Object), _)`.
     /// Empty for a bare scalar/collection result.
+    #[ serde( default ) ]
     pub fields : Vec< OutputFieldDefinition >,
     /// A human-readable description of the result as a whole.
+    #[ serde( default ) ]
     pub description : String,
   }
 
@@ -74,6 +88,34 @@ use super::kind::Kind;
       self.fields = fields;
       self
     }
+
+    /// `true` when `other` promises consumers the same output: same `kind`, and the same
+    /// fields by name with the same kind and optionality. Descriptions and field order are
+    /// ignored — neither changes what a consumer receives. Used to bind a typed routine to
+    /// a separately declared schema (FR-REG-14).
+    #[ must_use ]
+    pub( crate ) fn has_same_shape( &self, other : &OutputSchema ) -> bool
+    {
+      let covers = | left : &[ OutputFieldDefinition ], right : &[ OutputFieldDefinition ] |
+      {
+        left.iter().all( | field |
+        {
+          right.iter().any( | candidate |
+            candidate.name == field.name && candidate.kind == field.kind && candidate.optional == field.optional
+          )
+        })
+      };
+      self.kind == other.kind && covers( &self.fields, &other.fields ) && covers( &other.fields, &self.fields )
+    }
+  }
+
+  /// A bare schema for `kind`, so a text-only command can write `.output_schema( Kind::String )`.
+  impl From< Kind > for OutputSchema
+  {
+    fn from( kind : Kind ) -> Self
+    {
+      Self::new( kind )
+    }
   }
 
   ///
@@ -87,9 +129,11 @@ use super::kind::Kind;
     /// The field's data type.
     pub kind : Kind,
     /// A human-readable description of the field.
+    #[ serde( default ) ]
     pub description : String,
     /// When `true`, the field may be absent from a given result.
     /// `false` (the default) means the field is required in the generated schema.
+    #[ serde( default ) ]
     pub optional : bool,
   }
 

@@ -12,3 +12,5 @@ compiler error.
 | `t40_builder_missing_name.rs` | T40: builder without `.name()` call must not compile |
 | `t50_private_field_name.rs` | T50: direct access to private `name` field must not compile |
 | `t50b_private_field_description.rs` | T50b: direct access to private `description` field must not compile |
+| `t60_builder_missing_output_schema.rs` | T60: builder without `.output_schema()` must not compile |
+| `t61_static_literal_missing_output_schema.rs` | T61: static literal without `output_schema` must not compile |

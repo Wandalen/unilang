@@ -1,0 +1,13 @@
+error[E0599]: no method named `end` found for struct `CommandDefinitionBuilder<unilang::Set, unilang::Set, NotSet, NotSet, NotSet, NotSet, NotSet>` in the current scope
+ --> tests/compile_fail/t60_builder_missing_output_schema.rs:9:4
+  |
+6 |     let _ = unilang::data::CommandDefinition::former()
+  |  ___________-
+7 | |   .name( ".test" )
+8 | |   .description( String::from( "test description" ) )
+9 | |   .end();
+  | |   -^^^ method not found in `CommandDefinitionBuilder<unilang::Set, unilang::Set, NotSet, NotSet, NotSet, NotSet, NotSet>`
+  | |___|
+  |
+  |
+  = note: the method was found for `CommandDefinitionBuilder<unilang::Set, unilang::Set, Namespace, Hint, Status, Version, unilang::Set>`

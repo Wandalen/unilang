@@ -313,6 +313,7 @@ fn setup_file_commands( registry : &mut CommandRegistry ) -> Result< (), unilang
       tags: vec![ "formatting".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let list_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -441,6 +442,7 @@ fn setup_file_commands( registry : &mut CommandRegistry ) -> Result< (), unilang
       tags: vec![ "filtering".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let sync_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -544,6 +546,7 @@ fn setup_text_commands( registry : &mut CommandRegistry ) -> Result< (), unilang
       tags: vec![ "configuration".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let analyze_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -696,6 +699,7 @@ fn setup_network_commands( registry : &mut CommandRegistry ) -> Result< (), unil
       tags: vec![ "configuration".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let ping_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -765,6 +769,7 @@ fn setup_utility_commands( registry : &mut CommandRegistry ) -> Result< (), unil
       tags: vec![ "required".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let echo_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -819,6 +824,7 @@ fn setup_utility_commands( registry : &mut CommandRegistry ) -> Result< (), unil
       tags: vec![ "formatting".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let timestamp_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |

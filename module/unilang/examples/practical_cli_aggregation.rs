@@ -39,6 +39,7 @@ fn create_devops_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".logs" )
@@ -65,6 +66,7 @@ fn create_devops_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     // Kubernetes commands
     CommandDefinition::former()
@@ -85,6 +87,7 @@ fn create_devops_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".scale" )
@@ -107,6 +110,7 @@ fn create_devops_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }
@@ -145,6 +149,7 @@ fn create_development_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".squash" )
@@ -167,6 +172,7 @@ fn create_development_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     // Build commands
     CommandDefinition::former()
@@ -187,6 +193,7 @@ fn create_development_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".integration" )
@@ -206,6 +213,7 @@ fn create_development_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }
@@ -240,6 +248,7 @@ fn create_database_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".restore" )
@@ -262,6 +271,7 @@ fn create_database_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     // Redis commands
     CommandDefinition::former()
@@ -293,6 +303,7 @@ fn create_database_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }
@@ -335,6 +346,7 @@ fn create_cloud_commands() -> Vec<CommandDefinition>
           } )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".sync" )
@@ -357,6 +369,7 @@ fn create_cloud_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     // Azure commands
     CommandDefinition::former()
@@ -380,6 +393,7 @@ fn create_cloud_commands() -> Vec<CommandDefinition>
           .attributes( ArgumentAttributes::default() )
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }

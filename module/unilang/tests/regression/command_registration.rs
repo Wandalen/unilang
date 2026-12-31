@@ -36,6 +36,7 @@
 
 
 use unilang::{ CommandDefinition, CommandRegistry, Pipeline, ExecutionContext, VerifiedCommand, OutputData, ErrorData };
+use unilang::data::Kind;
 
 fn create_test_command_handler(_cmd: VerifiedCommand, _ctx: ExecutionContext) -> Result< OutputData, ErrorData >
 {
@@ -53,6 +54,7 @@ fn test_correct_dot_command_registration()
     .name( ".test_chat" ) // Explicit dot prefix required!
     .namespace( "" ) // Empty namespace means root level
     .description( "Test chat command registered correctly" )
+    .output_schema( Kind::String )
     .end();
 
     let mut registry = CommandRegistry::new();
@@ -103,6 +105,7 @@ fn test_multiple_corrected_commands()
       .name( *name ) // Already has dot prefix!
       .namespace( "" )
       .description( *description )
+      .output_schema( Kind::String )
       .end();
 
         let result = registry.register_with_routine( &cmd, Box::new( create_test_command_handler ) );
@@ -144,6 +147,7 @@ fn test_namespaced_commands_work_correctly()
     .name( ".list" ) // Command name with dot prefix
     .namespace( ".session" ) // Namespace WITH dot prefix
     .description( "List available sessions" )
+    .output_schema( Kind::String )
     .end();
 
     let mut registry = CommandRegistry::new();

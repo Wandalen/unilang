@@ -81,6 +81,7 @@ fn create_test_command() -> CommandDefinition
       ".test input::\"data.txt\"".to_string(),
       ".test input::\"data.txt\" output::\"result.txt\" verbose::true".to_string(),
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -193,16 +194,19 @@ fn test_global_help_listing()
   let cmd1 = CommandDefinition::former()
     .name( ".first" )
     .description( "First test command" )
+    .output_schema( Kind::String )
     .end();
 
   let cmd2 = CommandDefinition::former()
     .name( ".second" )
     .description( "Second test command" )
+    .output_schema( Kind::String )
     .end();
 
   let cmd3 = CommandDefinition::former()
     .name( ".third" )
     .description( "Third test command" )
+    .output_schema( Kind::String )
     .end();
 
   // Use runtime registration for all commands
@@ -301,6 +305,7 @@ fn test_help_performance()
     let cmd = CommandDefinition::former()
       .name( format!( ".command{i}" ) )
       .description( format!( "Test command number {i}" ) )
+      .output_schema( Kind::String )
       .end();
 
     let test_routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
@@ -344,6 +349,7 @@ fn test_command_help_with_complex_arguments()
         tags : vec![ "list".to_string() ],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let cmd_name = cmd.name().clone();
@@ -370,9 +376,21 @@ fn test_t01_flat_list_no_category()
 {
   let mut registry = CommandRegistry::new();
 
-  let cmd1 = CommandDefinition::former().name( ".alpha" ).description( "Alpha command" ).end();
-  let cmd2 = CommandDefinition::former().name( ".beta" ).description( "Beta command" ).end();
-  let cmd3 = CommandDefinition::former().name( ".gamma" ).description( "Gamma command" ).end();
+  let cmd1 = CommandDefinition::former()
+    .name( ".alpha" )
+    .description( "Alpha command" )
+    .output_schema( Kind::String )
+    .end();
+  let cmd2 = CommandDefinition::former()
+    .name( ".beta" )
+    .description( "Beta command" )
+    .output_schema( Kind::String )
+    .end();
+  let cmd3 = CommandDefinition::former()
+    .name( ".gamma" )
+    .description( "Gamma command" )
+    .output_schema( Kind::String )
+    .end();
 
   let routine1 = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
     Ok(OutputData::new("test", "text"))
@@ -410,11 +428,13 @@ fn test_t02_multi_category_grouping()
     .name( ".cmd_a1" )
     .description( "First alpha command" )
     .category( "alpha_ops" )
+    .output_schema( Kind::String )
     .end();
   let cmd_b1 = CommandDefinition::former()
     .name( ".cmd_b1" )
     .description( "First beta command" )
     .category( "beta_ops" )
+    .output_schema( Kind::String )
     .end();
 
   let routine_a = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
@@ -453,9 +473,21 @@ fn test_t03_prefix_filtering_preserved()
 {
   let mut registry = CommandRegistry::new();
 
-  let cmd_push = CommandDefinition::former().name( ".git.push" ).description( "Push commits" ).end();
-  let cmd_pull = CommandDefinition::former().name( ".git.pull" ).description( "Pull commits" ).end();
-  let cmd_remove = CommandDefinition::former().name( ".remove" ).description( "Remove item" ).end();
+  let cmd_push = CommandDefinition::former()
+    .name( ".git.push" )
+    .description( "Push commits" )
+    .output_schema( Kind::String )
+    .end();
+  let cmd_pull = CommandDefinition::former()
+    .name( ".git.pull" )
+    .description( "Pull commits" )
+    .output_schema( Kind::String )
+    .end();
+  let cmd_remove = CommandDefinition::former()
+    .name( ".remove" )
+    .description( "Remove item" )
+    .output_schema( Kind::String )
+    .end();
 
   let routine1 = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
     Ok(OutputData::new("test", "text"))
@@ -486,11 +518,16 @@ fn test_t04_hidden_from_list_preserved()
 {
   let mut registry = CommandRegistry::new();
 
-  let cmd_visible = CommandDefinition::former().name( ".visible" ).description( "Visible command" ).end();
+  let cmd_visible = CommandDefinition::former()
+    .name( ".visible" )
+    .description( "Visible command" )
+    .output_schema( Kind::String )
+    .end();
   let cmd_hidden = CommandDefinition::former()
     .name( ".hidden" )
     .description( "Hidden command" )
     .hidden_from_list( true )
+    .output_schema( Kind::String )
     .end();
 
   let routine1 = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
@@ -525,12 +562,14 @@ fn test_t05_sort_order_preserved()
     .description( "Lower-priority command" )
     .category( "same_category" )
     .priority( 9 )
+    .output_schema( Kind::String )
     .end();
   let cmd_high_priority = CommandDefinition::former()
     .name( ".zzz_high_priority" )
     .description( "Higher-priority command" )
     .category( "same_category" )
     .priority( 1 )
+    .output_schema( Kind::String )
     .end();
 
   let routine1 = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
@@ -567,7 +606,11 @@ fn test_t06_empty_and_no_match_messaging_preserved()
   assert!( empty_output.contains( "No commands available." ), "Empty registry should show the no-commands message" );
 
   let mut registry = CommandRegistry::new();
-  let cmd = CommandDefinition::former().name( ".exists" ).description( "Exists command" ).end();
+  let cmd = CommandDefinition::former()
+    .name( ".exists" )
+    .description( "Exists command" )
+    .output_schema( Kind::String )
+    .end();
   let routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
     Ok(OutputData::new("test", "text"))
   });
@@ -588,7 +631,11 @@ fn test_t06_empty_and_no_match_messaging_preserved()
 fn test_t07_footer_hint_gated_on_prefix()
 {
   let mut registry = CommandRegistry::new();
-  let cmd = CommandDefinition::former().name( ".only" ).description( "Only command" ).end();
+  let cmd = CommandDefinition::former()
+    .name( ".only" )
+    .description( "Only command" )
+    .output_schema( Kind::String )
+    .end();
   let routine = Box::new( |_cmd: VerifiedCommand, _ctx: ExecutionContext| -> Result<OutputData, unilang::data::ErrorData> {
     Ok(OutputData::new("test", "text"))
   });

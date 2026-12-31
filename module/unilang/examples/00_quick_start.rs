@@ -49,6 +49,7 @@ fn main() -> Result<(), unilang::Error> {
       .version( "1.0.0" )
       .idempotent( true )
       .auto_help_enabled( false )
+      .output_schema( Kind::String )
       .end();
     
     // Define the command's execution logic

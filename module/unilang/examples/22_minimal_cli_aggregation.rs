@@ -42,6 +42,7 @@ fn create_db_commands() -> Vec< CommandDefinition >
           })
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".backup" )
@@ -61,6 +62,7 @@ fn create_db_commands() -> Vec< CommandDefinition >
           })
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }
@@ -103,6 +105,7 @@ fn create_fs_commands() -> Vec< CommandDefinition >
           })
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
     CommandDefinition::former()
       .name( ".list" )
@@ -122,6 +125,7 @@ fn create_fs_commands() -> Vec< CommandDefinition >
           })
           .end(),
       ])
+      .output_schema( Kind::String )
       .end(),
   ]
 }

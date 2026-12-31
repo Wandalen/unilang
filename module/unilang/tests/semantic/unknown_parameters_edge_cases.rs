@@ -56,6 +56,7 @@ fn create_complex_command() -> CommandDefinition
         .description( "Config file" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -298,6 +299,7 @@ fn test_parameter_with_numbers_underscores()
         .description( "Test param" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -351,6 +353,7 @@ fn test_many_parameters_stress()
     .name( ".stress" )
     .description( "Stress test" )
     .arguments( args )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -412,6 +415,7 @@ fn test_similar_parameter_names()
         .description( "Filter" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -465,6 +469,7 @@ fn test_all_optional_params_unknown_provided()
         .description( "Param B" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -505,6 +510,7 @@ fn test_no_params_provided_all_optional_succeeds()
         .description( "Param A" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -546,6 +552,7 @@ fn test_suggestion_boundary_distance_2()
         .description( "Test" )
         .end(),
     ])
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -577,6 +584,7 @@ fn test_empty_command_definition()
     .name( ".empty" )
     .description( "No parameters" )
     .arguments( vec![] )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();

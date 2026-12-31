@@ -25,6 +25,7 @@ use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, 
 use unilang::data::ErrorData;
 use unilang::static_data::{
   StaticCommandDefinition, StaticArgumentDefinition, StaticArgumentAttributes, StaticKind, StaticValidationRule, StaticCommandMap,
+  StaticOutputSchema,
 };
 use unilang::types::Value;
 use unilang::registry::CommandRegistry;
@@ -76,6 +77,7 @@ fn test_pipeline_round_trip_correct_arguments()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let routine : Box< dyn Fn( VerifiedCommand, ExecutionContext ) -> Result< OutputData, ErrorData > + Send + Sync > =
@@ -155,6 +157,7 @@ fn test_registry_lookup_returns_expected_definition()
     .description( "Run a query".to_string() )
     .status( "stable" )
     .version( "1.0.0" )
+    .output_schema( Kind::String )
     .end();
 
   let noop : Box< dyn Fn( VerifiedCommand, ExecutionContext ) -> Result< OutputData, ErrorData > + Send + Sync > =
@@ -222,7 +225,7 @@ fn test_static_to_dynamic_conversion_preserves_attributes()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   let dynamic_cmd : CommandDefinition = ( &GREET_CMD ).into();
@@ -343,6 +346,7 @@ fn test_ap9_process_command_from_argv_preserves_boundaries()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let routine : Box< dyn Fn( VerifiedCommand, ExecutionContext ) -> Result< OutputData, ErrorData > + Send + Sync > =
@@ -388,6 +392,7 @@ fn test_ap10_process_batch_collects_all_results()
     .description( "Always succeeds".to_string() )
     .status( "stable" )
     .version( "1.0.0" )
+    .output_schema( Kind::String )
     .end();
 
   let ok_routine : Box< dyn Fn( VerifiedCommand, ExecutionContext ) -> Result< OutputData, ErrorData > + Send + Sync > =
@@ -554,7 +559,7 @@ fn test_ap15_static_command_map_get_and_contains_key_match_len_and_is_empty()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
-    output_schema : None,
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
   };
 
   static PHF_MAP : unilang::phf::Map< &'static str, &'static StaticCommandDefinition > = unilang::phf::phf_map!
@@ -646,6 +651,7 @@ fn test_ap17_help_hide_version_env_var_suppresses_show_version_flag()
     .name( ".test_ap17" )
     .description( "Test command".to_string() )
     .version( "8.8.8".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let mut registry = CommandRegistry::new();
@@ -698,12 +704,12 @@ fn test_ap17_help_hide_version_env_var_suppresses_show_version_flag()
 fn test_ap18_verified_command_typed_extraction_returns_none_for_missing_argument()
 {
   use std::collections::HashMap;
-  use unilang::data::CommandName;
 
-  let definition = CommandDefinition::new(
-    CommandName::new( ".count_cmd" ).unwrap(),
-    "Counts things".to_string(),
-  );
+  let definition = CommandDefinition::former()
+    .name( ".count_cmd" )
+    .description( "Counts things" )
+    .output_schema( Kind::String )
+    .end();
 
   let verified_command = VerifiedCommand
   {

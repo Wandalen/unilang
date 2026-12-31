@@ -38,33 +38,28 @@
 //!
 //! **Construction patterns:**
 //!
-//! 1. **Direct constructor** (simple commands):
-//! ```
-//! use unilang::data::{ CommandDefinition, CommandName };
+//! Every command declares its output schema (FR-SCHEMA-1), so both patterns require
+//! `.output_schema(...)`; there is no constructor that leaves it out.
 //!
-//! let cmd = CommandDefinition::new(
-//!   CommandName::new(".build").unwrap(),
-//!   "Build the project".to_string(),
-//! );
+//! 1. **Builder with defaults** (tests, simple cases):
 //! ```
-//!
-//! 2. **Builder with defaults** (tests, simple cases):
-//! ```
-//! use unilang::CommandDefinition;
+//! use unilang::data::{ CommandDefinition, Kind };
 //!
 //! let cmd = CommandDefinition::former()
 //!   .name(".build")
 //!   .description("Build the project")
+//!   .output_schema(Kind::String)
 //!   .end(); // Provides defaults for namespace, hint, status, version
 //! ```
 //!
-//! 3. **Builder fully explicit** (production):
+//! 2. **Builder fully explicit** (production):
 //! ```
-//! use unilang::CommandDefinition;
+//! use unilang::data::{ CommandDefinition, Kind };
 //!
 //! let cmd = CommandDefinition::former()
 //!   .name(".build")
 //!   .description("Build the project")
+//!   .output_schema(Kind::String)
 //!   .namespace("")
 //!   .hint("Build hint")
 //!   .status("stable")
@@ -77,25 +72,18 @@
 //!
 //! # Examples
 //! ```rust
-//! use unilang::data::{ CommandDefinition, CommandName };
+//! use unilang::data::{ CommandDefinition, Kind };
 //!
-//! // Create a new command with validation
-//! let cmd = CommandDefinition::new(
-//!   CommandName::new(".build").unwrap(),
-//!   "Build the project".to_string(),
-//! );
-//!
-//! // Access via getters (fields are private)
-//! assert_eq!(cmd.name().as_str(), ".build");
-//! assert_eq!(cmd.description(), "Build the project");
-//!
-//! // Using builder pattern
 //! let cmd = CommandDefinition::former()
 //!   .name(".test")
 //!   .description("Test command")
+//!   .output_schema(Kind::String)
 //!   .end();
 //!
+//! // Access via getters (fields are private)
 //! assert_eq!(cmd.name().as_str(), ".test");
+//! assert_eq!(cmd.description(), "Test command");
+//! assert_eq!(cmd.output_schema().kind, Kind::String);
 //! ```
 
 use super::super::command_name::CommandName;
@@ -163,8 +151,9 @@ pub struct CommandDefinition
   pub(in super) group : String,
   /// Control whether version is displayed in help output
   pub(in super) show_version_in_help : bool,
-  /// Describes the shape of this command's successful result, if declared.
-  pub(in super) output_schema : Option< OutputSchema >,
+  /// Describes the shape of this command's successful result. Mandatory: every command
+  /// declares one (FR-SCHEMA-1, `docs/invariant/008_mandatory_output_schema.md`).
+  pub(in super) output_schema : OutputSchema,
 }
 
 impl CommandDefinition
@@ -179,72 +168,18 @@ impl CommandDefinition
   ///
   /// # Examples
   /// ```rust
-  /// use unilang::data::CommandDefinition;
+  /// use unilang::data::{ CommandDefinition, Kind };
   ///
   /// let cmd = CommandDefinition::former()
   ///   .name( ".greet" )
   ///   .description( "Greets the user" )
+  ///   .output_schema( Kind::String )
   ///   .end();
   /// ```
   #[ must_use ]
-  pub fn former() -> CommandDefinitionBuilder< NotSet, NotSet, NotSet, NotSet, NotSet, NotSet >
+  pub fn former() -> CommandDefinitionBuilder< NotSet, NotSet, NotSet, NotSet, NotSet, NotSet, NotSet >
   {
     CommandDefinitionBuilder::new()
-  }
-
-  ///
-  /// Creates a new command with sensible defaults.
-  ///
-  /// This is the recommended way to create commands. It requires only the essential
-  /// validated fields (name and description) and provides reasonable defaults for
-  /// all optional fields.
-  ///
-  /// # Arguments
-  /// * `name` - Validated command name (must start with '.')
-  /// * `description` - Brief description of what the command does
-  ///
-  /// # Returns
-  /// * `Self` - A new CommandDefinition with defaults applied
-  ///
-  /// # Examples
-  /// ```rust
-  /// use unilang::data::{ CommandDefinition, CommandName };
-  ///
-  /// let name = CommandName::new(".greet").unwrap();
-  /// let cmd = CommandDefinition::new(name, "Greets the user".to_string());
-  ///
-  /// assert_eq!(cmd.name().as_str(), ".greet");
-  /// assert_eq!(cmd.description(), "Greets the user");
-  /// ```
-  #[ must_use ]
-  pub fn new( name : CommandName, description : String ) -> Self
-  {
-    Self
-    {
-      name,
-      description,
-      arguments : Vec::new(),
-      routine_link : None,
-      namespace : String::new(),
-      hint : String::new(),
-      status : CommandStatus::Active,
-      version : VersionType::new( "1.0.0" ).expect( "default version valid" ),
-      tags : Vec::new(),
-      aliases : Vec::new(),
-      permissions : Vec::new(),
-      idempotent : true,
-      deprecation_message : String::new(),
-      http_method_hint : "GET".to_string(),
-      examples : Vec::new(),
-      auto_help_enabled : true,
-      category : String::new(),
-      short_desc : String::new(),
-      hidden_from_list : false,
-      priority : 0,
-      group : String::new(),
-      show_version_in_help : true,
-      output_schema : None,
-    }
   }
 
   // ===================================================================
@@ -256,10 +191,13 @@ impl CommandDefinition
   ///
   /// # Examples
   /// ```rust
-  /// use unilang::data::{ CommandDefinition, CommandName };
+  /// use unilang::data::{ CommandDefinition, Kind };
   ///
-  /// let name = CommandName::new(".test").unwrap();
-  /// let cmd = CommandDefinition::new(name, "Test".to_string())
+  /// let cmd = CommandDefinition::former()
+  ///   .name(".test")
+  ///   .description("Test")
+  ///   .output_schema(Kind::String)
+  ///   .end()
   ///   .with_auto_help(true);
   ///
   /// assert!(cmd.has_auto_help());
@@ -278,17 +216,23 @@ impl CommandDefinition
   ///
   /// # Examples
   /// ```rust
-  /// use unilang::data::{ CommandDefinition, CommandName };
+  /// use unilang::data::{ CommandDefinition, Kind };
   ///
   /// // Simple command (no namespace)
-  /// let name = CommandName::new(".help").unwrap();
-  /// let cmd1 = CommandDefinition::new(name, "Help".to_string());
+  /// let cmd1 = CommandDefinition::former()
+  ///   .name(".help")
+  ///   .description("Help")
+  ///   .output_schema(Kind::String)
+  ///   .end();
   /// assert_eq!(cmd1.full_name(), ".help");
   ///
   /// // Namespaced command
-  /// let name2 = CommandName::new(".list").unwrap();
-  /// let cmd2 = CommandDefinition::new(name2, "List".to_string())
-  ///   .with_namespace(".session".to_string());
+  /// let cmd2 = CommandDefinition::former()
+  ///   .name(".list")
+  ///   .description("List")
+  ///   .output_schema(Kind::String)
+  ///   .namespace(".session")
+  ///   .end();
   /// assert_eq!(cmd2.full_name(), ".session.list");
   /// ```
   #[ must_use ]
@@ -303,16 +247,22 @@ impl CommandDefinition
   /// # Returns
   /// * `CommandDefinition` - A new command definition for the help counterpart
   ///
+  /// The help command's output is plain help text, so it declares `Kind::String`.
+  ///
   /// # Examples
   /// ```rust
-  /// use unilang::data::{ CommandDefinition, CommandName };
+  /// use unilang::data::{ CommandDefinition, Kind };
   ///
-  /// let name = CommandName::new(".example").unwrap();
-  /// let cmd = CommandDefinition::new(name, "Example".to_string());
+  /// let cmd = CommandDefinition::former()
+  ///   .name(".example")
+  ///   .description("Example")
+  ///   .output_schema(Kind::Integer)
+  ///   .end();
   ///
   /// let help_cmd = cmd.generate_help_command();
   /// assert_eq!(help_cmd.name().as_str(), ".example.help");
   /// assert!(help_cmd.description().contains(".example"));
+  /// assert_eq!(help_cmd.output_schema().kind, Kind::String);
   /// ```
   #[ must_use ]
   pub fn generate_help_command( &self ) -> CommandDefinition
@@ -366,7 +316,7 @@ impl CommandDefinition
       priority : 999, // Low priority (shown last if visible)
       group : String::new(),
       show_version_in_help : true, // Inherit default behavior
-      output_schema : None, // Help text isn't a REST/MCP-consumed resource
+      output_schema : OutputSchema::new( crate::data::Kind::String ), // Help output is plain text
     }
   }
 }

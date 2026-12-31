@@ -164,8 +164,9 @@ mod private
     /// When `true` (default), version is shown in help text.
     /// Set to `false` to hide version from help output.
     pub show_version_in_help : bool,
-    /// Describes the shape of this command's successful result, if declared.
-    pub output_schema : Option< StaticOutputSchema >,
+    /// Describes the shape of this command's successful result. Mandatory: every command
+    /// declares one (FR-SCHEMA-1), so it's a constructor parameter rather than a setter.
+    pub output_schema : StaticOutputSchema,
   }
 
   impl StaticCommandDefinition
@@ -175,12 +176,13 @@ mod private
     /// # Examples
     ///
     /// ```rust
-    /// use unilang::static_data::StaticCommandDefinition;
+    /// use unilang::static_data::{ StaticCommandDefinition, StaticKind, StaticOutputSchema };
     ///
     /// const CMD: StaticCommandDefinition = StaticCommandDefinition::new(
     ///   ".greet",
     ///   "",
     ///   "Greets the user",
+    ///   StaticOutputSchema::new( StaticKind::String ),
     /// );
     /// assert_eq!( CMD.name, ".greet" );
     /// ```
@@ -189,6 +191,7 @@ mod private
       name : &'static str,
       namespace : &'static str,
       description : &'static str,
+      output_schema : StaticOutputSchema,
     ) -> Self
     {
       Self
@@ -211,7 +214,7 @@ mod private
         auto_help_enabled : true, // Default: enable automatic .command.help generation
         category : "", // Default: no specific category
         show_version_in_help : true, // Default: show version in help output
-        output_schema : None, // Default: no declared output schema
+        output_schema,
       }
     }
 
@@ -339,14 +342,6 @@ mod private
     pub const fn with_show_version_in_help( mut self, show : bool ) -> Self
     {
       self.show_version_in_help = show;
-      self
-    }
-
-    /// Sets the output schema for the command.
-    #[ must_use ]
-    pub const fn with_output_schema( mut self, output_schema : StaticOutputSchema ) -> Self
-    {
-      self.output_schema = Some( output_schema );
       self
     }
   }

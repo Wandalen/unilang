@@ -43,6 +43,7 @@ fn create_test_command( name: &str, description: &str ) -> CommandDefinition
     .name( &name_with_dot )
     .description( description.to_string() )
     .hint( format!( "Test command: {name}" ) )
+    .output_schema( Kind::String )
     .end()
 }
 

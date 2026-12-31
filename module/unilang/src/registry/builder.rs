@@ -125,16 +125,19 @@ impl CommandRegistryBuilder
   /// # Arguments
   /// * `name` - Command name (must start with '.')
   /// * `description` - Command description
+  /// * `output_schema` - What the routine returns (FR-SCHEMA-1); a bare `Kind` is enough for plain output
   /// * `routine` - Inline closure for command execution
   ///
   /// # Examples
   /// ```rust
+  /// use unilang::data::Kind;
   /// use unilang::registry::CommandRegistry;
   ///
   /// let registry = CommandRegistry::builder()
   ///   .command_with_routine(
   ///     ".greet",
   ///     "Greets user by name",
+  ///     Kind::String,
   ///     |_cmd, _ctx| {
   ///       Ok(unilang::data::OutputData {
   ///         content: "Hello!".to_string(),
@@ -150,22 +153,22 @@ impl CommandRegistryBuilder
     mut self,
     name : &str,
     description : &str,
+    output_schema : impl Into< crate::data::OutputSchema >,
     routine : F
   ) -> Self
   where
     F : Fn( crate::semantic::VerifiedCommand, ExecutionContext ) -> Result< OutputData, ErrorData > + Send + Sync + 'static
   {
-    use crate::data::{ CommandName, CommandStatus, VersionType };
-
-    let cmd = CommandDefinition::new(
-      CommandName::new( name ).expect( "valid command name" ),
-      description.to_string(),
-    )
-    .with_status( CommandStatus::Active )
-    .with_version( VersionType::new( "1.0.0" ).expect( "valid version" ) )
-    .with_auto_help( true )
-    .with_idempotent( true )
-    .with_http_method_hint( "GET" );
+    let cmd = CommandDefinition::former()
+    .name( name )
+    .description( description )
+    .output_schema( output_schema )
+    .status( "active" )
+    .version( "1.0.0" )
+    .auto_help_enabled( true )
+    .idempotent( true )
+    .http_method_hint( "GET" )
+    .end();
 
     // Register with routine - collect errors for later checking
     #[ allow( deprecated ) ]
@@ -188,7 +191,7 @@ impl CommandRegistryBuilder
   /// use unilang::registry::CommandRegistry;
   ///
   /// let registry = CommandRegistry::builder()
-  ///   .command_with_routine(".test", "Test command", |_, _| {
+  ///   .command_with_routine(".test", "Test command", unilang::data::Kind::String, |_, _| {
   ///     Ok(unilang::data::OutputData {
   ///       content: "Success".to_string(),
   ///       format: "text".to_string(),
@@ -220,7 +223,7 @@ impl CommandRegistryBuilder
   /// use unilang::registry::CommandRegistry;
   ///
   /// let result = CommandRegistry::builder()
-  ///   .command_with_routine(".test", "Test command", |_, _| {
+  ///   .command_with_routine(".test", "Test command", unilang::data::Kind::String, |_, _| {
   ///     Ok(unilang::data::OutputData {
   ///       content: "Success".to_string(),
   ///       format: "text".to_string(),

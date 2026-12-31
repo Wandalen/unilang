@@ -75,6 +75,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "operation".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let cmd1_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |
@@ -146,6 +147,7 @@ fn main() -> Result< (), unilang::error::Error >
       tags: vec![ "transformation".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let text_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx |

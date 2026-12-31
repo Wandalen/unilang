@@ -24,6 +24,7 @@ use unilang::
   registry::CommandRegistry,
   data::OutputData,
 };
+use unilang::data::Kind;
 
 fn main() -> Result< (), Box< dyn std::error::Error > >
 {
@@ -37,6 +38,7 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
     .command_with_routine(
       ".greet",
       "Greets the user by name",
+      Kind::String,
       |cmd, _ctx| {
         // Access command arguments
         let name = cmd.arguments.get( "name" )
@@ -72,6 +74,7 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
     .command_with_routine(
       ".version",
       "Shows application version",
+      Kind::String,
       move |_cmd, _ctx| {
         Ok( OutputData {
           content: format!( "Version: {app_version}\nBuild: {build_date}" ),
@@ -93,6 +96,7 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
     .command_with_routine(
       ".add",
       "Adds two numbers",
+      Kind::String,
       |_cmd, _ctx| {
         // In a real app, you'd parse arguments properly
         Ok( OutputData {
@@ -105,6 +109,7 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
     .command_with_routine(
       ".subtract",
       "Subtracts two numbers",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData {
           content: "10".to_string(),
@@ -116,6 +121,7 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
     .command_with_routine(
       ".multiply",
       "Multiplies two numbers",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData {
           content: "100".to_string(),
@@ -139,6 +145,8 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
 - name: ".config"
   namespace: ""
   description: "Shows configuration"
+  output_schema:
+    kind: String
   hint: "Display current config"
   status: "stable"
   version: "1.0.0"
@@ -158,6 +166,7 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
     .command_with_routine(
       ".runtime",
       "Shows runtime info",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData {
           content: "Runtime: 42.5ms".to_string(),
@@ -181,6 +190,7 @@ fn main() -> Result< (), Box< dyn std::error::Error > >
     .command_with_routine(
       ".deploy",
       "Deploys the application",
+      Kind::String,
       |_cmd, _ctx| {
         Ok( OutputData {
           content: "Deploying...".to_string(),

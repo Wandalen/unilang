@@ -51,6 +51,7 @@ fn test_command( name : &str, desc : &str, args : Vec< ArgumentDefinition > ) ->
     .http_method_hint( String::new() )
     .examples( vec![] )
     .arguments( args )
+    .output_schema( Kind::String )
     .end()
 }
 
@@ -370,6 +371,7 @@ fn test_ap8_validation_rule_failed_for_constraint_violation()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register( count_command ).expect( "Registration must succeed" );

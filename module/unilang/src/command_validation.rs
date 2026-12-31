@@ -13,6 +13,7 @@
 //! - An `Enum` parameter's default must be one of its own choices (hard error)
 //! - A `String` parameter whose description embeds an `a|b|c` choice list
 //!   should be declared `Kind::Enum` instead (non-fatal warning)
+//! - The output schema's fields must fit its kind (`Kind::output_fields_error`)
 //!
 //! # Examples
 //!
@@ -102,6 +103,7 @@ pub fn validate_namespace( namespace : &str ) -> Result< (), Error >
 /// let cmd = CommandDefinition::former()
 ///   .name( ".test" )
 ///   .description( "Test command" )
+///   .output_schema( Kind::String )
 ///   .arguments( vec![
 ///     ArgumentDefinition {
 ///       name: "files".to_string(),
@@ -150,6 +152,51 @@ pub fn validate_parameter_storage_types( cmd : &CommandDefinition ) -> Result< (
     }
   }
   Ok(())
+}
+
+/// Validates that the output schema is well-formed (FR-SCHEMA-5).
+///
+/// The rule itself is `Kind::output_fields_error`, shared with the build script so
+/// build-time and runtime definitions are held to the same standard: a record kind
+/// (`Object`, `List(Object)`) needs at least one field, any other kind none, and field
+/// names must be non-empty and unique.
+///
+/// # Errors
+///
+/// Returns `Error::Registration` naming the command and the problem.
+///
+/// # Examples
+///
+/// ```rust
+/// use unilang::prelude::*;
+///
+/// let fieldless_record = CommandDefinition::former()
+///   .name( ".status" )
+///   .description( "Reports status" )
+///   .output_schema( Kind::Object )
+///   .end();
+/// assert!( validate_output_schema( &fieldless_record ).is_err() );
+///
+/// let text = CommandDefinition::former()
+///   .name( ".greet" )
+///   .description( "Greets" )
+///   .output_schema( Kind::String )
+///   .end();
+/// assert!( validate_output_schema( &text ).is_ok() );
+/// ```
+pub fn validate_output_schema( cmd : &CommandDefinition ) -> Result< (), Error >
+{
+  let schema = cmd.output_schema();
+  let field_names : Vec< &str > = schema.fields.iter().map( | field | field.name.as_str() ).collect();
+  match schema.kind.output_fields_error( &field_names )
+  {
+    Some( problem ) => Err( Error::Registration( format!(
+      "Command '{}' has a malformed output_schema: {}",
+      cmd.full_name(),
+      problem
+    ))),
+    None => Ok( () ),
+  }
 }
 
 /// Returns true when `text` reads as a bare `a|b|c` choice list.
@@ -203,6 +250,7 @@ fn looks_like_choice_list( text : &str ) -> bool
 /// let cmd = CommandDefinition::former()
 ///   .name( ".render" )
 ///   .description( "Render output" )
+///   .output_schema( Kind::String )
 ///   .arguments( vec![
 ///     ArgumentDefinition {
 ///       name: "format".to_string(),
@@ -267,6 +315,7 @@ pub fn validate_help_conventions( cmd : &CommandDefinition ) -> Result< Vec< Str
 /// - Command name has dot prefix
 /// - Namespace has dot prefix (if non-empty)
 /// - Parameter storage types match multiple attribute
+/// - Output schema is well-formed (FR-SCHEMA-5)
 /// - Help conventions (enum default within choices — error; `String`
 ///   parameter with an `a|b|c` choice-list description — warning printed to
 ///   stderr, suppressible via `UNILANG_NO_LINT_WARNINGS`)
@@ -285,6 +334,7 @@ pub fn validate_help_conventions( cmd : &CommandDefinition ) -> Result< Vec< Str
 /// let cmd = CommandDefinition::former()
 ///   .name( ".hello".to_string() )
 ///   .description( "Test command".to_string() )
+///   .output_schema( Kind::String )
 ///   .end();
 ///
 /// assert!( validate_command_for_registration( &cmd ).is_ok() );
@@ -304,6 +354,7 @@ pub fn validate_command_for_registration( cmd : &CommandDefinition ) -> Result< 
 
   validate_namespace( cmd.namespace() )?;
   validate_parameter_storage_types( cmd )?;
+  validate_output_schema( cmd )?;
   for warning in validate_help_conventions( cmd )?
   {
     if std::env::var_os( "UNILANG_NO_LINT_WARNINGS" ).is_none()
@@ -356,6 +407,7 @@ mod_interface::mod_interface!
   exposed use private::validate_command_name;
   exposed use private::validate_namespace;
   exposed use private::validate_parameter_storage_types;
+  exposed use private::validate_output_schema;
   exposed use private::validate_help_conventions;
   exposed use private::validate_command_for_registration;
   exposed use private::is_help_command;
@@ -364,6 +416,7 @@ mod_interface::mod_interface!
   prelude use private::validate_command_name;
   prelude use private::validate_namespace;
   prelude use private::validate_parameter_storage_types;
+  prelude use private::validate_output_schema;
   prelude use private::validate_help_conventions;
   prelude use private::validate_command_for_registration;
   prelude use private::is_help_command;

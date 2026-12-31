@@ -91,13 +91,14 @@ fn test_in1_runtime_deps_exclude_serde_yaml_ng()
 #[ allow( clippy::assertions_on_constants ) ] // IN-2: asserts const-derived defaults — vacuousness is intentional
 fn test_in2_static_data_accessible_without_parsing()
 {
-  use unilang::static_data::StaticCommandDefinition;
+  use unilang::static_data::{ StaticCommandDefinition, StaticKind, StaticOutputSchema };
 
   // `const` construction: would fail at compile time if any parse call were required
   const CMD : StaticCommandDefinition = StaticCommandDefinition::new(
     ".greet",
     "",
     "Greets the user",
+    StaticOutputSchema::new( StaticKind::String ),
   );
 
   // Copy to runtime binding — `const` above proves const-eligibility; assertions verify defaults.

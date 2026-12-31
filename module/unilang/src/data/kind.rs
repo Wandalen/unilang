@@ -1,4 +1,8 @@
 //! `Kind` enum — argument data types — and its parse/conversion/format impls.
+//!
+//! The build script compiles this file too (`#[path]` module in `build/main.rs`), so a
+//! build-time `output_schema` kind is parsed by exactly this grammar. Keep its dependencies
+//! to `serde` and `crate::error::Error::Registration`, which `build/error.rs` mirrors.
 
 use crate::error::Error;
 
@@ -43,6 +47,56 @@ use crate::error::Error;
     JsonString,
     /// A generic object that can hold any structured data.
     Object,
+  }
+
+  impl Kind
+  {
+    /// `true` when an output schema of this kind describes records: `Object` itself, or a
+    /// `List` whose items are `Object`. These are the kinds whose `OutputSchema::fields` say
+    /// what one record holds.
+    #[ must_use ]
+    pub fn is_record( &self ) -> bool
+    {
+      match self
+      {
+        Kind::Object => true,
+        Kind::List( item, _ ) => **item == Kind::Object,
+        _ => false,
+      }
+    }
+
+    /// Checks an output schema's field names against this kind (FR-SCHEMA-5): a record kind
+    /// needs at least one field, any other kind none, and field names must be non-empty and
+    /// unique. Returns the first problem found, or `None` when the fields fit the kind.
+    ///
+    /// Shared by runtime registration and the build script, so both apply one rule.
+    #[ must_use ]
+    pub fn output_fields_error( &self, field_names : &[ &str ] ) -> Option< String >
+    {
+      if self.is_record() && field_names.is_empty()
+      {
+        return Some( format!( "kind '{self}' describes records, so it needs at least one field" ) );
+      }
+      if !self.is_record() && !field_names.is_empty()
+      {
+        return Some( format!(
+          "kind '{self}' is not a record kind, so it can't have fields (found {}); use Object or List(Object) for records",
+          field_names.len()
+        ));
+      }
+      for ( index, name ) in field_names.iter().enumerate()
+      {
+        if name.is_empty()
+        {
+          return Some( format!( "field {index} has an empty name" ) );
+        }
+        if field_names[ ..index ].contains( name )
+        {
+          return Some( format!( "field '{name}' is declared more than once" ) );
+        }
+      }
+      None
+    }
   }
 
   impl core::str::FromStr for Kind

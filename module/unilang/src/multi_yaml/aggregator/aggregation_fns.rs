@@ -47,10 +47,13 @@ pub fn aggregate_cli_simple() -> Result< crate::CommandRegistry, crate::Error >
   CliBuilder::new()
     .mode( AggregationMode::Static )
     .static_module( "core", vec![
-      crate::data::CommandDefinition::new(
-        crate::data::CommandName::new( ".version" ).expect( "valid name" ),
-        "Show version information".to_string(),
-      )
+      crate::data::CommandDefinition::former()
+      .name( ".version" )
+      .description( "Show version information" )
+      .output_schema( crate::data::Kind::String )
+      .idempotent( true )
+      .http_method_hint( "GET" )
+      .end()
       .with_namespace( String::new() )
       .with_hint( "Version info" )
       .with_status( crate::data::CommandStatus::Active )
@@ -67,10 +70,13 @@ pub fn aggregate_cli_complex() -> Result< crate::CommandRegistry, crate::Error >
     .app_name( "myapp" )
     .global_prefix( "myapp" )
     .static_module_with_prefix( "core", "core", vec![
-      crate::data::CommandDefinition::new(
-        crate::data::CommandName::new( ".version" ).expect( "valid name" ),
-        "Show version".to_string(),
-      )
+      crate::data::CommandDefinition::former()
+      .name( ".version" )
+      .description( "Show version" )
+      .output_schema( crate::data::Kind::String )
+      .idempotent( true )
+      .http_method_hint( "GET" )
+      .end()
       .with_namespace( String::new() )
       .with_hint( "Show version" )
       .with_status( crate::data::CommandStatus::Active )
@@ -78,10 +84,13 @@ pub fn aggregate_cli_complex() -> Result< crate::CommandRegistry, crate::Error >
     ] )
     .dynamic_module_with_prefix( "utils", PathBuf::from( "tests/test_data/utils.yaml" ), "util" )
     .conditional_module( "advanced", "test_feature", vec![
-      crate::data::CommandDefinition::new(
-        crate::data::CommandName::new( ".debug" ).expect( "valid name" ),
-        "Debug mode".to_string(),
-      )
+      crate::data::CommandDefinition::former()
+      .name( ".debug" )
+      .description( "Debug mode" )
+      .output_schema( crate::data::Kind::String )
+      .idempotent( true )
+      .http_method_hint( "GET" )
+      .end()
       .with_namespace( String::new() )
       .with_hint( "Debug mode" )
       .with_status( crate::data::CommandStatus::Active )

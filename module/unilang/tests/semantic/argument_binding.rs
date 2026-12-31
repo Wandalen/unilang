@@ -55,6 +55,7 @@ fn create_binding_test_command( name : &str, arguments : Vec< ArgumentDefinition
     .name( name )
     .description( "Test command for argument binding validation" )
     .arguments( arguments )
+    .output_schema( Kind::String )
     .end()
 }
 

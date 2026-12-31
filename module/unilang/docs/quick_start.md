@@ -65,6 +65,8 @@ Create `commands.yaml` in your project root:
 - name: ".greet"
   namespace: ""
   description: "Greet someone"
+  output_schema:
+    kind: String
   arguments:
     - name: "name"
       kind: "String"
@@ -76,6 +78,8 @@ Create `commands.yaml` in your project root:
 - name: ".goodbye"
   namespace: ""
   description: "Say goodbye"
+  output_schema:
+    kind: String
   arguments:
     - name: "name"
       kind: "String"
@@ -315,6 +319,8 @@ Organize commands hierarchically:
 - name: ".list"
   namespace: "file"
   description: "List files"
+  output_schema:
+    kind: String
   # Usage: my-cli file.list
 ```
 

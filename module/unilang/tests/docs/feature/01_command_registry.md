@@ -4,7 +4,7 @@
 
 - **Purpose:** Verify all FR-REG behavioral requirements for the command registry feature
 - **Responsibility:** Test cases covering static registration, dynamic registration, namespace resolution, alias resolution, explicit naming enforcement, and feature parity
-- **In Scope:** FR-REG-1 (static PHF registration), FR-REG-2 (dynamic runtime registration), FR-REG-3 (declarative YAML/JSON loading), FR-REG-4 (namespace support), FR-REG-5 (alias resolution), FR-REG-6 (explicit naming enforcement), FR-REG-7 (CLI module aggregation), FR-REG-8 (static/dynamic parity), FR-REG-9 (build-time validation), FR-REG-10 (opt-in default-command routing), FR-REG-11 (command unregistration), FR-REG-12 (explicit replacement), FR-REG-13 (concurrency contract)
+- **In Scope:** FR-REG-1 (static PHF registration), FR-REG-2 (dynamic runtime registration), FR-REG-3 (declarative YAML/JSON loading), FR-REG-4 (namespace support), FR-REG-5 (alias resolution), FR-REG-6 (explicit naming enforcement), FR-REG-7 (CLI module aggregation), FR-REG-8 (static/dynamic parity), FR-REG-9 (build-time validation), FR-REG-10 (opt-in default-command routing), FR-REG-11 (command unregistration), FR-REG-12 (explicit replacement), FR-REG-13 (concurrency contract), FR-REG-14 (typed routine registration)
 - **Out of Scope:** Argument binding (FR-ARG); pipeline orchestration (FR-PIPE); help output formatting (FR-HELP)
 
 ### FT-1: Static PHF registry lookup returns registered command
@@ -180,3 +180,9 @@
 - **Given:** `CommandRegistry`, `StaticCommandRegistry`, `Pipeline`, and `ExecutionContext`, plus a `Pipeline` holding `.stable` (with routine) shared as `Arc<RwLock<Pipeline>>`
 - **When:** The four types are checked against a `Send + Sync` bound at compile time; four reader threads each execute `.stable` and `.flaky` 200 times under read locks while one writer thread alternately registers and unregisters `.flaky` 200 times under write locks via `registry_mut()`
 - **Then:** All four types satisfy the bound; every `.stable` execution succeeds; every `.flaky` execution either succeeds with its own output or fails with a not-found error, never anything else; no thread panics; and after an even number of rounds `.flaky` is absent while `.stable` remains
+
+### FT-30: `register_typed()` binds a typed routine and rejects one whose type contradicts the declared schema
+
+- **Given:** A `CommandRegistry`, and a `StaticCommandRegistry` built from a `StaticCommandMap`; a record type `Report { name: String, count: i64 }` implementing `CommandOutput` and `OutputValue` by hand, the way `#[derive( CommandOutput )]` would; definitions `.report` declaring `Report::output_schema()`, `.drift` declaring `Kind::String`, and `.renamed` declaring an `Object` whose fields are `title`/`count`
+- **When:** `register_typed()` is called on each registry with a routine returning `Report` for `.report`, `.drift` and `.renamed`, and with a routine returning `String` for a definition declaring `Kind::String`; the bound commands are then executed through a `Pipeline`
+- **Then:** `.report` and the `String` command register; `.drift` and `.renamed` return `Error::Registration` naming the command and both schemas, and stay unregistered; executing `.report` yields format `"json"` content `{"name":…,"count":…}`; a declared schema differing only in descriptions or field order registers; the `.report.help` companion exists, matching `register_with_routine()`

@@ -26,7 +26,7 @@
 //! - `tests/registry/auto_help_integration.rs` - Automatic help generation
 
 
-use unilang::data::{ CommandDefinition, OutputData };
+use unilang::data::{ CommandDefinition, OutputData, Kind };
 use unilang::registry::CommandRegistry;
 use unilang::interpreter::ExecutionContext;
 use unilang::semantic::VerifiedCommand;
@@ -40,6 +40,7 @@ fn create_test_command( name : &str, description : &str ) -> CommandDefinition
     .hint( format!( "Hint for {name}" ) )
     .examples( vec![ format!( "{name} example::value" ) ] )
     .auto_help_enabled( true ) // Explicitly enable auto-help
+    .output_schema( Kind::String )
     .end()
 }
 

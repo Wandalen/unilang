@@ -1,0 +1,5 @@
+error[E0063]: missing field `output_schema` in initializer of `StaticCommandDefinition`
+ --> tests/compile_fail/t61_static_literal_missing_output_schema.rs:5:11
+  |
+5 |   let _ = unilang::static_data::StaticCommandDefinition
+  |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `output_schema`

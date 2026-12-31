@@ -13,7 +13,7 @@
 
 use std::sync::{ Arc, RwLock };
 use std::thread;
-use unilang::data::{ CommandDefinition, OutputData };
+use unilang::data::{ CommandDefinition, OutputData, Kind };
 use unilang::interpreter::ExecutionContext;
 use unilang::pipeline::Pipeline;
 use unilang::registry::{ CommandRegistry, StaticCommandRegistry };
@@ -26,7 +26,11 @@ fn register_echo( registry : &mut CommandRegistry, name : &str )
   registry
   .register_with_routine
   (
-    &CommandDefinition::former().name( name ).description( "concurrency fixture" ).end(),
+    &CommandDefinition::former()
+      .name( name )
+      .description( "concurrency fixture" )
+      .output_schema( Kind::String )
+      .end(),
     Box::new( move | _cmd, _ctx | Ok( OutputData::new( reply.clone(), "text" ) ) ),
   )
   .unwrap();

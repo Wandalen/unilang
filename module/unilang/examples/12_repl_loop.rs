@@ -67,6 +67,7 @@ fn register_sample_commands( registry : &mut CommandRegistry ) -> Result< (), un
       tags: vec![ "required".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let echo_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx : ExecutionContext |
@@ -129,6 +130,7 @@ fn register_sample_commands( registry : &mut CommandRegistry ) -> Result< (), un
       tags: vec![ "required".to_string(), "operand".to_string() ],
     },
   ])
+  .output_schema( Kind::String )
   .end();
 
   let cmd1_routine = Box::new( | cmd : unilang::semantic::VerifiedCommand, _ctx : ExecutionContext |

@@ -2,7 +2,7 @@
 //! `into_routines()` and `From<StaticCommandRegistry>` routine transfer.
 
 
-use unilang::data::{ CommandDefinition, CommandName, OutputData };
+use unilang::data::{ CommandDefinition, OutputData, Kind };
 use unilang::pipeline::Pipeline;
 use unilang::registry::{ StaticCommandRegistry, CommandRoutine, CommandRegistry };
 
@@ -21,10 +21,11 @@ fn test_into_routines_populated()
 {
   let mut registry = StaticCommandRegistry::new();
 
-  let cmd1 = CommandDefinition::new(
-    CommandName::new( ".ping" ).unwrap(),
-    "Ping command".to_string(),
-  );
+  let cmd1 = CommandDefinition::former()
+    .name( ".ping" )
+    .description( "Ping command" )
+    .output_schema( Kind::String )
+    .end();
   let r1 : CommandRoutine = Box::new( |_, _| Ok( OutputData
   {
     content : "pong".to_string(),
@@ -33,10 +34,11 @@ fn test_into_routines_populated()
   }));
   registry.register_with_routine( cmd1, r1 ).unwrap();
 
-  let cmd2 = CommandDefinition::new(
-    CommandName::new( ".echo" ).unwrap(),
-    "Echo command".to_string(),
-  );
+  let cmd2 = CommandDefinition::former()
+    .name( ".echo" )
+    .description( "Echo command" )
+    .output_schema( Kind::String )
+    .end();
   let r2 : CommandRoutine = Box::new( |_, _| Ok( OutputData
   {
     content : "echo".to_string(),
@@ -57,10 +59,11 @@ fn test_from_static_preserves_routines()
 {
   let mut static_reg = StaticCommandRegistry::new();
 
-  let cmd = CommandDefinition::new(
-    CommandName::new( ".greet" ).unwrap(),
-    "Greet command".to_string(),
-  );
+  let cmd = CommandDefinition::former()
+    .name( ".greet" )
+    .description( "Greet command" )
+    .output_schema( Kind::String )
+    .end();
   let routine : CommandRoutine = Box::new( |_, _| Ok( OutputData
   {
     content : "hello".to_string(),
@@ -82,10 +85,11 @@ fn test_pipeline_from_static_executes_routine()
 {
   let mut static_reg = StaticCommandRegistry::new();
 
-  let cmd = CommandDefinition::new(
-    CommandName::new( ".ping" ).unwrap(),
-    "Ping the service".to_string(),
-  );
+  let cmd = CommandDefinition::former()
+    .name( ".ping" )
+    .description( "Ping the service" )
+    .output_schema( Kind::String )
+    .end();
   let routine : CommandRoutine = Box::new( |_, _| Ok( OutputData
   {
     content : "pong".to_string(),
@@ -111,10 +115,11 @@ fn test_pipeline_new_unaffected()
 {
   let mut registry = CommandRegistry::new();
 
-  let cmd = CommandDefinition::new(
-    CommandName::new( ".status" ).unwrap(),
-    "Status command".to_string(),
-  );
+  let cmd = CommandDefinition::former()
+    .name( ".status" )
+    .description( "Status command" )
+    .output_schema( Kind::String )
+    .end();
   let routine : CommandRoutine = Box::new( |_, _| Ok( OutputData
   {
     content : "ok".to_string(),

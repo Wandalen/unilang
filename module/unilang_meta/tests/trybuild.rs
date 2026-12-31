@@ -26,6 +26,14 @@
 //! | T20 | ui/20_i8_param_fails.rs                 | compile_fail | i8 param produces error |
 //! | T21 | ui/21_tuple_param_fails.rs              | compile_fail | Tuple param produces error |
 //! | T22 | ui/22_register_fn_idempotent.rs         | pass         | Register fn returns same pointer on repeated calls |
+//! | T23 | ui/23_no_return_type_fails.rs           | compile_fail | No return type: no `CommandOutput` to take the schema from |
+//! | T24 | ui/24_return_type_without_command_output_fails.rs | compile_fail | Return type without a `CommandOutput` impl |
+//! | T25 | ui/25_impl_trait_return_fails.rs        | compile_fail | `impl Trait` return type hides the schema |
+//! | T26 | ui/26_derive_on_enum_fails.rs           | compile_fail | `#[derive( CommandOutput )]` on an enum |
+//! | T27 | ui/27_derive_on_tuple_struct_fails.rs   | compile_fail | `#[derive( CommandOutput )]` on a tuple struct |
+//! | T28 | ui/28_derive_on_generic_struct_fails.rs | compile_fail | `#[derive( CommandOutput )]` on a generic struct |
+//! | T29 | ui/29_derive_on_empty_struct_fails.rs   | compile_fail | `#[derive( CommandOutput )]` on a struct with no fields |
+//! | T30 | ui/30_derive_field_without_output_value_fails.rs | compile_fail | Field type without an `OutputValue` impl |
 
 #[ test ]
 fn ui_tests()
@@ -53,4 +61,12 @@ fn ui_tests()
   t.compile_fail( "tests/ui/20_i8_param_fails.rs" );
   t.compile_fail( "tests/ui/21_tuple_param_fails.rs" );
   t.pass( "tests/ui/22_register_fn_idempotent.rs" );
+  t.compile_fail( "tests/ui/23_no_return_type_fails.rs" );
+  t.compile_fail( "tests/ui/24_return_type_without_command_output_fails.rs" );
+  t.compile_fail( "tests/ui/25_impl_trait_return_fails.rs" );
+  t.compile_fail( "tests/ui/26_derive_on_enum_fails.rs" );
+  t.compile_fail( "tests/ui/27_derive_on_tuple_struct_fails.rs" );
+  t.compile_fail( "tests/ui/28_derive_on_generic_struct_fails.rs" );
+  t.compile_fail( "tests/ui/29_derive_on_empty_struct_fails.rs" );
+  t.compile_fail( "tests/ui/30_derive_field_without_output_value_fails.rs" );
 }

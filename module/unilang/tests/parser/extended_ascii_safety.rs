@@ -43,6 +43,7 @@ fn create_extended_ascii_test_command( name : &str ) -> CommandDefinition
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end()
 }
 

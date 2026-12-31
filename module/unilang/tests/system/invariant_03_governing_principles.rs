@@ -114,6 +114,7 @@ fn test_in4_consistent_help_access_three_routes_equivalent()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let noop : Box< dyn Fn( VerifiedCommand, ExecutionContext ) -> Result< OutputData, ErrorData > + Send + Sync > =
@@ -163,6 +164,7 @@ fn test_in5_single_source_of_truth_duplicate_registration_rejected()
     .description( "A duplicated command".to_string() )
     .status( "stable" )
     .version( "1.0.0" )
+    .output_schema( Kind::String )
     .end();
 
   let noop = | _cmd : VerifiedCommand, _ctx : ExecutionContext | -> Result< OutputData, ErrorData >
@@ -221,6 +223,7 @@ fn test_in6_explicit_dependencies_missing_required_argument_rejected()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register( needs_arg_command ).expect( "Registration must succeed" );
@@ -327,6 +330,7 @@ fn test_in8_default_command_opt_in_bounded_exception()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   let parse_and_analyze = | registry : &CommandRegistry, input : &str |

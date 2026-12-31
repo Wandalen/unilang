@@ -189,6 +189,7 @@ fn test_pipeline_argv_integration()
         .tags(vec![])
         .end()
     ])
+    .output_schema(Kind::String)
     .end();
 
   let test_routine = Box::new(|cmd: VerifiedCommand, _ctx| {

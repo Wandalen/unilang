@@ -11,7 +11,7 @@
 //! Both map caught panics to `ErrorCode::InternalError`.
 
 
-use unilang::data::{ CommandDefinition, OutputData };
+use unilang::data::{ CommandDefinition, OutputData, Kind };
 use unilang::registry::CommandRegistry;
 use unilang::semantic::VerifiedCommand;
 use unilang::interpreter::ExecutionContext;
@@ -34,6 +34,7 @@ fn test_in4_panicking_handler_does_not_abort_process()
   let panic_cmd = CommandDefinition::former()
     .name( ".panic_cmd" )
     .description( "Intentionally panicking command for robustness testing".to_string() )
+    .output_schema( Kind::String )
     .end();
 
   let panicking_routine = Box::new( | _cmd : VerifiedCommand, _ctx : ExecutionContext |

@@ -60,6 +60,7 @@ fn test_in3_sensitive_argument_value_absent_from_error_message()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register( login_command ).expect( "Registration must succeed" );
@@ -127,6 +128,7 @@ fn test_in3_sensitive_value_absent_from_validation_error()
         tags : vec![],
       }
     ])
+    .output_schema( Kind::String )
     .end();
 
   registry.register( login_command ).expect( "Registration must succeed" );

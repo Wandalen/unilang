@@ -5,7 +5,6 @@
 //! panicking — the same error path as a fully missing argument.
 
 use std::collections::HashMap;
-use unilang::data::{ CommandDefinition, CommandName };
 use unilang::interpreter::ExecutionContext;
 use unilang::semantic::VerifiedCommand;
 use unilang::types::Value;
@@ -18,10 +17,9 @@ fn expect_string( label : String ) -> String
 
 fn make_cmd( args : HashMap< String, Value > ) -> VerifiedCommand
 {
-  let cn = CommandName::new( ".expect_string" ).unwrap();
   VerifiedCommand
   {
-    definition : CommandDefinition::new( cn, ".expect_string".to_string() ),
+    definition : __unilang_register_expect_string().clone(),
     arguments  : args,
   }
 }
