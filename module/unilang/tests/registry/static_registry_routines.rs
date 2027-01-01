@@ -1,5 +1,5 @@
 //! Tests for `StaticCommandRegistry` routine management:
-//! `into_routines()` and `From<StaticCommandRegistry>` routine transfer.
+//! `into_routines()` and `TryFrom<StaticCommandRegistry>` routine transfer.
 
 
 use unilang::data::{ CommandDefinition, OutputData, Kind };
@@ -53,7 +53,7 @@ fn test_into_routines_populated()
   assert!( routines.contains_key( ".echo" ) );
 }
 
-/// T03: `From<StaticCommandRegistry>` for `CommandRegistry` transfers all routines.
+/// T03: `TryFrom<StaticCommandRegistry>` for `CommandRegistry` transfers all routines.
 #[ test ]
 fn test_from_static_preserves_routines()
 {
@@ -72,7 +72,7 @@ fn test_from_static_preserves_routines()
   }));
   static_reg.register_with_routine( cmd, routine ).unwrap();
 
-  let cmd_registry : CommandRegistry = static_reg.into();
+  let cmd_registry = CommandRegistry::try_from( static_reg ).expect( "every static command registers" );
   assert!(
     cmd_registry.routine( ".greet" ).is_some(),
     "Routine for .greet must survive StaticCommandRegistry → CommandRegistry conversion"
@@ -98,7 +98,7 @@ fn test_pipeline_from_static_executes_routine()
   }));
   static_reg.register_with_routine( cmd, routine ).unwrap();
 
-  let pipeline = Pipeline::from_static( static_reg );
+  let pipeline = Pipeline::from_static( static_reg ).expect( "every static command registers" );
   let result = pipeline.process_command_simple( ".ping" );
 
   assert!(

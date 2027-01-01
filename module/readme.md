@@ -7,6 +7,8 @@ Workspace crates for the unilang project.
 | Crate | Responsibility |
 |-------|---------------|
 | `unilang/` | Core framework: command registry, execution, multi-modality interface |
+| `unilang_types/` | Command description types and the manifest reader both paths share |
+| `unilang_build/` | Build-script generator of a crate's static command registry |
 | `unilang_parser/` | Parser for Unilang CLI instruction syntax |
 | `unilang_help/` | Reusable help-page domain model, verbosity levels, and renderers |
 | `unilang_meta/` | Procedural macros for compile-time command registration |

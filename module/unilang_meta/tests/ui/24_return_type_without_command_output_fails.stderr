@@ -1,14 +1,15 @@
-error[E0277]: the trait bound `Plain: CommandOutput` is not satisfied
+error[E0277]: `Plain` isn't a command output: it doesn't implement `CommandOutput`
  --> tests/ui/24_return_type_without_command_output_fails.rs:8:1
   |
 8 | #[ unilang_meta::command( name = ".plain" ) ]
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ doesn't declare an output schema
   |
 help: the trait `CommandOutput` is not implemented for `Plain`
  --> tests/ui/24_return_type_without_command_output_fails.rs:6:1
   |
 6 | struct Plain;
   | ^^^^^^^^^^^^
+  = note: a routine returns text (`String`, `&'static str`), an integer, `f64`, `bool`, `PathBuf`, a `Vec` of output values, or a struct deriving `unilang_meta::CommandOutput`
   = help: the following other types implement trait `CommandOutput`:
             &'static str
             PathBuf
@@ -21,17 +22,18 @@ help: the trait `CommandOutput` is not implemented for `Plain`
           and $N others
   = note: this error originates in the attribute macro `unilang_meta::command` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `Plain: CommandOutput` is not satisfied
+error[E0277]: `Plain` isn't a command output: it doesn't implement `CommandOutput`
  --> tests/ui/24_return_type_without_command_output_fails.rs:9:15
   |
 9 | fn plain() -> Plain
-  |               ^^^^^ unsatisfied trait bound
+  |               ^^^^^ doesn't declare an output schema
   |
 help: the trait `CommandOutput` is not implemented for `Plain`
  --> tests/ui/24_return_type_without_command_output_fails.rs:6:1
   |
 6 | struct Plain;
   | ^^^^^^^^^^^^
+  = note: a routine returns text (`String`, `&'static str`), an integer, `f64`, `bool`, `PathBuf`, a `Vec` of output values, or a struct deriving `unilang_meta::CommandOutput`
   = help: the following other types implement trait `CommandOutput`:
             &'static str
             PathBuf

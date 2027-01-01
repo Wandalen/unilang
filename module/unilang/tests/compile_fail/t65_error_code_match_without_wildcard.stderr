@@ -1,0 +1,18 @@
+error[E0004]: non-exhaustive patterns: `&_` not covered
+  --> tests/compile_fail/t65_error_code_match_without_wildcard.rs:8:9
+   |
+ 8 |   match code
+   |         ^^^^ pattern `&_` not covered
+   |
+note: `ErrorCode` defined here
+  --> $WORKSPACE/module/unilang_types/src/error_code.rs
+   |
+   |   pub enum ErrorCode
+   |   ^^^^^^^^^^^^^^^^^^
+   = note: the matched value is of type `&ErrorCode`
+   = note: `ErrorCode` is marked as non-exhaustive, so a wildcard `_` is necessary to match exhaustively
+help: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown
+   |
+25 ~     ErrorCode::Custom( _ ) => "custom",
+26 ~     &_ => todo!(),
+   |

@@ -6,7 +6,7 @@
 //! routine error against the declaration, as they check outputs against `output_schema`.
 
 use std::collections::HashMap;
-use unilang::data::{ CommandDefinition, ErrorCode, ErrorData, ErrorDefinition, ErrorSchema, Kind, OutputData };
+use unilang::data::{ CommandDefinition, ErrorCode, ErrorData, ErrorDefinition, ErrorSchema, Kind, OutputData, ValueConformance };
 use unilang::pipeline::Pipeline;
 use unilang::registry::CommandRegistry;
 use unilang::types::Value;

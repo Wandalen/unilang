@@ -130,6 +130,41 @@ impl CliBuilder
   // (both wrong) keys for the same logical help command, so they never
   // collided; correcting that heuristic made both computations agree and
   // surfaced this as a loud "already registered" error.
+  /// The commands a dynamic module's YAML declares, as registration and conflict detection both
+  /// read them.
+  ///
+  /// # Errors
+  ///
+  /// `Error::Registration` naming the module and its path when the file is missing or
+  /// unreadable, or declares commands unilang refuses to load.
+  //
+  // Fix(BUG-127): A module that can't load is an error, not a module without commands.
+  // Root cause: Each failure — missing file, unreadable file, a manifest the loader refused —
+  // printed a warning and moved on, so `build()` returned Ok with the module's commands missing
+  // and `detect_conflicts_report()` skipped the module without a word.
+  // Pitfall: A library function returning `Result` mustn't decide for its caller that a failure
+  // is ignorable; return the error, naming what failed, and let the caller choose.
+  pub( super ) fn dynamic_module_commands( module : &DynamicModule ) -> Result< Vec< CommandDefinition >, Error >
+  {
+    let load_error = | problem : String | Error::Registration( format!( "module '{}': can't load {}: {problem}", module.name, module.yaml_path.display() ) );
+    let yaml_content = std::fs::read_to_string( &module.yaml_path ).map_err( | error | load_error( error.to_string() ) )?;
+    let temp_registry = CommandRegistry::builder()
+      .load_from_yaml_str( &yaml_content )
+      .map_err( | error | load_error( error.to_string() ) )?
+      .build();
+
+    // Skip entries that are themselves auto-generated `.help` companions:
+    // registering the real command regenerates its `.help` companion
+    // correctly-prefixed on its own (see Fix(BUG-104) above).
+    Ok
+    (
+      temp_registry.commands().into_iter()
+      .filter( | ( name, _ ) | !crate::command_validation::is_help_command( name ) )
+      .map( | ( _, command ) | command )
+      .collect()
+    )
+  }
+
   /// Register dynamic modules
   pub( super ) fn register_dynamic_modules( &self, registry: &mut CommandRegistry ) -> Result< (), Error >
   {
@@ -140,47 +175,11 @@ impl CliBuilder
         continue;
       }
 
-      // Attempt to load commands from YAML file
-      if module.yaml_path.exists()
+      // Register all commands from the YAML file with proper prefixes
+      for cmd in Self::dynamic_module_commands( module )?
       {
-        // Read file content
-        match std::fs::read_to_string( &module.yaml_path )
-        {
-          Ok( yaml_content ) => {
-            // Create a temporary registry to load YAML commands
-            let temp_registry = match CommandRegistry::builder()
-              .load_from_yaml_str( &yaml_content )
-            {
-              Ok( builder ) => builder.build(),
-              // BUG-127 task/unilang/bug/127_cli_builder_ok_after_module_load_failure.md — return the error instead of warning and continuing
-              Err( e ) => {
-                eprintln!( "Warning: Failed to parse YAML file {}: {}", module.yaml_path.display(), e );
-                continue;
-              }
-            };
-
-            // Register all commands from the YAML file with proper prefixes.
-            // Skip entries that are themselves auto-generated `.help` companions:
-            // registering the real command below regenerates its `.help`
-            // companion correctly-prefixed on its own (see Fix(BUG-104) above).
-            for ( name, cmd ) in temp_registry.commands()
-            {
-              if crate::command_validation::is_help_command( &name )
-              {
-                continue;
-              }
-              let processed_cmd = self.apply_prefixes( cmd, module.prefix.as_ref() );
-              registry.register( processed_cmd )?;
-            }
-          }
-          Err( e ) => {
-            eprintln!( "Warning: Failed to read YAML file {}: {}", module.yaml_path.display(), e );
-          }
-        }
-      }
-      else
-      {
-        eprintln!( "Warning: YAML file {} does not exist", module.yaml_path.display() );
+        let processed_cmd = self.apply_prefixes( cmd, module.prefix.as_ref() );
+        registry.register( processed_cmd )?;
       }
     }
     Ok(())

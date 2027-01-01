@@ -13,9 +13,13 @@
 //! - T61: `StaticCommandDefinition` literal without `output_schema` does not compile — FT-3
 //! - T62: `StaticArgumentDefinition::new( "help", … )` in a `const` does not compile — FT-31 of `feature/04_help_system`
 //! - T63: `.with_aliases( &[ "help" ] )` in a `const` does not compile — FT-31
+//! - T64: `register_typed` with a routine returning `OutputData`, or a `Vec` of a type without
+//!   `OutputValue`, does not compile, and the error lists what a routine can return — FR-SCHEMA-6
+//! - T65: a match on `ErrorCode` naming every variant but no wildcard does not compile, since
+//!   `ErrorCode` is `#[non_exhaustive]` — AP-16 of `api/02_error_codes`
 //!
 //! ## Related
-//! - Fixture files: `tests/compile_fail/t40_*.rs`, `t50_*.rs`, `t50b_*.rs`, `t60_*.rs`, `t61_*.rs`, `t62_*.rs`, `t63_*.rs`
+//! - Fixture files: `tests/compile_fail/t40_*.rs`, `t50_*.rs`, `t50b_*.rs`, `t60_*.rs`, `t61_*.rs`, `t62_*.rs`, `t63_*.rs`, `t64_*.rs`, `t65_*.rs`
 //! - Builder source: `src/data/command_definition/builder.rs`
 //! - Core source: `src/data/command_definition/core.rs`
 //! - Static source: `src/static_data/mod.rs`, `src/static_data/private/argument_types.rs`
@@ -46,4 +50,30 @@ fn test_tc_compile_fail_reserved_help_parameter()
   let t = trybuild::TestCases::new();
   t.compile_fail( "tests/compile_fail/t62_static_argument_named_help.rs" );
   t.compile_fail( "tests/compile_fail/t63_static_argument_alias_help.rs" );
+}
+
+/// T64: a typed routine's return type must be a command output, and the compiler says what one is.
+///
+/// Runs the fixture through trybuild: the expected error is `CommandOutput`'s and `OutputValue`'s
+/// own `#[diagnostic::on_unimplemented]` message, not rustc's generic unsatisfied bound.
+// test_kind: tc_spec(T64)  [feature/006_web_api_modality FR-SCHEMA-6]
+#[ test ]
+fn test_tc_compile_fail_routine_output_without_command_output()
+{
+  let t = trybuild::TestCases::new();
+  t.compile_fail( "tests/compile_fail/t64_routine_output_without_command_output.rs" );
+}
+
+/// T65: a match on `ErrorCode` outside `unilang_types` needs a wildcard arm.
+///
+/// Runs the fixture through trybuild: naming every variant, `Custom` included, doesn't make the
+/// match exhaustive, because `#[non_exhaustive]` keeps room for built-in codes added later. The
+/// expected error is E0004 on that match alone, so the fixture fails only for the missing
+/// wildcard; without the attribute it would compile.
+// test_kind: tc_spec(T65), ap_spec(AP-16)  [api/02_error_codes]
+#[ test ]
+fn test_tc_compile_fail_error_code_match_without_wildcard()
+{
+  let t = trybuild::TestCases::new();
+  t.compile_fail( "tests/compile_fail/t65_error_code_match_without_wildcard.rs" );
 }

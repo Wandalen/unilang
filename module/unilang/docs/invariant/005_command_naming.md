@@ -14,8 +14,8 @@ Every command name in the system MUST start with a dot prefix (e.g., `.command`,
 ### Enforcement Mechanism
 
 - Runtime registration: `CommandRegistry::register_with_routine` validates the dot prefix via `validate_command_for_registration()` and returns an error for any command name not starting with `.`
-- Build-time generation: `build.rs` applies dot-prefix normalization rules and rejects invalid manifests with actionable error messages before compilation completes
-- Namespace construction (build-time): the `compute_full_name()` function always produces a dot-prefixed result regardless of the two supported YAML formats (compound name or separate namespace field)
+- Build-time generation: `unilang_build`, called from the crate's `build.rs`, reads manifests through `unilang_types::CommandManifest` and fails the build on any name, namespace or version it rejects, naming the file, before compilation completes
+- Namespace construction (manifests): `CommandManifest` produces a dot-prefixed result from either supported YAML format (compound name or separate namespace field), at build time and in runtime loading alike, and rejects a dotless name with no namespace to qualify it
 - Namespace construction (runtime): `construct_full_command_name()` concatenates a non-empty `namespace` onto `name` unconditionally, for both authored commands and their auto-generated `.help`/`.h` companions; an *explicitly*-empty `namespace` (`namespace: ""`) is honored verbatim and never re-derived from a compound dotted `name` — the compact-form convenience split applies only when `namespace` is *omitted*, never when it is explicitly empty
 - Static registry: `From<StaticCommandDefinition> for CommandDefinition` conversion is guaranteed not to panic only when build-time validation has already confirmed naming compliance
 
@@ -48,7 +48,8 @@ A command registered without a dot prefix: (1) fails registration with a clear e
 |------|--------------|
 | `src/data/command_name.rs` | CommandName dot-prefix validation |
 | `src/command_validation.rs` | Command name validation at registration |
-| `src/data/command_status.rs` | `construct_full_command_name()` — runtime namespace concatenation |
+| `module/unilang_types/src/command_status.rs` | `construct_full_command_name()` — runtime namespace concatenation |
+| `module/unilang_types/src/command_manifest.rs` | Name and namespace forms a manifest may use, read the same way at build time and at run time |
 
 ### Tests
 

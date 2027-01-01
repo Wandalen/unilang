@@ -682,27 +682,25 @@ fn test_ap15_error_code_derives_debug_for_diagnostic_formatting()
 
 /// AP-16: Non-exhaustive matching on `ErrorCode` remains forward-compatible with a wildcard arm.
 ///
-/// Integrator code matching on `ErrorCode` with explicit arms for all 12 named variants plus
-/// a trailing `_ => ErrorCode::InternalError` wildcard must compile, each of the 12 named
-/// variants must be matched by its own explicit arm (never the wildcard), and `Custom` values —
-/// which carry arbitrary runtime data and so cannot be matched by a fixed explicit arm — must
-/// route through the wildcard.
+/// Integrator code matching on `ErrorCode` with explicit arms for every built-in variant
+/// (`ErrorCode::BUILTIN`, 15 today) plus a trailing `_ => ErrorCode::InternalError` wildcard must
+/// compile, each built-in variant must be matched by its own explicit arm (never the wildcard),
+/// and `Custom` values — which carry arbitrary runtime data and so cannot be matched by a fixed
+/// explicit arm — must route through the wildcard.
 ///
 /// # Implementation Note
 ///
-/// `ErrorCode` (`src/data/error_code.rs`) is `#[non_exhaustive]` with a `Custom( CustomCode )`
-/// variant after its 15 built-in ones (`Custom` was added together with the attribute — UH8
-/// from `task/_workspace/executed/008_architecture_audit_hypothesis_validation.md`). Both
-/// changes land together because they
-/// serve the same forward-compatibility goal from two directions: `#[non_exhaustive]` means
-/// integrator code in a *different* crate is compiler-*required* to include a wildcard even
-/// before this test's intra-crate match does (the attribute has no effect on exhaustiveness
-/// checking within the defining crate itself, which is why *this* match still needed an
-/// explicit reachable case to prove the idiom genuinely works); `Custom` gives that wildcard
-/// a real, reachable case to prove the idiom against today, rather than a forward-looking
-/// claim about variants that don't exist yet. The wildcard below is therefore no longer
-/// `#[allow(unreachable_patterns)]` — it is genuinely reachable now, and the test asserts that
-/// at runtime, not just that it compiles.
+/// `ErrorCode` (`unilang_types`' `src/error_code.rs`, re-exported by `unilang::data`) is
+/// `#[non_exhaustive]` with a `Custom( CustomCode )` variant after its 15 built-in ones
+/// (`Custom` was added together with the attribute — UH8 from
+/// `task/_workspace/executed/008_architecture_audit_hypothesis_validation.md`). Both serve the
+/// same forward-compatibility goal from two directions: `#[non_exhaustive]` makes a wildcard
+/// compiler-*required* in every crate but `unilang_types` — this test's crate included — so a
+/// built-in code added later can't break a match; `Custom` gives that wildcard a real, reachable
+/// case today, which this test asserts at runtime, not just that it compiles. The attribute
+/// itself is pinned by the compile-fail fixture T65
+/// (`tests/compile_fail/t65_error_code_match_without_wildcard.rs`): a match naming every
+/// variant, `Custom` included, but no wildcard must not compile.
 // test_kind: ap_spec(AP-16)  [api/02_error_codes]
 #[ test ]
 fn test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible()

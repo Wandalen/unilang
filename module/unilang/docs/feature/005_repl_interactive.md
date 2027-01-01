@@ -77,7 +77,7 @@ This requirement is connected to NFR-PLATFORM-1 (WASM Compatibility), which requ
 
 | File | Relationship |
 |------|--------------|
-| `src/bin/unilang_cli.rs` | REPL loop implementation |
+| `src/bin/unilang_cli/main.rs` | REPL loop implementation |
 | `src/interpreter.rs` | Command execution used by REPL |
 
 ### Tests

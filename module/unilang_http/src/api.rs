@@ -9,7 +9,7 @@ use axum::response::{ IntoResponse, Response };
 use axum::routing::any;
 use axum::Router;
 use serde_json::{ Map, Value };
-use unilang::data::{ CommandDefinition, ErrorCode, ErrorData, SURFACE_HTTP };
+use unilang::data::{ CommandDefinition, ErrorCode, ErrorData, OutputConformance, SURFACE_HTTP };
 use unilang::interpreter::ExecutionContext;
 use unilang::pipeline::{ CommandResult, Pipeline };
 use unilang::registry::CommandRegistry;

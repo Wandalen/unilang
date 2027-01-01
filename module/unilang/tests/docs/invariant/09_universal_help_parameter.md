@@ -21,9 +21,9 @@
 
 ### IN-3: Static registry routes are checked before the analyzer sees them
 
-- **Given:** A `StaticCommandRegistry` whose unchecked `register()` received `.bad`, declaring an argument named `help`, and `.good`, declaring nothing reserved
-- **When:** It is converted with `CommandRegistry::from( static_registry )`, the conversion `Pipeline::from_static()` performs
-- **Then:** The converted registry resolves `.good` and doesn't contain `.bad`, so the semantic analyzer can't resolve a command that declares `help`
+- **Given:** `.bad`, declaring an argument named `help`, and `.good`, declaring nothing reserved; and `.smuggled`, a static command whose `help` argument is a `StaticArgumentDefinition` struct literal, which nothing checked
+- **When:** `.bad` and `.good` are registered with `StaticCommandRegistry::register()` and that registry is converted with `CommandRegistry::try_from`; a static registry holding `.smuggled` is passed to `Pipeline::from_static()`, which performs the same conversion
+- **Then:** `register()` refuses `.bad`, saying `help` is reserved, and the converted registry resolves `.good` and doesn't contain `.bad`; `Pipeline::from_static()` fails, naming `.smuggled` and saying `help` is reserved. So the semantic analyzer can't resolve a command that declares `help`
 
 ### IN-4: The reserved set is exactly `help`
 

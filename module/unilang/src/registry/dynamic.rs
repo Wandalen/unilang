@@ -72,11 +72,11 @@ impl CommandRegistry
   /// ## Recommended Alternative for Production
   ///
   /// ```text
-  /// // In build.rs:
-  /// let aggregator = MultiYamlAggregator::new(config);
-  /// aggregator.write_static_registry(&output_path)?;
+  /// // In build.rs, with unilang_build in [build-dependencies]:
+  /// fn main() { unilang_build::generate_static_registry().unwrap(); }
   ///
   /// // In your application:
+  /// include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) );
   /// let registry = StaticCommandRegistry::from_commands(&STATIC_COMMANDS);
   /// ```
   ///
@@ -244,8 +244,9 @@ impl CommandRegistry
   /// - Prototyping and rapid development workflows
   ///
   /// ⚡ **For production CLI applications:**
-  /// Use static command definitions generated at build time via `build.rs` and loaded with
-  /// `StaticCommandRegistry::from_commands(&STATIC_COMMANDS)` for zero-cost lookups.
+  /// Generate the command definitions at build time with `unilang_build`, called from your
+  /// crate's `build.rs`, and load them with `StaticCommandRegistry::from_commands(&STATIC_COMMANDS)`
+  /// for zero-cost lookups.
   ///
   /// # Arguments
   ///

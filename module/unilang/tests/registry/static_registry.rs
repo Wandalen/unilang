@@ -397,7 +397,7 @@ fn test_static_command_registry_with_dynamic_commands()
     .output_schema( Kind::String )
     .end();
 
-  registry.register( dynamic_cmd );
+  registry.register( dynamic_cmd ).expect( "a valid command registers" );
 
   // Should have both static and dynamic commands
   let commands = registry.commands();
@@ -468,7 +468,7 @@ fn test_static_command_registry_registry_mode_behavior()
     .description( "Dynamic only command".to_string() )
     .output_schema( Kind::String )
     .end();
-  registry.register( dynamic_cmd );
+  registry.register( dynamic_cmd ).expect( "a valid command registers" );
 
   // Test StaticOnly mode
   registry.set_mode( RegistryMode::StaticOnly );
@@ -730,7 +730,7 @@ fn test_ft19_static_registry_help_companion_after_conversion()
   static_registry.register_with_routine( cmd, routine )
     .expect( "Registering '.report' should succeed" );
 
-  let command_registry : CommandRegistry = static_registry.into();
+  let command_registry = CommandRegistry::try_from( static_registry ).expect( "every static command registers" );
 
   let help_cmd = command_registry.command( ".report.help" );
   assert!(
@@ -742,7 +742,7 @@ fn test_ft19_static_registry_help_companion_after_conversion()
 /// FT-20: Registering static commands also registers the global `.help` command.
 ///
 /// A fresh `StaticCommandRegistry` converted into a `CommandRegistry` via
-/// `From<StaticCommandRegistry>` must expose `.help` returning `Some(def)`, present even
+/// `TryFrom<StaticCommandRegistry>` must expose `.help` returning `Some(def)`, present even
 /// though no command explicitly registered `.help` itself.
 // test_kind: ft_spec(FT-20)  [feature/01_command_registry]
 #[test]
@@ -750,7 +750,7 @@ fn test_ft20_static_registry_conversion_registers_global_help()
 {
   let static_registry = StaticCommandRegistry::new();
 
-  let command_registry : CommandRegistry = static_registry.into();
+  let command_registry = CommandRegistry::try_from( static_registry ).expect( "every static command registers" );
 
   let global_help = command_registry.command( ".help" );
   assert!(

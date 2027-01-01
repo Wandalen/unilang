@@ -162,11 +162,16 @@ mod private
     }
 
     /// Detect and report command prefix conflicts at build time
-    pub fn detect_conflicts_report( &self ) -> Vec< ConflictReport >
+    ///
+    /// # Errors
+    ///
+    /// `Error::Registration` naming the module and its path when an enabled dynamic module's
+    /// YAML can't be loaded, as `build()` would fail on it.
+    pub fn detect_conflicts_report( &self ) -> Result< Vec< ConflictReport >, Error >
     {
       if !self.config.detect_conflicts
       {
-        return Vec::new();
+        return Ok( Vec::new() );
       }
 
       let mut conflicts = Vec::new();
@@ -199,23 +204,13 @@ mod private
         }
 
         // Load actual commands from YAML file for conflict detection
-        if module.yaml_path.exists()
+        for cmd in Self::dynamic_module_commands( module )?
         {
-          if let Ok( yaml_content ) = std::fs::read_to_string( &module.yaml_path )
-          {
-            if let Ok( temp_registry_builder ) = CommandRegistry::builder().load_from_yaml_str( &yaml_content )
-            {
-              let temp_registry = temp_registry_builder.build();
-              for ( _name, cmd ) in temp_registry.commands()
-              {
-                let final_name = self.compute_final_command_name( &cmd, module.prefix.as_ref() );
-                all_commands
-                  .entry( final_name )
-                  .or_default()
-                  .push( module.name.clone() );
-              }
-            }
-          }
+          let final_name = self.compute_final_command_name( &cmd, module.prefix.as_ref() );
+          all_commands
+            .entry( final_name )
+            .or_default()
+            .push( module.name.clone() );
         }
       }
 
@@ -249,7 +244,7 @@ mod private
         }
       }
 
-      conflicts
+      Ok( conflicts )
     }
 
     /// Compute the final command name after applying prefixes

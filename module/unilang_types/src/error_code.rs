@@ -5,9 +5,8 @@
 //! always has a namespace (`billing.CARD_DECLINED`). No built-in code contains a `.`, so the
 //! two can't be spelled alike and every code survives a print/parse round trip.
 //!
-//! The build script compiles this file too (`#[path]` module in `build/main.rs`), so a
-//! manifest's declared error codes are checked by exactly these rules. Keep its dependencies
-//! to `std` and `serde`.
+//! The runtime and `unilang_build` both use this crate, so a manifest's declared error codes
+//! are checked by exactly these rules.
 
   /// The framework's own namespace: no custom code may start with it.
   pub const RESERVED_NAMESPACE : &str = "unilang";
@@ -45,7 +44,7 @@
   /// # Examples
   ///
   /// ```rust
-  /// use unilang::data::CustomCode;
+  /// use unilang_types::CustomCode;
   ///
   /// let code = CustomCode::new( "billing.CARD_DECLINED" ).unwrap();
   /// assert_eq!( ( code.namespace(), code.name() ), ( "billing", "CARD_DECLINED" ) );
@@ -147,7 +146,7 @@
   /// same text.
   ///
   /// `#[non_exhaustive]`: a `match` on `ErrorCode` outside this crate needs a wildcard arm, so
-  /// adding a built-in code isn't a breaking change. See
+  /// adding a built-in code isn't a breaking change. See unilang's
   /// `tests/api/error_codes.rs::test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible`.
   #[ derive( Debug, Clone, PartialEq, Eq, Hash ) ]
   #[ non_exhaustive ]

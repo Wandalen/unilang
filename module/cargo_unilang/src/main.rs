@@ -1,7 +1,7 @@
 //! `cargo_unilang` - Scaffolding and health check tool for unilang CLI projects
 //!
 //! Prevents common mistakes when using unilang framework:
-//! - Custom build.rs (unilang provides this automatically)
+//! - A build.rs generating the registry itself (`unilang_build` does it)
 //! - Duplicate dependencies (`serde_yaml_ng`, walkdir, phf)
 //! - Deprecated API (`CommandRegistry::new()`)
 //!

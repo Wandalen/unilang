@@ -436,7 +436,7 @@ impl< 'a > SemanticAnalyzer< 'a >
   pub( in super ) fn resolve( &self, command_name : &str ) -> Result< CommandDefinition, ErrorData >
   {
     self.registry.command( command_name )
-      .filter( | definition | self.surface.map_or( true, | surface | definition.is_exposed_on( surface ) ) )
+      .filter( | definition | self.surface.is_none_or( | surface | definition.is_exposed_on( surface ) ) )
       .ok_or_else( || ErrorData::new(
         ErrorCode::CommandNotFound,
         format!( "Command Error: The command '{command_name}' was not found. Use '.' to see all available commands or check for typos." ),

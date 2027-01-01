@@ -397,8 +397,8 @@ fn demonstrate_conflict_detection()
     .app_name( "conflict_test" )
     .detect_conflicts( true );
 
-  // Simulate conflicts by checking namespace overlaps
-  let conflicts = builder.detect_conflicts_report();
+  // Simulate conflicts by checking namespace overlaps; only a dynamic module can fail to load, and there's none
+  let conflicts = builder.detect_conflicts_report().expect( "no dynamic module to load" );
 
   if conflicts.is_empty()
   {

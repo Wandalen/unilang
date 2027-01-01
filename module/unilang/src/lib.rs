@@ -67,25 +67,25 @@
 //! **Basic REPL (minimal dependencies):**
 //! ```toml
 //! [dependencies]
-//! unilang = { version = "0.10", features = ["repl"] }
+//! unilang = { version = "0.60", features = ["repl"] }
 //! ```
 //!
 //! **Default (Enhanced REPL included):**
 //! ```toml
 //! [dependencies]
-//! unilang = "0.10"  # Enhanced REPL enabled by default
+//! unilang = "0.60"  # Enhanced REPL enabled by default
 //! ```
 //!
 //! **Performance-optimized CLI:**
 //! ```toml
 //! [dependencies]
-//! unilang = { version = "0.10", features = ["enhanced_repl", "simd", "on_unknown_suggest"] }
+//! unilang = { version = "0.60", features = ["enhanced_repl", "simd", "on_unknown_suggest"] }
 //! ```
 //!
 //! **Embedded/minimal:**
 //! ```toml
 //! [dependencies]
-//! unilang = { version = "0.10", default-features = false, features = ["enabled"] }
+//! unilang = { version = "0.60", default-features = false, features = ["enabled"] }
 //! ```
 //!
 //! ### Feature Compatibility
@@ -202,7 +202,14 @@ pub use unilang_parser as parser;
 #[ cfg( feature = "enabled" ) ]
 pub use unilang_parser ::{ ShellArgv, ReplInput };
 
-// BUG-133 task/cargo_unilang/bug/133_new_projects_never_compile.md — export the crate version so cargo_unilang's scaffold can pin it instead of a stale literal
+/// This crate's version, as a dependency requirement pins it: `cargo_unilang .new` writes
+/// `unilang = "{VERSION}"` into the projects it creates.
+///
+/// ```rust
+/// assert_eq!( unilang::VERSION.split( '.' ).count(), 3 );
+/// ```
+#[ cfg( feature = "enabled" ) ]
+pub const VERSION : &str = env!( "CARGO_PKG_VERSION" );
 
 /// Re-export of PHF (Perfect Hash Function) types for generated code.
 ///
@@ -229,7 +236,7 @@ pub use unilang_parser ::{ ShellArgv, ReplInput };
 /// ```text
 /// // In your crate's Cargo.toml:
 /// [dependencies]
-/// unilang = { version = "0.46", features = ["static_registry"] }
+/// unilang = { version = "0.60", features = ["static_registry"] }
 ///
 /// // In your crate's code:
 /// use unilang::phf::{self, Map};  // Import module + types
@@ -249,14 +256,14 @@ pub use unilang_parser ::{ ShellArgv, ReplInput };
 /// ❌ **WRONG**:
 /// ```toml,ignore
 /// [dependencies]
-/// unilang = { version = "0.46", features = ["static_registry"] }
+/// unilang = { version = "0.60", features = ["static_registry"] }
 /// phf = "0.11"  # ← DO NOT ADD THIS
 /// ```
 ///
 /// ✅ **CORRECT**:
 /// ```toml,ignore
 /// [dependencies]
-/// unilang = { version = "0.46", features = ["static_registry"] }
+/// unilang = { version = "0.60", features = ["static_registry"] }
 /// # PHF types available via unilang::phf - no need to add phf
 /// ```
 ///

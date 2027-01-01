@@ -8,7 +8,7 @@
 //! lists, and lists of derived records.
 //!
 
-use unilang::data::{ CommandOutput, FieldDefinition, Kind, OutputSchema };
+use unilang::data::{ CommandOutput, FieldDefinition, Kind, OutputConformance, OutputSchema };
 
 /// A file in a listing.
 #[ derive( unilang_meta::CommandOutput ) ]

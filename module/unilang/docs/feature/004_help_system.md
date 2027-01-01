@@ -164,13 +164,13 @@ No command **may** declare a parameter, or an alias, named `help` (invariant 009
 |---|---|---|
 | `#[unilang_meta::command]` | compile time | `compile_error!` on a function parameter named `help` |
 | `StaticArgumentDefinition::new()` / `.with_aliases()` | compile time | both are `const fn` and assert the name during constant evaluation |
-| Build-time YAML/JSON (`build/main.rs` PHF codegen) | build time | the build fails, naming the command and the parameter |
-| `CommandRegistry` registration: builder DSL, runtime YAML/JSON, `CommandRegistryBuilder` | registration | `validate_command_for_registration()` returns `Error::Registration` |
-| `StaticArgumentDefinition` struct literal; `StaticCommandRegistry::register*()` | conversion to `CommandRegistry` | not checked where written: struct literals bypass `new()`, and these methods validate nothing. The conversion the semantic analyzer needs (`Pipeline::from_static()`, `CommandRegistry::from_static_commands()`) runs registration's check, dropping the command with a `log::warn!` or panicking, respectively |
+| Build-time YAML/JSON (`unilang_build`, in the crate's `build.rs`) | build time | the build fails, naming the file, the command and the parameter |
+| Registration: builder DSL, runtime YAML/JSON, `CommandRegistryBuilder`, `StaticCommandRegistry::register*()` | registration | `validate_command_for_registration()` returns `Error::Registration` |
+| `StaticArgumentDefinition` struct literal | conversion to `CommandRegistry` | not checked where written: struct literals bypass `new()`. The conversion the semantic analyzer needs runs registration's check: `Pipeline::from_static()` fails, naming the command, and `CommandRegistry::from_static_commands()` panics |
 
-Only the exact name is reserved: `helper` or `help_text` are ordinary parameter names. The rule lives in `src/data/reserved_parameter.rs`, which `StaticArgumentDefinition`'s constructors and `unilang_meta` call and the build script compiles in through `#[path]`, so every path reserves the same name, and the build and registration word the rejection identically. Constant evaluation can only panic with a fixed message, which names the reserved name but not the command.
+Only the exact name is reserved: `helper` or `help_text` are ordinary parameter names. The rule lives in `unilang_types`' `reserved_parameter.rs`, which unilang re-exports: `StaticArgumentDefinition`'s constructors, registration, `unilang_meta` and `unilang_build` all call it, so every path reserves the same name, and the build and registration word the rejection identically. Constant evaluation can only panic with a fixed message, which names the reserved name but not the command.
 
-**Implementation status:** ✅ Implemented in `src/data/reserved_parameter.rs`, `src/static_data/private/argument_types.rs` (the `const` asserts), `src/command_validation.rs` (`validate_reserved_parameters()`), `build/validation.rs` (`check_reserved_parameters()`, called from `build/codegen.rs`), and `unilang_meta`'s `#[command]`; covered in `tests/semantic/command_validation.rs`, `tests/build/help_parameter_build_time.rs`, `tests/compile_fail/t62_static_argument_named_help.rs` and `t63_static_argument_alias_help.rs`, `tests/help/help_parameter.rs` (the conversion), and `unilang_meta`'s `tests/ui/31_help_param_fails.rs`.
+**Implementation status:** ✅ Implemented in `unilang_types` (`reserved_parameter.rs`), `src/static_data/private/argument_types.rs` (the `const` asserts), `src/command_validation.rs` (`validate_reserved_parameters()`), `unilang_build` (the manifest check, `registry_check.rs`), and `unilang_meta`'s `#[command]`; covered in `tests/semantic/command_validation.rs`, `tests/build/help_parameter_build_time.rs`, `tests/compile_fail/t62_static_argument_named_help.rs` and `t63_static_argument_alias_help.rs`, `tests/help/help_parameter.rs` (the static registry routes), and `unilang_meta`'s `tests/ui/31_help_param_fails.rs`.
 
 ### Analyses
 
@@ -213,10 +213,10 @@ Only the exact name is reserved: `helper` or `help_text` are ordinary parameter 
 | `src/semantic/validation.rs` | `help` as a known name and typo suggestion (FR-HELP-13) |
 | `src/registry/help.rs` | `create_help_routine()`, `register_mandatory_global_help_command()` — help command registration and the literal `.help` command's own renderer |
 | `src/command_validation.rs` | `validate_help_conventions()` — registration lints (FR-HELP-11); `validate_reserved_parameters()` — reserved-name rejection at registration (FR-HELP-14) |
-| `src/data/reserved_parameter.rs` | The reserved name and its check, shared by registration, `StaticArgumentDefinition`, `unilang_meta` and the build script, and the message the build and registration share (FR-HELP-14) |
+| `module/unilang_types/src/reserved_parameter.rs` | The reserved name and its check, shared by registration, `StaticArgumentDefinition`, `unilang_meta` and `unilang_build`, and the message the build and registration share (FR-HELP-14) |
 | `src/static_data/private/argument_types.rs` | `const fn` reserved-name assertion in `StaticArgumentDefinition::new()`/`with_aliases()` |
-| `build/validation.rs` | `check_reserved_parameters()` — build-time reserved-name rejection (FR-HELP-14) |
-| `src/data/command_status.rs` | `construct_full_command_name()` — namespace qualification for generated help command names |
+| `module/unilang_build/src/registry_check.rs` | Build-time reserved-name rejection, through `reserved_parameter_problem()` (FR-HELP-14) |
+| `module/unilang_types/src/command_status.rs` | `construct_full_command_name()` — namespace qualification for generated help command names |
 
 ### Tests
 
@@ -226,7 +226,7 @@ Only the exact name is reserved: `helper` or `help_text` are ordinary parameter 
 | `tests/help/detection_matrix.rs` | One test per `?`/`??` routing rule (FR-HELP-3, -5, -9, -12) |
 | `tests/help/help_parameter.rs` | The `help` parameter: values, precedence, bare form, its own page, typo suggestion (FR-HELP-13) |
 | `tests/semantic/command_validation.rs` | Registration rejects a `help` parameter or alias (FR-HELP-14) |
-| `tests/build/help_parameter_build_time.rs` | The build script rejects a `help` parameter or alias (FR-HELP-14) |
+| `tests/build/help_parameter_build_time.rs` | `unilang_build` rejects a `help` parameter or alias (FR-HELP-14) |
 | `tests/compile_fail/t62_static_argument_named_help.rs`, `t63_static_argument_alias_help.rs` | Constant evaluation rejects the reserved name (FR-HELP-14) |
 | `tests/help/cli_invocation.rs` | Binary-level (`unilang_cli`) checks: argv `?`/`??` after named values, `help::1`, spelled-route printing, byte-identity, listing footer |
 | `module/unilang_parser/tests/parse_from_argv_boundary_test.rs` | Argv absorption never glues a standalone `?` or `??` into a named value (string/argv parity) |

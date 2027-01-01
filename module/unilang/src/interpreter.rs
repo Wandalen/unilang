@@ -10,7 +10,7 @@ mod async_execution;
 /// Internal namespace.
 mod private
 {
-  use crate::data::{ ErrorData, ErrorCode, OutputData };
+  use crate::data::{ ErrorData, ErrorCode, OutputData, OutputConformance, ErrorConformance };
   use crate::error::Error;
   use crate::semantic::VerifiedCommand;
   use super::execution_context::ExecutionContext;

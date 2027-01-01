@@ -21,10 +21,8 @@
         interactive: false
         sensitive: false
       validation_rules:
-        - type: "MinLength"
-          value: 1
-        - type: "MaxLength"
-          value: 100
+        - "minlength:1"
+        - "maxlength:100"
       hint: "Enter input value"
       aliases: ["i", "in"]
       tags: ["required"]

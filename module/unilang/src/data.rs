@@ -116,66 +116,71 @@
 //! - `ArgumentDefinition`: Why public fields are acceptable here
 
 // Extracted modules for code organization (per codebase_hygiene.rulebook.md)
-mod error_code;
 mod error_types;
-mod error_schema;
 mod schema_fingerprint;
 mod value_conformance;
-// Crate-visible for registration's checks; the build script compiles it too.
-pub( crate ) mod command_semantics;
 mod command_name;
 mod namespace_type;
 mod version_type;
-mod command_status;
-mod kind;
 mod argument_types;
-mod validation_rule;
-mod output_schema;
 mod output_conformance;
 mod command_output;
 mod namespace;
 mod command_definition;
-// Crate-visible for registration's message helper; the build script compiles it too.
-pub( crate ) mod reserved_parameter;
 
-/// Internal namespace (placeholder for potential future private types).
+/// The description types — kinds, schemas, rules, error codes, effects, statuses, argument
+/// attributes — come from `unilang_types`, which the build-time generator reads manifests with
+/// too, so both read them by the same rules. They're re-exported here, as part of this
+/// module's interface.
 mod private
 {
-  // All data types have been extracted to dedicated modules.
-  // This module remains as a placeholder for mod_interface compatibility.
+  pub use unilang_types::
+  {
+    Kind, FieldDefinition, ValidationRule, OutputSchema, TextFormError, CommandStatus, ArgumentAttributes,
+    ErrorCode, CustomCode, CustomCodeError, RESERVED_NAMESPACE, ErrorSchema, ErrorDefinition,
+    SchemaFingerprint, SchemaEncoding,
+    Effect, SURFACE_CLI, SURFACE_REPL, SURFACE_MCP, SURFACE_HTTP, check_exposure,
+    HELP_PARAMETER, is_reserved_parameter, reserved_parameter_problem,
+  };
 } // mod private
 mod_interface::mod_interface!
 {
   exposed use command_name::CommandName;
   exposed use namespace_type::NamespaceType;
   exposed use version_type::VersionType;
-  exposed use command_status::CommandStatus;
-  exposed use kind::{ Kind, FieldDefinition };
-  exposed use argument_types::{ ArgumentAttributes, ArgumentDefinition };
-  exposed use validation_rule::ValidationRule;
-  exposed use output_schema::OutputSchema;
+  exposed use private::CommandStatus;
+  exposed use private::{ Kind, FieldDefinition };
+  exposed use private::ArgumentAttributes;
+  exposed use argument_types::ArgumentDefinition;
+  exposed use private::{ ValidationRule, TextFormError };
+  exposed use private::OutputSchema;
+  exposed use output_conformance::OutputConformance;
+  exposed use value_conformance::{ ValueConformance, ErrorConformance };
   exposed use command_output::{ CommandOutput, OutputValue };
   exposed use command_definition::{ CommandDefinition, CommandDefinitionBuilder, Set, NotSet };
   exposed use namespace::{ Namespace, OutputData };
-  exposed use error_code::{ ErrorCode, CustomCode, CustomCodeError, RESERVED_NAMESPACE };
+  exposed use private::{ ErrorCode, CustomCode, CustomCodeError, RESERVED_NAMESPACE };
   exposed use error_types::ErrorData;
-  exposed use error_schema::{ ErrorSchema, ErrorDefinition };
-  exposed use schema_fingerprint::SchemaFingerprint;
-  exposed use command_semantics::{ Effect, SURFACE_CLI, SURFACE_REPL, SURFACE_MCP, SURFACE_HTTP };
-  exposed use reserved_parameter::{ HELP_PARAMETER, is_reserved_parameter };
+  exposed use private::{ ErrorSchema, ErrorDefinition };
+  exposed use private::{ SchemaFingerprint, SchemaEncoding };
+  exposed use private::{ Effect, SURFACE_CLI, SURFACE_REPL, SURFACE_MCP, SURFACE_HTTP, check_exposure };
+  exposed use private::{ HELP_PARAMETER, is_reserved_parameter, reserved_parameter_problem };
 
   prelude use command_name::CommandName;
   prelude use namespace_type::NamespaceType;
   prelude use version_type::VersionType;
-  prelude use command_status::CommandStatus;
+  prelude use private::CommandStatus;
   prelude use command_definition::CommandDefinition;
-  prelude use kind::{ Kind, FieldDefinition };
-  prelude use argument_types::{ ArgumentDefinition, ArgumentAttributes };
-  prelude use output_schema::OutputSchema;
+  prelude use private::{ Kind, FieldDefinition };
+  prelude use argument_types::ArgumentDefinition;
+  prelude use private::ArgumentAttributes;
+  prelude use private::OutputSchema;
+  prelude use output_conformance::OutputConformance;
+  prelude use value_conformance::{ ValueConformance, ErrorConformance };
   prelude use command_output::CommandOutput;
   prelude use namespace::OutputData;
-  prelude use error_code::ErrorCode;
+  prelude use private::ErrorCode;
   prelude use error_types::ErrorData;
-  prelude use error_schema::{ ErrorSchema, ErrorDefinition };
-  prelude use command_semantics::Effect;
+  prelude use private::{ ErrorSchema, ErrorDefinition };
+  prelude use private::Effect;
 }

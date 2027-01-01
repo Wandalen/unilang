@@ -3,9 +3,8 @@
 //!
 //! ## What This Tests
 //!
-//! Both code generators — the build script's `generate_static_commands()` (compiled in from
-//! `build/codegen.rs`) and `MultiYamlAggregator::generate_static_registry_source()` — run on
-//! two fixtures in `tests/test_data/build_time/valid/`: `every_argument_shape.yaml` (every
+//! Both code generators — `unilang_build::registry_source()`, which every crate's build script
+//! runs, and `MultiYamlAggregator::generate_static_registry_source()` — run on two fixtures in `tests/test_data/build_time/valid/`: `every_argument_shape.yaml` (every
 //! argument and schema shape) and `every_command_field.yaml` (every optional command field off
 //! its default). Their output is compiled in a scratch crate that depends on this `unilang`
 //! (`consumer_crate.rs`); it converts every generated static command back to a
@@ -27,16 +26,16 @@
 //! - A line mismatch: a generator lost or changed a field; the differing line names the
 //!   command, and the `Debug` text shows which argument or schema part differs.
 
-use super::codegen_harness::{ destination, manifest };
+use super::codegen_harness::{ fixture, generated_source };
 use super::consumer_crate::{ self, describe, describe_all, PRINT_DEFINITION, PRINT_ALL_FIELDS };
 use unilang::data::CommandDefinition;
 
 const FIXTURE : &str = "valid/every_argument_shape.yaml";
 const EVERY_FIELD : &str = "valid/every_command_field.yaml";
 
-fn fixture_text( fixture : &str ) -> String
+fn fixture_text( relative : &str ) -> String
 {
-  let path = std::path::Path::new( env!( "CARGO_MANIFEST_DIR" ) ).join( "tests/test_data/build_time" ).join( fixture );
+  let path = fixture( relative );
   std::fs::read_to_string( &path ).unwrap_or_else( | error | panic!( "can't read {}: {error}", path.display() ) )
 }
 
@@ -47,18 +46,6 @@ fn loader_lines( fixture : &str, describe : fn( &CommandDefinition ) -> String )
   let mut lines : Vec< String > = commands.iter().map( describe ).collect();
   lines.sort();
   lines
-}
-
-/// The build script's generated source for `fixture`, ready to include in a scratch crate.
-fn build_script_source( fixture : &str ) -> String
-{
-  let dest = destination( fixture );
-  crate::codegen::generate_static_commands( &dest, &manifest( fixture ) );
-  let source = std::fs::read_to_string( &dest ).unwrap_or_else( | error | panic!( "can't read {}: {error}", dest.display() ) );
-  // The build script's output is compiled inside unilang's own package (its examples), where
-  // `phf` — which `phf_map!` and the map's type name — is a direct dependency. Importing
-  // unilang's re-export gives the scratch crate that same `phf`.
-  format!( "use unilang::phf;\n{source}" )
 }
 
 fn sorted_lines( output : &str ) -> Vec< String >
@@ -194,10 +181,10 @@ fn aggregator_output_keeps_every_argument_field()
 ///
 /// ## Fix Applied
 ///
-/// `build/validation.rs::parse_argument` reads the kind with the runtime's `Kind` parser and
-/// the rules with its `ValidationRule` parser (both compiled into the build script), takes a
-/// default from any YAML scalar, and fails the build on anything it can't read;
-/// `build/codegen.rs` renders both with `Kind::static_expr` / `ValidationRule::static_expr`.
+/// The build reads each argument with `unilang_types::ArgumentManifest`, the runtime loader's
+/// own reading — the kind with the `Kind` parser, the rules with the `ValidationRule` parser, a
+/// default from any YAML scalar — and fails on anything it can't read; `unilang_build`'s codegen
+/// renders both with `Kind::static_expr` / `ValidationRule::static_expr`.
 ///
 /// ## Prevention
 ///
@@ -212,7 +199,7 @@ fn aggregator_output_keeps_every_argument_field()
 #[ test ]
 fn build_script_output_matches_the_runtime_loader()
 {
-  let output = consumer_crate::run( "build_script_registry", &build_script_source( FIXTURE ), &print_every_command( "STATIC_COMMANDS", PRINT_DEFINITION ) );
+  let output = consumer_crate::run( "build_script_registry", &generated_source( FIXTURE ), &print_every_command( "STATIC_COMMANDS", PRINT_DEFINITION ) );
 
   assert_eq!( sorted_lines( &output ), loader_lines( FIXTURE, describe ) );
 }
@@ -234,9 +221,9 @@ fn build_script_output_matches_the_runtime_loader()
 ///
 /// ## Fix Applied
 ///
-/// The struct carries the four fields; `build/codegen.rs` reads them with the runtime's types
-/// and defaults (`validation::parse_command_fields`), the aggregator writes them from the
-/// loaded definition, and the conversion copies them.
+/// The struct carries the four fields; the build reads them through
+/// `unilang_types::CommandManifest`, the runtime loader's own reading, the aggregator writes
+/// them from the loaded definition, and the conversion copies them.
 ///
 /// ## Prevention
 ///
@@ -252,7 +239,7 @@ fn build_script_output_matches_the_runtime_loader()
 #[ test ]
 fn build_script_output_keeps_every_command_field()
 {
-  let output = consumer_crate::run( "build_script_every_field", &build_script_source( EVERY_FIELD ), &print_every_command( "STATIC_COMMANDS", PRINT_ALL_FIELDS ) );
+  let output = consumer_crate::run( "build_script_every_field", &generated_source( EVERY_FIELD ), &print_every_command( "STATIC_COMMANDS", PRINT_ALL_FIELDS ) );
 
   assert_eq!( sorted_lines( &output ), loader_lines( EVERY_FIELD, describe_all ) );
 }

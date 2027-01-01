@@ -3,10 +3,10 @@
 //!
 //! ## What This Tests
 //!
-//! The build script's own `generate_static_commands()`, which `tests/build.rs` compiles in from
-//! `build/codegen.rs`, run on manifests from `tests/test_data/build_time/`. An argument named
-//! `help`, or aliased `help`, fails the build naming the command and the argument; names that
-//! only start with `help` build. The build's message matches registration's word for word.
+//! `unilang_build` — the generator every crate's build script calls — run on manifests from
+//! `tests/test_data/build_time/`. An argument named `help`, or aliased `help`, fails the build
+//! naming the file, the command and the argument; names that only start with `help` build. The
+//! build's message is registration's, word for word, after the file it names.
 //!
 //! ## Why This Matters
 //!
@@ -18,14 +18,14 @@
 //! ## Failure Interpretation
 //!
 //! - `reserved_parameter_names_fail_the_build` reports a manifest that built:
-//!   `check_reserved_parameters()` in `build/validation.rs` stopped running from
-//!   `generate_static_commands()`, or stopped reading `aliases`.
+//!   `unilang_build`'s `check_manifests()` stopped applying `reserved_parameter_problem()`, or
+//!   stopped passing it `aliases`.
 //! - It reports a message that differs from registration's: the build and
 //!   `validate_reserved_parameters()` no longer share `reserved_parameter_problem()`
-//!   from `src/data/reserved_parameter.rs`.
+//!   from `unilang_types`, or word the command's part differently.
 //! - `help_like_names_build` fails: the shared rule reserves more than the exact name.
 
-use super::codegen_harness::{ build_failure, destination, manifest };
+use super::codegen_harness::{ build_failure, fixture, generated_source };
 
 /// Registration's message for a command whose single argument is `argument` with `aliases`.
 fn registration_message( full_name : &str, argument : &str, aliases : &[ &str ] ) -> String
@@ -58,13 +58,8 @@ fn reserved_parameter_names_fail_the_build()
   ];
   for ( relative, command, argument, aliases ) in cases
   {
-    let message = build_failure( relative );
-    assert!( message.contains( "BUILD ERROR: Reserved parameter name" ), "{relative}: failed for another reason: {message}" );
-    let expected = registration_message( command, argument, aliases );
-    let problem = crate::validation::check_reserved_parameters( command, &manifest( relative )[ 0 ][ "arguments" ] )
-      .expect_err( "the build's check must reject the manifest" );
-    assert_eq!( problem, expected, "{relative}: the build must reject it in registration's words" );
-    assert!( message.contains( &expected ), "{relative}: the panic must carry the whole message, got: {message}" );
+    let expected = format!( "In file '{}': {}", fixture( relative ).display(), registration_message( command, argument, aliases ) );
+    assert_eq!( build_failure( relative ), expected, "{relative}: the build must reject it in registration's words" );
   }
 }
 
@@ -74,10 +69,7 @@ fn reserved_parameter_names_fail_the_build()
 #[ test ]
 fn help_like_names_build()
 {
-  let relative = "valid/help_like_names.yaml";
-  let dest = destination( relative );
-  crate::codegen::generate_static_commands( &dest, &manifest( relative ) );
-  let source = std::fs::read_to_string( &dest ).unwrap_or_else( | error | panic!( "can't read {}: {error}", dest.display() ) );
+  let source = generated_source( "valid/help_like_names.yaml" );
   for name in [ "\"helper\"", "\"help_by\"", "\"help_text\"" ]
   {
     assert!( source.contains( name ), "generated source must declare {name}:\n{source}" );

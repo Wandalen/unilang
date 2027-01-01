@@ -25,7 +25,7 @@
 #![ cfg( feature = "enabled" ) ]
 
 use serde_json::{ json, Value };
-use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, Effect, ErrorCode, ErrorData, ErrorDefinition, ErrorSchema, FieldDefinition, Kind, OutputSchema, ValidationRule };
+use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, Effect, ErrorCode, ErrorConformance, ErrorData, ErrorDefinition, ErrorSchema, FieldDefinition, Kind, OutputSchema, ValidationRule };
 use unilang::registry::CommandRegistry;
 use unilang::semantic::SemanticAnalyzer;
 use unilang::types::Value as UnilangValue;

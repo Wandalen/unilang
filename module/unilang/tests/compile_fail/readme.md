@@ -16,3 +16,5 @@ compiler error.
 | `t61_static_literal_missing_output_schema.rs` | T61: static literal without `output_schema` must not compile |
 | `t62_static_argument_named_help.rs` | T62: `const` argument named `help` must not compile |
 | `t63_static_argument_alias_help.rs` | T63: `const` argument aliased `help` must not compile |
+| `t64_routine_output_without_command_output.rs` | T64: typed routine returning no command output must not compile |
+| `t65_error_code_match_without_wildcard.rs` | T65: `ErrorCode` match without a wildcard arm must not compile |

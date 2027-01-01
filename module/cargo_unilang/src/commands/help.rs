@@ -10,7 +10,7 @@ pub fn general_help() -> String
 r"cargo_unilang - Scaffolding and health check tool for unilang projects
 
 Prevents common mistakes when using unilang CLI framework:
-  ❌ Custom build.rs (unilang provides this automatically)
+  ❌ A build.rs generating the registry itself (unilang_build does it)
   ❌ Duplicate dependencies (serde_yaml_ng, walkdir, phf)
   ❌ Deprecated API (CommandRegistry::new())
 
@@ -86,12 +86,12 @@ PARAMETERS:
 
 WHAT IT CREATES:
   my-cli/
-  ├── Cargo.toml       # unilang = 0.33 with warnings
-  ├── src/main.rs      # 15-line minimal example
-  └── commands.yaml    # Example command
+  ├── Cargo.toml              # unilang, and unilang_build as a build-dependency
+  ├── build.rs                # Compiles the manifest into a static registry
+  ├── src/main.rs             # A routine for each command
+  └── unilang.commands.yaml   # The commands
 
-WHAT IT DOES NOT CREATE:
-  ❌ build.rs          # unilang provides this automatically
+  Then: cd my-cli && cargo run -- .greet name::Alice
 
 EXAMPLES:
   # Minimal project (default)
@@ -134,9 +134,9 @@ PARAMETERS:
                        WARNING: Will modify files
 
 CHECKS PERFORMED:
-  1. Custom build.rs with unilang keywords
-     Issue: Duplicates unilang's built-in build system
-     Fix: Delete build.rs
+  1. A build.rs reading manifests or generating PHF maps itself
+     Issue: Duplicates unilang_build's registry generation
+     Fix: Call unilang_build::generate_static_registry() from build.rs instead
 
   2. Duplicate dependencies in Cargo.toml
      Issue: serde_yaml_ng, walkdir, phf already in unilang

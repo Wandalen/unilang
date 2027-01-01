@@ -1,16 +1,30 @@
 //! Value conformance: does a typed `Value` fit a `Kind`, and does a routine's error fit the
 //! command's `ErrorSchema`?
 //!
-//! The error check is the failure-side twin of `OutputSchema::check_output()`: the
+//! The error check is the failure-side twin of `OutputConformance::check_output()`: the
 //! interpreter runs it on every error a routine returns, in builds with `debug_assertions`.
+//!
+//! `Kind` and `ErrorSchema` are defined in `unilang_types`, which knows nothing of `Value` or
+//! `ErrorData`, so these checks are traits: `ValueConformance` and `ErrorConformance`, both in
+//! unilang's prelude.
 
 use std::collections::HashMap;
-use super::kind::{ Kind, FieldDefinition };
-use super::error_schema::ErrorSchema;
+use unilang_types::{ Kind, FieldDefinition, ErrorSchema };
 use super::error_types::ErrorData;
 use crate::types::Value;
 
-  impl Kind
+  /// Keeps the conformance traits implemented only here, so methods can be added to them.
+  mod sealed
+  {
+    pub trait Sealed {}
+    impl Sealed for unilang_types::Kind {}
+    impl Sealed for unilang_types::ErrorSchema {}
+  }
+
+  /// `kind.check_value( &value )`: does a typed `Value` fit a `Kind`?
+  ///
+  /// Implemented for `Kind` only, and sealed.
+  pub trait ValueConformance : sealed::Sealed
   {
     /// Checks that `value` is a value of this kind, all the way down.
     ///
@@ -29,14 +43,19 @@ use crate::types::Value;
     /// # Examples
     ///
     /// ```rust
-    /// use unilang::data::Kind;
+    /// use unilang::data::{ Kind, ValueConformance };
     /// use unilang::types::Value;
     ///
     /// let kind : Kind = "List(Integer)".parse().unwrap();
     /// assert!( kind.check_value( &Value::List( vec![ Value::Integer( 1 ) ] ) ).is_ok() );
     /// assert!( kind.check_value( &Value::List( vec![ Value::String( "one".into() ) ] ) ).is_err() );
     /// ```
-    pub fn check_value( &self, value : &Value ) -> Result< (), String >
+    fn check_value( &self, value : &Value ) -> Result< (), String >;
+  }
+
+  impl ValueConformance for Kind
+  {
+    fn check_value( &self, value : &Value ) -> Result< (), String >
     {
       check_value_at( self, value, "value" )
     }
@@ -158,7 +177,10 @@ use crate::types::Value;
     }
   }
 
-  impl ErrorSchema
+  /// `schema.check_error( &error )`: does a routine's error fit the command's `ErrorSchema`?
+  ///
+  /// Implemented for `ErrorSchema` only, and sealed.
+  pub trait ErrorConformance : sealed::Sealed
   {
     /// Checks a routine's error against this schema.
     ///
@@ -174,7 +196,7 @@ use crate::types::Value;
     /// # Examples
     ///
     /// ```rust
-    /// use unilang::data::{ ErrorCode, ErrorData, ErrorDefinition, ErrorSchema, Kind };
+    /// use unilang::data::{ ErrorCode, ErrorConformance, ErrorData, ErrorDefinition, ErrorSchema, Kind };
     /// use unilang::types::Value;
     ///
     /// let busy = ErrorCode::custom( "queue.BUSY" ).unwrap();
@@ -184,7 +206,12 @@ use crate::types::Value;
     /// let undeclared = ErrorData::new( ErrorCode::custom( "queue.GONE" ).unwrap(), "gone".to_string() );
     /// assert!( schema.check_error( &undeclared ).is_err() );
     /// ```
-    pub fn check_error( &self, error : &ErrorData ) -> Result< (), String >
+    fn check_error( &self, error : &ErrorData ) -> Result< (), String >;
+  }
+
+  impl ErrorConformance for ErrorSchema
+  {
+    fn check_error( &self, error : &ErrorData ) -> Result< (), String >
     {
       let Some( declaration ) = self.get( &error.code ) else
       {

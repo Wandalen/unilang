@@ -84,6 +84,26 @@ fn test_build_rs_with_phf_fails()
 
   let result = check_build_rs( temp.path() );
   assert!( !result.passed );
+  assert!( result.fix.contains( "unilang_build::generate_static_registry()" ), "the fix names what replaces it: {}", result.fix );
+}
+
+/// A build.rs calling unilang_build is how a crate gets its static registry, even when it names
+/// its manifest; deleting it, as the check once advised, leaves `include!` with nothing to include.
+#[test]
+fn test_build_rs_calling_unilang_build_passes()
+{
+  for body in
+  [
+    "fn main()\n{\n  unilang_build::generate_static_registry().unwrap();\n}\n",
+    "fn main()\n{\n  unilang_build::generate_static_registry_from( &[ \"unilang.commands.yaml\" ] ).unwrap();\n}\n",
+  ]
+  {
+    let temp = assert_fs::TempDir::new().unwrap();
+    temp.child( "build.rs" ).write_str( body ).unwrap();
+
+    let result = check_build_rs( temp.path() );
+    assert!( result.passed, "{body}" );
+  }
 }
 
 #[test]

@@ -18,7 +18,7 @@
 //! ## Failure Interpretation
 //!
 //! - `nested_composites_and_delimiter_slots_round_trip` fails: the reader (`KindReader` in
-//!   `src/data/kind.rs`) and `Display` disagree on a form; the message shows the kind and
+//!   `src/kind.rs`) and `Display` disagree on a form; the message shows the kind and
 //!   both texts.
 //! - `json_carries_the_text_form` or `yaml_carries_the_text_form` fails: `Kind`'s
 //!   `Serialize` no longer writes `Display`'s text, or `Deserialize` no longer reads it.
@@ -26,7 +26,7 @@
 //!   outside the grammar, or its message changed.
 
 use core::str::FromStr;
-use unilang::data::Kind;
+use unilang_types::Kind;
 
 /// Texts in the form `Display` writes: every composite, nested, with explicit, skipped and
 /// escaped slots.
@@ -71,7 +71,7 @@ fn read( text : &str ) -> Kind
 ///
 /// ## Fix Applied
 ///
-/// `KindReader` in `src/data/kind.rs` reads the text by recursive descent, keeping slot
+/// `KindReader` in `src/kind.rs` reads the text by recursive descent, keeping slot
 /// positions and taking `\` escapes; `Display` writes every slot inside the parentheses and
 /// escapes whatever the reader would otherwise take as syntax.
 ///
@@ -111,7 +111,6 @@ fn whitespace_around_slots_is_ignored()
 }
 
 /// `Serialize` writes the text form, so a kind serialized to JSON reads back unchanged.
-#[ cfg( feature = "json_parser" ) ]
 #[ test ]
 fn json_carries_the_text_form()
 {
@@ -125,7 +124,6 @@ fn json_carries_the_text_form()
 }
 
 /// The same through YAML, whose quoting differs from JSON's.
-#[ cfg( feature = "yaml_parser" ) ]
 #[ test ]
 fn yaml_carries_the_text_form()
 {

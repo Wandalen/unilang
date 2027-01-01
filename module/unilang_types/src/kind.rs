@@ -1,16 +1,15 @@
 //! `Kind` — the one language describing arguments, outputs and error details — with
 //! `FieldDefinition` (a record's named fields) and the reader and writer of its text form.
 //!
-//! The build script compiles this file too (`#[path]` module in `build/main.rs`), so a
-//! build-time `output_schema` kind is parsed by exactly this grammar. Keep its dependencies
-//! to `serde` and `crate::error::Error::Registration`, which `build/error.rs` mirrors.
+//! The runtime and `unilang_build` both use this crate, so a build-time `output_schema` kind
+//! is parsed by exactly the grammar a runtime-loaded one is.
 
-use crate::error::Error;
+use crate::TextFormError;
 
   ///
   /// The data type and structure of an argument, an output, or an error's details.
   ///
-  /// One recursive description language (`docs/invariant/007_kind_description_language.md`):
+  /// One recursive description language (unilang's `docs/invariant/007_kind_description_language.md`):
   /// `List`, `Map`, `Nullable`, `Union` and `Record` nest freely, so a `Kind` describes
   /// anything a JSON Schema export needs.
   ///
@@ -223,7 +222,7 @@ use crate::error::Error;
     /// A nested `Object` (a field's value, a map's values) stays allowed as the escape hatch
     /// for genuinely free-form data.
     ///
-    /// Shared by runtime registration and the build script, so both apply one rule.
+    /// Shared by runtime registration and `unilang_build`, so both apply one rule.
     #[ must_use ]
     pub fn output_kind_error( &self ) -> Option< String >
     {
@@ -277,8 +276,8 @@ use crate::error::Error;
     /// (`::unilang::static_data::StaticKind::List( &::unilang::static_data::StaticKind::Integer, None )`)
     /// so it needs no import.
     ///
-    /// Both code generators use it — the build script compiles this file too — so a kind is
-    /// rendered one way whichever path generates it. Nested `&` operands are constant
+    /// Both code generators use it — unilang's CLI aggregator and `unilang_build` — so a kind
+    /// is rendered one way whichever path generates it. Nested `&` operands are constant
     /// expressions (enum constructors and struct literals, never calls), which rustc promotes
     /// to `'static` however deeply records and lists nest.
     #[ must_use ]
@@ -440,7 +439,7 @@ use crate::error::Error;
   // `Display` pushed `Map`'s delimiters after the closing parenthesis.
   // Pitfall: the reader and `Display` are one contract — a slot `Display` writes must be one
   // the reader takes back (escapes included), or the text form stops round-tripping.
-  /// Reads `Kind`'s text form (`docs/invariant/007_kind_description_language.md`).
+  /// Reads `Kind`'s text form (unilang's `docs/invariant/007_kind_description_language.md`).
   struct KindReader< 'a >
   {
     text : &'a str,
@@ -450,9 +449,9 @@ use crate::error::Error;
 
   impl KindReader< '_ >
   {
-    fn error( &self, problem : impl core::fmt::Display ) -> Error
+    fn error( &self, problem : impl core::fmt::Display ) -> TextFormError
     {
-      Error::Registration( format!( "{problem} (in kind '{}')", self.text ) )
+      TextFormError::new( format!( "{problem} (in kind '{}')", self.text ) )
     }
 
     fn peek( &self ) -> Option< char >
@@ -480,7 +479,7 @@ use crate::error::Error;
       found
     }
 
-    fn expect( &mut self, expected : char ) -> Result< (), Error >
+    fn expect( &mut self, expected : char ) -> Result< (), TextFormError >
     {
       if self.eat( expected )
       {
@@ -508,7 +507,7 @@ use crate::error::Error;
     /// Reads one text slot — an enum choice, a field name, a delimiter — up to the first
     /// unescaped character in `stops`. `\` takes the next character literally; unescaped
     /// whitespace around the slot is trimmed; an unescaped `(` is an error.
-    fn slot( &mut self, stops : &[ char ] ) -> Result< String, Error >
+    fn slot( &mut self, stops : &[ char ] ) -> Result< String, TextFormError >
     {
       let mut pieces : Vec< ( char, bool ) > = Vec::new();
       while let Some( c ) = self.peek()
@@ -537,7 +536,7 @@ use crate::error::Error;
     }
 
     /// Reads a delimiter slot: empty means none.
-    fn delimiter( &mut self ) -> Result< Option< char >, Error >
+    fn delimiter( &mut self ) -> Result< Option< char >, TextFormError >
     {
       let slot = self.slot( &[ ',', ')' ] )?;
       let mut chars = slot.chars();
@@ -549,7 +548,7 @@ use crate::error::Error;
       }
     }
 
-    fn kind( &mut self ) -> Result< Kind, Error >
+    fn kind( &mut self ) -> Result< Kind, TextFormError >
     {
       let name = self.name();
       if !self.eat( '(' )
@@ -665,7 +664,7 @@ use crate::error::Error;
 
   impl core::str::FromStr for Kind
   {
-    type Err = Error;
+    type Err = TextFormError;
 
     fn from_str( text : &str ) -> Result< Self, Self::Err >
     {
@@ -682,7 +681,7 @@ use crate::error::Error;
 
   impl core::convert::TryFrom< String > for Kind
   {
-    type Error = crate::error::Error;
+    type Error = TextFormError;
 
     fn try_from( s : String ) -> Result< Self, Self::Error >
     {

@@ -1,14 +1,15 @@
-error[E0277]: the trait bound `Opaque: OutputValue` is not satisfied
+error[E0277]: `Opaque` can't be part of a command's output: it doesn't implement `OutputValue`
  --> tests/ui/30_derive_field_without_output_value_fails.rs:9:12
   |
 9 |   opaque : Opaque,
-  |            ^^^^^^ unsatisfied trait bound
+  |            ^^^^^^ not an output value
   |
 help: the trait `OutputValue` is not implemented for `Opaque`
  --> tests/ui/30_derive_field_without_output_value_fails.rs:3:1
   |
 3 | struct Opaque;
   | ^^^^^^^^^^^^^
+  = note: a record field or list item is text (`String`, `&'static str`), an integer, `f64`, `bool`, `PathBuf`, an `Option` or `Vec` of output values, or a struct deriving `unilang_meta::CommandOutput`
   = help: the following other types implement trait `OutputValue`:
             &'static str
             Holder
@@ -20,17 +21,18 @@ help: the trait `OutputValue` is not implemented for `Opaque`
             i16
           and $N others
 
-error[E0277]: the trait bound `Opaque: OutputValue` is not satisfied
+error[E0277]: `Opaque` can't be part of a command's output: it doesn't implement `OutputValue`
  --> tests/ui/30_derive_field_without_output_value_fails.rs:5:12
   |
 5 | #[ derive( unilang_meta::CommandOutput ) ]
-  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ not an output value
   |
 help: the trait `OutputValue` is not implemented for `Opaque`
  --> tests/ui/30_derive_field_without_output_value_fails.rs:3:1
   |
 3 | struct Opaque;
   | ^^^^^^^^^^^^^
+  = note: a record field or list item is text (`String`, `&'static str`), an integer, `f64`, `bool`, `PathBuf`, an `Option` or `Vec` of output values, or a struct deriving `unilang_meta::CommandOutput`
   = help: the following other types implement trait `OutputValue`:
             &'static str
             Holder

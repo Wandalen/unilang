@@ -9,26 +9,26 @@
 
 ### Abstract
 
-This instance is a full-surface companion to [001_public_types.md](001_public_types.md): where that document curates the headline public types and operations integrators actually touch, this one mechanically enumerates **every** public item in `src/` — 577 items total (63 structs, 17 enums, 4 traits, 493 functions, including inherent-impl methods) across 66 of the crate's 85 source files (~20,900 lines). Two files' descriptions below are sourced directly from their own module-level `//!` doc comment rather than their directory's `readme.md` Responsibility Table, because that table is missing a row for them — flagged inline at each occurrence; this is a pre-existing documentation gap in those two files' own directories, not introduced by this instance.
+This instance is a full-surface companion to [001_public_types.md](001_public_types.md): where that document curates the headline public types and operations integrators actually touch, this one mechanically enumerates **every** public item in `src/` — 515 items total (55 structs, 12 enums, 7 traits, 441 functions, including inherent-impl methods) across 57 of the crate's 77 source files (~17,800 lines). The description types `unilang::data` re-exports from the `unilang_types` crate (`Kind`, `OutputSchema`, `ValidationRule`, `CommandStatus`, `ErrorCode`, `ErrorSchema`, `SchemaFingerprint`, `Effect` and the rest) and the name rules `unilang::validation_core` re-exports from it are declared there, not in `src/`, so they aren't listed here. Two files' descriptions below are sourced directly from their own module-level `//!` doc comment rather than their directory's `readme.md` Responsibility Table, because that table is missing a row for them — flagged inline at each occurrence; this is a pre-existing documentation gap in those two files' own directories, not introduced by this instance.
 
 ### Snapshot
 
 | | |
 |---|---|
-| **As of** | 2026-12-31 (`master` with the execution context, async routines, JSON calls, declared errors and semantics, and the recursive `Kind`; first cataloged 2026-12-21 at commit `9f775cec`) |
+| **As of** | 2027-01-01 (`master` with the description types moved to `unilang_types` and the build-time generator to `unilang_build`; first cataloged 2026-12-21 at commit `9f775cec`) |
 | **GitHub** | https://github.com/Wandalen/unilang |
-| **Role in workspace** | Core execution engine of an 8-member Cargo workspace (`unilang`, `unilang_parser`, `unilang_help`, `unilang_meta`, `cargo_unilang`, `unilang_schema`, `unilang_mcp`, `unilang_http`); `unilang` itself is the large majority of the workspace's total source — this instance covers only this one crate |
-| **Source size** | 85 `.rs` files, ~20,900 lines, under `src/` |
-| **Public structs** | 63 |
-| **Public enums** | 17 |
-| **Public traits** | 4 |
-| **Public functions** | 493 (free functions and inherent-impl methods; trait-impl methods are excluded — Rust does not permit re-declaring `pub` on them, visibility comes from the trait) |
-| **Total public items** | 577 |
-| **Recent work reflected here** | Task 121, the mandatory output schema: `src/data/command_output.rs` (`CommandOutput`, `OutputValue`), `src/data/output_conformance.rs` (`check_output`), `register_typed` on both registries, and the removal of `CommandDefinition::new` and `StaticCommandDefinition::with_output_schema`; see [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md). The universal `help` parameter: `src/data/reserved_parameter.rs` (`is_reserved_parameter`), `validate_reserved_parameters`, and the removal of `with_help_detection` from `Pipeline` and `SemanticAnalyzer`; see [009_universal_help_parameter.md](../invariant/009_universal_help_parameter.md). The recursive `Kind` (`Bytes`, `Nullable`, `Union`, `Record` with `FieldDefinition`) and its round-tripping text form. Declared semantics and errors: `src/data/command_semantics.rs` (`Effect`), `src/data/error_code.rs` (`CustomCode`), `src/data/error_schema.rs`, `src/data/value_conformance.rs`. Running commands: `src/interpreter/` (`ExecutionContext`, `CancellationToken`, `OutputSink`), `run_async`, `register_async`, `process_command_async`, and JSON calls (`src/semantic/json_call.rs`, `process_json_command`). `src/registry/shared.rs` (`SharedCommandRegistry`), `src/registry/version_requirement.rs` (`VersionRequirement`) and `src/data/schema_fingerprint.rs` (`SchemaFingerprint`) |
+| **Role in workspace** | Core execution engine of a 10-member Cargo workspace (`unilang`, `unilang_types`, `unilang_build`, `unilang_parser`, `unilang_help`, `unilang_meta`, `cargo_unilang`, `unilang_schema`, `unilang_mcp`, `unilang_http`); `unilang` itself is the large majority of the workspace's total source — this instance covers only this one crate |
+| **Source size** | 77 `.rs` files, ~17,800 lines, under `src/` |
+| **Public structs** | 55 |
+| **Public enums** | 12 |
+| **Public traits** | 7 |
+| **Public functions** | 441 (free functions and inherent-impl methods; trait-impl methods are excluded — Rust does not permit re-declaring `pub` on them, visibility comes from the trait) |
+| **Total public items** | 515 |
+| **Recent work reflected here** | The `unilang_types` / `unilang_build` split: the description types (`Kind`, `FieldDefinition`, `ValidationRule`, `OutputSchema`, `CommandStatus`, `ArgumentAttributes`, `ErrorCode`, `CustomCode`, `ErrorSchema`, `ErrorDefinition`, `SchemaFingerprint`, `Effect`), the reserved `help` parameter rule and the `validation_core` name rules left `src/` for `unilang_types` and are re-exported; the checks that need the runtime's own types became traits, `OutputConformance` (`src/data/output_conformance.rs`) and `ValueConformance`/`ErrorConformance` (`src/data/value_conformance.rs`); `src/data/schema_fingerprint.rs` keeps `CommandDefinition::schema_fingerprint`. Task 121, the mandatory output schema: `src/data/command_output.rs` (`CommandOutput`, `OutputValue`), `register_typed` on both registries, and the removal of `CommandDefinition::new` and `StaticCommandDefinition::with_output_schema`; see [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md). The universal `help` parameter: `validate_reserved_parameters`, and the removal of `with_help_detection` from `Pipeline` and `SemanticAnalyzer`; see [009_universal_help_parameter.md](../invariant/009_universal_help_parameter.md). Running commands: `src/interpreter/` (`ExecutionContext`, `CancellationToken`, `OutputSink`), `run_async`, `register_async`, `process_command_async`, and JSON calls (`src/semantic/json_call.rs`, `process_json_command`). `src/registry/shared.rs` (`SharedCommandRegistry`) and `src/registry/version_requirement.rs` (`VersionRequirement`) |
 
 ### Method
 
-Generated by walking every `.rs` file under `src/` for lines matching `pub struct`/`pub enum`/`pub trait`/`pub fn` (`pub const fn` and `pub async fn` included; excluding `pub(crate)`, `pub(super)`, `pub(self)`, and `pub(in ...)` restricted-visibility forms, which are not part of the external public API), pairing each with the first sentence of its own `///` doc comment (its first paragraph up to the first period outside inline code), which may sit above attributes and plain `//` comments. Every one of the 577 items found has a doc comment — none were undocumented at extraction time. Items are listed in source order within each file; files are grouped by module following `src/readme.md`'s own Responsibility Table order.
+Generated by walking every `.rs` file under `src/` for lines matching `pub struct`/`pub enum`/`pub trait`/`pub fn` (`pub const fn` and `pub async fn` included; excluding `pub(crate)`, `pub(super)`, `pub(self)`, and `pub(in ...)` restricted-visibility forms, which are not part of the external public API, and the `Sealed` supertraits declared `pub` inside the private `sealed` modules of `output_conformance.rs` and `value_conformance.rs`, which no caller can name), pairing each with the first sentence of its own `///` doc comment (its first paragraph up to the first period outside inline code), which may sit above attributes and plain `//` comments. Every one of the 515 items found has a doc comment — none were undocumented at extraction time. Items are listed in source order within each file; files are grouped by module following `src/readme.md`'s own Responsibility Table order.
 
 ### Public Item Catalog
 ### data/
@@ -176,11 +176,10 @@ Additional accessor methods for command metadata
 
 #### `src/data/argument_types.rs`
 
-`ArgumentDefinition`, `ArgumentAttributes`
+`ArgumentDefinition`, configured by `ArgumentAttributes`
 
 **Structs:**
 
-- `ArgumentAttributes` — Holds attributes and configuration for a specific argument within a command.
 - `ArgumentDefinition` — Defines an argument within a command, including its name, type, and constraints.
 
 **Functions:**
@@ -192,48 +191,13 @@ Additional accessor methods for command metadata
 - `with_sensitive` — Marks the argument as sensitive (fluent API).
 - `with_interactive` — Marks the argument as interactive (fluent API).
 
-#### `src/data/validation_rule.rs`
-
-`ValidationRule` and its text form (also compiled by the build script)
-
-**Enums:**
-
-- `ValidationRule` — Validation rule for argument values.
-
-**Functions:**
-
-- `static_expr` — This rule as a constant `StaticValidationRule` expression for generated code, with an absolute path, e.g.
-
-#### `src/data/reserved_parameter.rs`
-
-The `help` parameter name every command accepts
-
-**Functions:**
-
-- `is_reserved_parameter` — Whether no argument or alias may be named `name`, because the framework supplies a parameter by that name to every command.
-
-#### `src/data/output_schema.rs`
-
-`OutputSchema` — declared result shape, with its `fields:` form
-
-**Structs:**
-
-- `OutputSchema` — Describes the shape of a command's successful result.
-
-**Functions:**
-
-- `new` — Creates a schema for `kind` with an empty description, not sensitive.
-- `with_description` — Sets the description (fluent API).
-- `with_sensitive` — Marks the whole result sensitive (fluent API).
-
 #### `src/data/output_conformance.rs`
 
-`OutputSchema::check_output()` — actual output against declared shape
+`OutputConformance::check_output()`/`output_json()` — actual output against declared shape
 
-**Functions:**
+**Traits:**
 
-- `check_output` — Checks `output` against this schema (FR-SCHEMA-7).
-- `output_json` — `output` as the JSON value its kind describes (feature `json_parser`) — what a JSON projection returns, such as an MCP tool's `structuredContent` or an HTTP body.
+- `OutputConformance` — `schema.check_output( &output )` and `schema.output_json( &output )`: does a routine's output match its declared `OutputSchema`, and what JSON value does it stand for?
 
 #### `src/data/command_output.rs`
 
@@ -243,63 +207,6 @@ The `help` parameter name every command accepts
 
 - `CommandOutput` — A routine's return type that knows its own output schema.
 - `OutputValue` — A type usable inside structured output: one field of a record, or one item of a list.
-
-#### `src/data/kind.rs`
-
-`Kind`, `FieldDefinition`, and the kind text form's reader and writer
-
-**Structs:**
-
-- `FieldDefinition` — One named, typed field of a `Kind::Record`.
-
-**Enums:**
-
-- `Kind` — The data type and structure of an argument, an output, or an error's details.
-
-**Functions:**
-
-- `new` — Creates a required, non-sensitive field with an empty description.
-- `with_description` — Sets the description (fluent API).
-- `with_optional` — Marks the field optional (fluent API).
-- `with_sensitive` — Marks the field sensitive (fluent API).
-- `structure_error` — Checks the structure every use of a kind needs: each `Enum` has a choice, each `Union` at least two members, each `Record` at least one field, with non-empty, unique names.
-- `output_kind_error` — Checks this kind as a description of a command's output (FR-SCHEMA-5): the rules of `structure_error`, and the result can't be undescribed records — `Object` at the top, or as the items of a top-level `List`/`Nullable`, must name its fields as a `Record`.
-- `has_same_shape` — `true` when `other` promises consumers the same data: the same kinds throughout, with records matching field for field by name, kind, optionality and sensitivity.
-- `static_expr` — This kind as a constant `StaticKind` expression for generated code, with absolute paths (`::unilang::static_data::StaticKind::List( &::unilang::static_data::StaticKind::Integer, None )`) so it needs no import.
-
-#### `src/data/command_status.rs`
-
-`CommandStatus` enum (active, deprecated, etc.)
-
-**Enums:**
-
-- `CommandStatus` — Command status indicating lifecycle stage and availability.
-
-**Functions:**
-
-- `is_active` — Returns true if this command is active/stable.
-- `is_deprecated` — Returns true if this command is deprecated.
-- `is_experimental` — Returns true if this command is experimental.
-- `is_internal` — Returns true if this command is internal-only.
-- `from_str_lossy` — Parses a status string, defaulting to `Active` for unrecognized values.
-- `deprecation_info` — Gets deprecation metadata if this command is deprecated.
-- `construct_full_command_name` — Helper function to construct a full command name from namespace and name components.
-
-#### `src/data/command_semantics.rs`
-
-`Effect`, surfaces, and annotations — a command's declared behavior
-
-**Enums:**
-
-- `Effect` — What running a command does to the state it touches.
-
-**Functions:**
-
-- `as_str` — The text form: `read_only`, `mutating`, `destructive`.
-- `static_expr` — This effect as a constant expression for generated code, with an absolute path.
-- `surface_problem` — `None` when `surface` is a valid surface name (`cli`, `mcp`, `http`, `my-gui`), otherwise what's wrong with it.
-- `annotation_key_problem` — `None` when `key` is a valid annotation key — lowercase identifiers joined by `.`, such as `docs.url` or `audit` — otherwise what's wrong with it.
-- `check_exposure` — Checks a command's surfaces and annotation keys together, naming the first problem.
 
 #### `src/data/error_types.rs`
 
@@ -316,71 +223,22 @@ The `help` parameter name every command accepts
 - `with_details` — Attaches structured details, replacing any already attached.
 - `to_json` — This error as JSON, `{ "code", "message", "details" }` with `details` only when present (feature `json_parser`): the envelope JSON projections such as MCP and HTTP report.
 
-#### `src/data/error_code.rs`
-
-`ErrorCode` and the namespaced `CustomCode`
-
-**Structs:**
-
-- `CustomCodeError` — Why a text isn't a valid error code.
-- `CustomCode` — An integrator-defined error code: `namespace.NAME`.
-
-**Enums:**
-
-- `ErrorCode` — The machine-readable identity of a failure.
-
-**Functions:**
-
-- `new` — Checks `code` and wraps it.
-- `as_str` — The code as written: `billing.CARD_DECLINED`.
-- `namespace` — Everything before the last `.`: `billing`.
-- `name` — Everything after the last `.`: `CARD_DECLINED`.
-- `custom` — A `Custom` code, checked by `CustomCode::new`.
-- `as_str` — The code's text: `UNILANG_COMMAND_NOT_FOUND`, or a custom code as written.
-- `is_builtin` — `true` for the framework's own codes, `false` for `Custom`.
-
-#### `src/data/error_schema.rs`
-
-`ErrorSchema`, `ErrorDefinition` — the failures a command declares
-
-**Structs:**
-
-- `ErrorDefinition` — One failure a command may report.
-- `ErrorSchema` — The failures a command declares, at most one declaration per code.
-
-**Functions:**
-
-- `new` — A declaration without details.
-- `with_details` — Declares the shape of this failure's details.
-- `new` — Collects `errors`, in the order given.
-- `errors` — The declarations, in declaration order.
-- `get` — The declaration for `code`, if there is one.
-- `is_empty` — `true` when nothing is declared.
-- `static_expr` — This schema as a `&'static [ StaticErrorDefinition ]` expression for generated code, with absolute paths.
-
 #### `src/data/schema_fingerprint.rs`
 
-`SchemaFingerprint` — stable identity of a schema's shape
-
-**Structs:**
-
-- `SchemaFingerprint` — A stable 64-bit identity of a schema's shape: equal for schemas that promise consumers the same data, different (barring a one-in-2⁶⁴ collision) for schemas that don't.
+`CommandDefinition::schema_fingerprint()` — stable identity of a command's interface
 
 **Functions:**
 
-- `fingerprint` — This kind's `SchemaFingerprint`: equal exactly for kinds `has_same_shape` calls the same — descriptions and record field order don't count.
-- `fingerprint` — This schema's `SchemaFingerprint`: its kind, compared as `Kind::fingerprint` compares kinds, and whether the whole result is sensitive.
-- `fingerprint` — This schema's `SchemaFingerprint`: the declared codes, each with the shape of its details.
 - `schema_fingerprint` — The `SchemaFingerprint` of what a caller sends this command and gets back: the arguments in declaration order (positional binding depends on it), each with its name, kind, attributes, validation rules and aliases; the output schema; the declared errors.
 
 #### `src/data/value_conformance.rs`
 
-`Kind::check_value()` and `ErrorSchema::check_error()`
+`ValueConformance::check_value()` and `ErrorConformance::check_error()`
 
-**Functions:**
+**Traits:**
 
-- `check_value` — Checks that `value` is a value of this kind, all the way down.
-- `check_error` — Checks a routine's error against this schema.
+- `ValueConformance` — `kind.check_value( &value )`: does a typed `Value` fit a `Kind`?
+- `ErrorConformance` — `schema.check_error( &error )`: does a routine's error fit the command's `ErrorSchema`?
 
 #### `src/data/namespace.rs`
 
@@ -587,7 +445,7 @@ Domain type definitions for CliBuilder API
 
 ### build_helpers/
 
-Build-time utilities used by `build/main.rs` and the main crate for type analysis and hint generation.
+Type analysis and hint generation for the multi-YAML aggregator (`MultiYamlAggregator::analyze_command_types`).
 
 #### `src/build_helpers/type_analyzer.rs`
 
@@ -758,8 +616,8 @@ Manages command registration, lookup, and routing (split from the former `regist
 - `command_with_metrics` — Get a command definition using hybrid lookup with performance tracking.
 - `command` — Get a command definition (immutable access for compatibility with CommandRegistry).
 - `command_readonly` — Get a command definition without updating metrics (immutable access).
-- `register` — Register a dynamic command.
-- `register_with_routine` — Register a command with its executable routine.
+- `register` — Registers a dynamic command, checked by the rules `CommandRegistry::register()` applies.
+- `register_with_routine` — Registers a command with its executable routine, checked as `register()` checks it.
 - `register_typed` — Registers a command with a typed routine (FR-REG-14).
 - `unregister` — Removes a dynamically-registered command, returning its definition if it existed.
 - `contains` — Check if a command exists (static or dynamic).
@@ -1243,19 +1101,6 @@ Command validation logic
 - `is_help_command` — Checks if command name ends with ".help" suffix.
 - `make_help_command_name` — Builds help command name from command name.
 
-### `src/validation_core.rs`
-
-Core validation primitives
-
-**Functions:**
-
-- `validate_command_name_core` — Validates command name follows dot-prefix naming convention.
-- `validate_namespace_core` — Validates namespace follows dot-prefix naming convention.
-- `validate_version_core` — Validates version string is non-empty.
-- `validate_full_name_core` — Validates the full name (namespace + name combination).
-- `compute_full_name_core` — Computes full command name from namespace and name.
-- `validate_command_definition_core` — Validates a complete command definition at build time.
-
 ### `src/simd_json_parser.rs`
 
 SIMD-accelerated JSON parsing
@@ -1304,14 +1149,14 @@ SIMD-accelerated tokenizer
 | File | Relationship |
 |------|--------------|
 | [001_public_types.md](001_public_types.md) | Curated, concept-level walkthrough of the headline public types and operations this catalog enumerates exhaustively |
-| [002_error_codes.md](002_error_codes.md) | `ErrorCode` taxonomy — one of the types cataloged here (`src/data/error_types.rs`) |
+| [002_error_codes.md](002_error_codes.md) | `ErrorCode` taxonomy — `ErrorCode` is defined in `unilang_types`; `ErrorData`, which carries it, is cataloged here (`src/data/error_types.rs`) |
 
 ### Invariants
 
 | File | Relationship |
 |------|--------------|
-| [007_kind_description_language.md](../invariant/007_kind_description_language.md) | Governs `Kind`'s flat-string grammar — `Kind` is cataloged under `src/data/kind.rs` below |
-| [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md) | Every command declares a well-formed `OutputSchema` — cataloged under `src/data/output_schema.rs` and its neighbours below |
+| [007_kind_description_language.md](../invariant/007_kind_description_language.md) | Governs `Kind`'s flat-string grammar — `Kind` is defined in `unilang_types`, re-exported and not cataloged here |
+| [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md) | Every command declares a well-formed `OutputSchema` — defined in `unilang_types`; its runtime checks are cataloged under `src/data/output_conformance.rs` and `src/data/command_output.rs` below |
 
 ### Types
 
@@ -1320,7 +1165,7 @@ SIMD-accelerated tokenizer
 | [001_command_name.md](../type/001_command_name.md) | Deep-dive on `CommandName`, cataloged under `src/data/command_name.rs` below |
 | [002_namespace_type.md](../type/002_namespace_type.md) | Deep-dive on `NamespaceType`, cataloged under `src/data/namespace_type.rs` below |
 | [003_version_type.md](../type/003_version_type.md) | Deep-dive on `VersionType`, cataloged under `src/data/version_type.rs` below |
-| [004_command_status.md](../type/004_command_status.md) | Deep-dive on `CommandStatus`, cataloged under `src/data/command_status.rs` below |
+| [004_command_status.md](../type/004_command_status.md) | Deep-dive on `CommandStatus` — defined in `unilang_types`, re-exported and not cataloged here |
 
 ### Sources
 

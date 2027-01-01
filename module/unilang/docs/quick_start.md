@@ -1,16 +1,18 @@
 # Quick Start Guide
 
-<!-- BUG-130 task/unilang/bug/130_documented_static_registry_unusable_downstream.md — these steps don't compile in a separate crate: no build.rs, unilang's OUT_DIR -->
-
 This guide will take you from zero to a working CLI application with compile-time command registration in 6 steps (about 5 minutes).
 
 **What you'll create**: A simple greeting CLI with zero runtime overhead and sub-100ns command lookups.
 
+**What you'll write**:
+- ✅ A YAML manifest declaring your commands
+- ✅ A `build.rs` with one call, `unilang_build::generate_static_registry()`
+- ✅ A routine for each command, in `src/main.rs`
+
 **What you WON'T need to write**:
-- ❌ Custom build.rs (unilang provides this)
-- ❌ YAML parsing code (happens at compile-time)
-- ❌ Static map generation (automatic)
-- ❌ Build dependencies (already included)
+- ❌ YAML parsing code (`unilang_build` reads your manifest at compile-time)
+- ❌ Static map generation (`unilang_build` generates it into your crate's `OUT_DIR`)
+- ❌ Parser or `phf` dependencies (`unilang_build` brings its own; unilang re-exports `phf`)
 
 ---
 
@@ -29,9 +31,9 @@ cd my-cli
 
 ---
 
-## Step 2: Add Dependency
+## Step 2: Add Dependencies
 
-Add unilang to your `Cargo.toml`:
+Add unilang, and `unilang_build` as a build-dependency, to your `Cargo.toml`:
 
 ```toml
 [package]
@@ -42,14 +44,18 @@ edition = "2021"
 [dependencies]
 # Default enables approach_yaml_multi_build (multi-file auto-discovery)
 # This includes: static_registry, yaml_parser, multi_file features
-unilang = "0.30"
+unilang = "0.60"
+
+[build-dependencies]
+# Turns your command manifests into a static registry, from build.rs
+unilang_build = "0.1"
 ```
 
 **What this does**:
 - Adds unilang with default features
+- Adds `unilang_build`, the code generator your `build.rs` calls (Step 4)
 - Automatically includes required dependencies (you don't add these)
 - Enables multi-file YAML auto-discovery
-- Includes unilang's build.rs automatically
 
 **Troubleshooting**:
 - **"failed to download"** → Check internet connection, try `cargo update`
@@ -60,13 +66,14 @@ unilang = "0.30"
 
 ## Step 3: Create YAML Commands
 
-Create `commands.yaml` in your project root:
+Create `unilang.commands.yaml` in your project root:
 
 ```yaml
-# commands.yaml - Auto-discovered by unilang's build.rs
+# unilang.commands.yaml - found by unilang_build, which your build.rs runs
 - name: ".greet"
   namespace: ""
   description: "Greet someone"
+  version: "1.0.0"
   output_schema:
     kind: String
   arguments:
@@ -80,6 +87,7 @@ Create `commands.yaml` in your project root:
 - name: ".goodbye"
   namespace: ""
   description: "Say goodbye"
+  version: "1.0.0"
   output_schema:
     kind: String
   arguments:
@@ -92,18 +100,30 @@ Create `commands.yaml` in your project root:
 
 **What this does**:
 - Defines 2 commands: `.greet` (optional arg) and `.goodbye` (required arg)
-- Will be discovered automatically by unilang's build.rs during `cargo build`
-- Parsed at compile-time, not runtime
+- Declares what each returns (`output_schema`) — every command must
+- Versions each command (`version` may be left out; it defaults to `"1.0.0"`)
+- Will be discovered automatically by `unilang_build` during `cargo build`, through the `build.rs` you add in Step 4
+- Parsed and checked at compile-time, not runtime
 - Generates optimized static map for O(1) lookups
 
 **Troubleshooting**:
-- **YAML syntax error** → Use a YAML validator or check indentation (use spaces, not tabs)
-- **File not found** → Ensure `commands.yaml` is in project root (same dir as Cargo.toml)
-- **Wrong extension** → Must be `.yaml` or `.yml` (not `.txt` or `.yaml.txt`)
+- **YAML syntax error** → The build fails naming the file; use a YAML validator or check indentation (use spaces, not tabs)
+- **File not found** → Ensure `unilang.commands.yaml` is in project root (same dir as Cargo.toml)
+- **Wrong name** → Must end in `.commands.yaml`, `.commands.yml` or `.commands.json` — a plain `commands.yaml` isn't picked up
 
 ---
 
 ## Step 4: Write Code
+
+Create `build.rs` in your project root (same dir as Cargo.toml):
+
+```rust
+// build.rs
+fn main()
+{
+  unilang_build::generate_static_registry().unwrap();
+}
+```
 
 Replace `src/main.rs` with:
 
@@ -111,26 +131,38 @@ Replace `src/main.rs` with:
 use unilang::prelude::*;
 
 // Include compile-time generated commands
-// This file is created by unilang's build.rs during cargo build
+// This file is created by your build.rs (unilang_build) during cargo build
 include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) );
 
 fn main() -> Result< (), unilang::Error >
 {
   // Create static registry with zero runtime overhead
-  let registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
-  let pipeline = Pipeline::new( registry );
+  let mut registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
 
-  // Get command from argv (handles shell quoting correctly)
-  let args : Vec< String > = std::env::args().collect();
-  let result = pipeline.process_command_from_argv( &args );
-
-  if result.success
+  // Give each declared command its routine
+  let greet = registry.command( ".greet" ).expect( "declared in unilang.commands.yaml" );
+  registry.register_typed( greet, | command, _context |
   {
-    println!( "{}", result.outputs[ 0 ].content );
+    Ok( format!( "Hello, {}!", command.get_string( "name" ).unwrap_or( "World" ) ) )
+  })?;
+  let goodbye = registry.command( ".goodbye" ).expect( "declared in unilang.commands.yaml" );
+  registry.register_typed( goodbye, | command, _context |
+  {
+    Ok( format!( "Goodbye, {}!", command.get_string( "name" ).unwrap_or_default() ) )
+  })?;
+  let pipeline = Pipeline::from_static( registry )?;
+
+  // Get command from argv, program name skipped (handles shell quoting correctly)
+  let args : Vec< String > = std::env::args().skip( 1 ).collect();
+  let result = pipeline.process_command_from_argv_simple( &args );
+
+  for output in &result.outputs
+  {
+    println!( "{}", output.content );
   }
-  else if let Some( error ) = result.error
+  if let Some( error ) = result.error
   {
-    eprintln!( "Error: {}", error );
+    eprintln!( "Error: {error}" );
     std::process::exit( 1 );
   }
 
@@ -139,65 +171,52 @@ fn main() -> Result< (), unilang::Error >
 ```
 
 **What this does**:
+- `build.rs` → Runs `unilang_build`, which writes the registry to `static_commands.rs` in your crate's `OUT_DIR`
 - `include!()` → Brings in compile-time generated command registry
+- `register_typed()` → Binds a command's routine; refused if what it returns doesn't match the manifest's `output_schema`
 - `StaticCommandRegistry` → Zero overhead, ~80ns lookup time
-- `process_command_from_argv()` → Parses command-line arguments correctly
+- `process_command_from_argv_simple()` → Parses command-line arguments correctly
 - Handles success and error cases
 
 **Troubleshooting**:
 - **"cannot find macro `include`"** → Standard macro, check Rust installation
-- **"STATIC_COMMANDS not found"** → Run `cargo build` first (creates static_commands.rs)
-- **"OUT_DIR not set"** → This is set by cargo during build, run `cargo build`
+- **"STATIC_COMMANDS not found"** → Check `build.rs` calls `unilang_build::generate_static_registry()`, then run `cargo build` (creates static_commands.rs)
+- **"OUT_DIR not set"** → Cargo sets it only for a package with a build script: check `build.rs` is in the project root, next to Cargo.toml
+- **"declared in unilang.commands.yaml" panic** → The name passed to `registry.command()` isn't in any manifest; check its spelling and leading dot
 
 ---
 
 ## Step 5: Build (See Unilang Work)
 
-Build your project:
+Build your project in very verbose mode — cargo shows a build script's output only then, or when the build fails:
 
 ```bash
-cargo build
+cargo build -vv
 ```
 
-**You should see**:
+**Among the output you should see**:
 
 ```
-   Compiling unilang v0.30.0
-
-╔══════════════════════════════════════════════════════════╗
-║  Unilang: Compile-Time Command Registry                 ║
-╟──────────────────────────────────────────────────────────╢
-║  Found 1 YAML file                                       ║
-║    - commands.yaml                                       ║
-║  Generated static map with 2 commands                    ║
-║  Lookup time: ~80ns (zero runtime overhead)             ║
-║                                                          ║
-║  ✅ You did NOT need to write build.rs                  ║
-║  ✅ YAML parsed at compile-time                         ║
-║  ✅ Command registry ready                              ║
-║                                                          ║
-║  Docs: https://docs.rs/unilang                          ║
-╚══════════════════════════════════════════════════════════╝
-
-   Compiling my-cli v0.1.0 (/path/to/my-cli)
-    Finished dev [unoptimized + debuginfo] target(s) in 5.23s
+[my-cli 0.1.0] unilang_build: 2 command(s) from 1 manifest(s) into /path/to/my-cli/target/debug/build/my-cli-<hash>/out/static_commands.rs
+[my-cli 0.1.0]   /path/to/my-cli/unilang.commands.yaml (2 command(s))
 ```
 
 **This output proves**:
-- Unilang discovered your YAML file
-- Commands were parsed at compile-time
-- Static map was generated automatically
-- You didn't need to write build.rs
+- `unilang_build` discovered your manifest
+- Commands were parsed and checked at compile-time
+- The static map was generated into your crate's `OUT_DIR`
 
 **To suppress this output** (for CI builds):
 ```bash
 UNILANG_QUIET_BUILD=1 cargo build
 ```
 
+Type hints (suggestions such as "this `String` argument looks like a `Boolean`") are silenced separately, with `UNILANG_SUPPRESS_TYPE_HINTS=1`.
+
 **Troubleshooting**:
-- **No unilang output shown** → Check that `commands.yaml` exists in project root
-- **"YAML parsing error"** → Check YAML syntax, ensure valid structure
-- **"Found 0 YAML files"** → Ensure file is named `*.yaml` or `*.yml` and not in tests/ or examples/
+- **No unilang output shown** → Build with `-vv`; the summary is printed only when the build script runs: on the first build, and after a manifest, `build.rs` or one of the `UNILANG_*` variables changes
+- **Build fails with "In file '…'"** → That manifest has a YAML syntax error, or a command in it breaks a definition rule; the message says what's wrong, naming the command when one is at fault
+- **"0 command(s) from 0 manifest(s)"** → Ensure the file name ends in `.commands.yaml`, `.commands.yml` or `.commands.json`, and it isn't under `tests/`, `test_data/`, `examples/`, `target/` or a hidden directory
 - **Build fails** → Check error message, ensure all dependencies resolved
 
 ---
@@ -271,11 +290,12 @@ Let's compare your project to a manual implementation:
 
 ```
 my-cli/
-├── Cargo.toml           (5 lines + dependency)
-├── commands.yaml        (15 lines)
-└── src/main.rs          (20 lines)
+├── Cargo.toml              (5 lines + 2 dependencies)
+├── build.rs                (5 lines - one call to unilang_build)
+├── unilang.commands.yaml   (27 lines)
+└── src/main.rs             (40 lines, routines included)
 ────────────────────────
-Total: ~40 lines
+Total: ~80 lines
 Build time: ~5 seconds
 Lookup time: ~80ns
 ```
@@ -303,28 +323,35 @@ Common mistakes: Lazy static map (OnceLock<HashMap>), duplicate dependencies
 
 ### Add More Commands
 
-Create additional YAML files (auto-discovered):
+Create additional manifests (auto-discovered), organized by module in a directory of their own:
 
-```bash
-# Organize by module
-touch auth.commands.yaml
-touch file.commands.yaml
+```
+my-cli/
+├── unilang.commands.yaml
+└── commands/
+    ├── auth.commands.yaml   (a list of commands, like unilang.commands.yaml)
+    └── file.commands.yaml
 ```
 
-All `.yaml` and `.yml` files in your project root are automatically discovered and combined into one static registry.
+Every file named `*.commands.yaml`, `*.commands.yml` or `*.commands.json` in your project — outside `tests/`, `test_data/`, `examples/`, `target/` and hidden directories — is automatically discovered and combined into one static registry. A command name defined twice fails the build, naming both files.
+
+Cargo rebuilds the registry when a manifest changes, or a new one appears in a directory that already holds one. It doesn't watch the project root itself (it holds `target/`), nor a directory with no manifest yet, so after adding a manifest to the project root, or the first one to a new directory, run `touch build.rs` before building.
 
 ### Use Namespaces
 
 Organize commands hierarchically:
 
 ```yaml
-- name: ".list"
-  namespace: "file"
+- name: "list"
+  namespace: ".file"
   description: "List files"
+  version: "1.0.0"
   output_schema:
     kind: String
-  # Usage: my-cli file.list
+  # Usage: my-cli .file.list
 ```
+
+The compact form, `name: ".file.list"` with no `namespace`, declares the same command. A namespace needs its leading dot: `namespace: "file"` fails the build.
 
 ### Add Validation
 
@@ -335,9 +362,11 @@ arguments:
   - name: "age"
     kind: "Integer"
     validation_rules:
-      - Min: 0
-      - Max: 150
+      - "min:0"
+      - "max:150"
 ```
+
+Each rule is text: `min:`, `max:`, `minlength:`, `maxlength:`, `pattern:` or `minitems:`, followed by its value.
 
 ### Enable REPL Mode
 
@@ -346,10 +375,13 @@ Add interactive mode to your CLI:
 ```rust
 use unilang::prelude::*;
 
-fn main() -> Result< (), unilang::Error >
+include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) );
+
+fn main() -> Result< (), Box< dyn std::error::Error > >
 {
-  let registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
-  let pipeline = Pipeline::new( registry );
+  let mut registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
+  // ... register each command's routine with register_typed, as in Step 4 ...
+  let pipeline = Pipeline::from_static( registry )?;
 
   // REPL loop
   loop
@@ -376,9 +408,9 @@ Scaffold new projects faster:
 
 ```bash
 cargo install cargo_unilang
-cargo_unilang new my-other-cli
+cargo_unilang .new project::my-other-cli
 cd my-other-cli
-cargo run -- .example name::Alice
+cargo run -- .greet name::Alice
 ```
 
 ### Health Check
@@ -387,14 +419,15 @@ Verify your project follows best practices:
 
 ```bash
 cargo install cargo_unilang
-cargo_unilang check
+cargo_unilang .check
 ```
 
 Detects:
-- Custom build.rs (unnecessary)
+- A build.rs generating the registry itself instead of calling `unilang_build`
 - Duplicate dependencies
 - Deprecated API usage
-- YAML syntax errors
+
+Manifest errors aren't its job: the build itself fails on them, naming the file.
 
 ---
 
@@ -402,41 +435,45 @@ Detects:
 
 ### Issue: "OUT_DIR environment variable not found"
 
-**Cause**: Trying to run code outside of cargo build
-**Solution**: Always use `cargo build` or `cargo run`, not `rustc` directly
+**Causes**:
+- The project has no `build.rs` (cargo sets `OUT_DIR` only for a package with a build script)
+- Trying to run code outside of cargo build
+
+**Solution**: Add the `build.rs` from Step 4, and always use `cargo build` or `cargo run`, not `rustc` directly
 
 ### Issue: "STATIC_COMMANDS not found"
 
-**Cause**: Build hasn't run yet or build failed
-**Solution**: Run `cargo clean && cargo build` and check for build errors
+**Cause**: Build hasn't run yet or build failed, or `build.rs` doesn't call `unilang_build::generate_static_registry()`
+**Solution**: Check `build.rs`, run `cargo clean && cargo build` and check for build errors
 
-### Issue: "No YAML files found during build"
+### Issue: "No manifests found during build"
+
+The build summary reads `0 command(s) from 0 manifest(s)`.
 
 **Causes**:
-- YAML file not in project root
-- YAML file in `tests/` or `examples/` (excluded automatically)
-- Wrong file extension (must be `.yaml` or `.yml`)
+- File name doesn't end in `.commands.yaml`, `.commands.yml` or `.commands.json` (a plain `commands.yaml` isn't picked up)
+- File in `tests/`, `test_data/`, `examples/`, `target/` or a hidden directory (excluded automatically)
 
-**Solution**: Ensure YAML file is in project root and has correct extension
+**Solution**: Name the file `unilang.commands.yaml` (or `<anything>.commands.yaml`) and keep it out of excluded directories
 
 ### Issue: "Unknown command" at runtime
 
 **Causes**:
-- Command name doesn't start with `.` (dot)
-- YAML not rebuilt after changes
+- The manifest declaring it wasn't discovered (see above)
+- The manifest was added to the project root, or is the first in a new directory, and the registry wasn't rebuilt yet
 
 **Solution**:
-- Check command name starts with `.`
-- Run `cargo clean && cargo build` to rebuild
+- Check the manifest is listed in the `unilang_build:` summary (`cargo build -vv`)
+- Run `touch build.rs && cargo build` to rebuild
 
 ### Issue: Build output not showing
 
 **Causes**:
-- No YAML files discovered
+- Cargo shows a build script's output only with `-vv`
+- The build script didn't run: no manifest, `build.rs` or `UNILANG_*` variable changed since the last build
 - `UNILANG_QUIET_BUILD` environment variable set
-- YAML files in excluded directories
 
-**Solution**: Check YAML file location and remove `UNILANG_QUIET_BUILD` if set
+**Solution**: Run `touch build.rs && cargo build -vv`, and remove `UNILANG_QUIET_BUILD` if set
 
 ---
 
@@ -478,25 +515,27 @@ What happens when you run `cargo build`:
 
 ```
 1. Cargo reads Cargo.toml
-   └→ Sees unilang dependency
+   └→ Sees unilang dependency and unilang_build build-dependency
 
-2. Cargo builds unilang
-   └→ unilang's build.rs runs
-       ├→ Discovers *.yaml files in your project root
-       ├→ Parses YAML at compile-time
+2. Cargo builds unilang and unilang_build
+
+3. Cargo runs your build.rs
+   └→ unilang_build::generate_static_registry()
+       ├→ Discovers *.commands.yaml files in your project
+       ├→ Parses and checks them at compile-time, by the rules unilang's runtime applies
        ├→ Generates static map code
-       ├→ Writes static_commands.rs to OUT_DIR
-       └→ Prints build summary
+       ├→ Writes static_commands.rs to your crate's OUT_DIR
+       └→ Prints build summary (shown with cargo build -vv)
 
-3. Cargo builds your project
+4. Cargo builds your project
    └→ Your code includes static_commands.rs via include!()
        └→ Static map compiled into your binary
 
-4. Result: Zero runtime overhead
+5. Result: Zero runtime overhead
    └→ O(1) command lookup (~80ns)
 ```
 
-**Key insight**: All YAML processing happens at compile-time, not runtime.
+**Key insight**: All YAML processing happens at compile-time, not runtime — no manifest is read or parsed when your program runs. Default features still link a YAML parser, for loading commands at run time; [invariant 006](invariant/006_build_runtime_separation.md) gives the configuration that links none.
 
 ---
 
@@ -514,9 +553,9 @@ What happens when you run `cargo build`:
 
 **You've learned**:
 - ✅ How to create a zero-overhead CLI in 5 minutes
-- ✅ What unilang does automatically (build.rs, YAML parsing, static map generation)
+- ✅ What `unilang_build` does from a one-call build.rs (manifest discovery, YAML parsing and checking, static map generation)
 - ✅ What you DON'T need to write (220 lines of boilerplate)
-- ✅ How to avoid common mistakes (custom build.rs, duplicate deps)
+- ✅ How to avoid common mistakes (a build.rs generating the registry itself, duplicate deps)
 - ✅ How to verify everything works (build output, testing, health check)
 
 **Next**: Build your CLI! Start simple, add features as needed. Unilang scales from 1 command to 1,000+ with the same ~80ns lookup performance.

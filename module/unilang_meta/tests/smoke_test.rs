@@ -7,7 +7,7 @@
 //! return type's `CommandOutput` impl declares (invariant 008 IN-3 in unilang).
 //!
 
-use unilang::data::{ CommandOutput, Kind };
+use unilang::data::{ CommandOutput, Kind, OutputConformance };
 use unilang::pipeline::Pipeline;
 use unilang::registry::CommandRegistry;
 use unilang::interpreter::ExecutionContext;

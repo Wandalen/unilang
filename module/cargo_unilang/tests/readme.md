@@ -13,7 +13,8 @@ Tests are organized by **functional domain** — what is being tested, not how.
 | `exit_code_documentation_bug.rs` | Regression: exit code 1 for all error conditions (bug reproducer) |
 | `integration_test.rs` | End-to-end integration: `cargo_unilang new/check` CLI invocations |
 | `outdated_version_template_bug.rs` | Regression: generated Cargo.toml uses current unilang version (bug reproducer) |
-| `templates_test.rs` | Validate template generation: Cargo.toml, main.rs, commands.yaml output correctness |
+| `scaffold_builds.rs` | Regression: every template's project builds and runs its commands (bug reproducer) |
+| `templates_test.rs` | Validate template generation: Cargo.toml, build.rs, main.rs, manifest output correctness |
 
 ## Domain Map
 
@@ -23,7 +24,7 @@ Tests are organized by **functional domain** — what is being tested, not how.
 | **Checks** | `checks_test.rs` | Health check functions for project validation |
 | **Templates** | `templates_test.rs` | Code generation output for scaffolded files |
 | **Integration** | `integration_test.rs` | Full CLI workflow: new project, check project |
-| **Regressions** | `exit_code_documentation_bug.rs`, `outdated_version_template_bug.rs` | Bug prevention guards |
+| **Regressions** | `exit_code_documentation_bug.rs`, `outdated_version_template_bug.rs`, `scaffold_builds.rs` | Bug prevention guards |
 
 ## Running Tests
 

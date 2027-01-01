@@ -3,9 +3,11 @@
 //! Contains template generators for creating correct unilang project structure.
 
 mod cargo_toml;
+mod build_rs;
 mod main_rs;
 mod commands_yaml;
 
 pub use cargo_toml::*;
+pub use build_rs::*;
 pub use main_rs::*;
 pub use commands_yaml::*;

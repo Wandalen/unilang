@@ -210,27 +210,27 @@ fn main() -> Result< (), unilang::error::Error >
 
   println!( "\n=== Build Process Integration ===\n" );
   println!( "🔧 Static Command Generation:" );
-  println!( "  1. build.rs reads command definitions from YAML" );
+  println!( "  1. Your build.rs calls unilang_build, which reads command definitions from YAML" );
   println!( "  2. Generates optimized static map at compile-time" );
   println!( "  3. Outputs static_commands.rs with const data structures" );
   println!( "  4. Registry includes generated file for zero-cost lookup" );
 
   println!( "\n📝 Generated Code Structure:" );
   println!( r#"
-// Generated in static_commands.rs by build.rs:
-// The internal implementation uses optimized static maps for O(1) lookup.
-// Users interact with the public API only:
+// Generated in OUT_DIR/static_commands.rs by unilang_build, from your build.rs:
+// a perfect-hash map gives O(1) lookup, and your code uses the public API only:
 
+const STATIC_COMMANDS_PHF: phf::Map<&'static str, &'static StaticCommandDefinition> = phf::phf_map! {{
+  ".perf.cmd_1" => &CMD_0,
+  // ... one entry per command
+}};
 /// Static command definitions generated from YAML
-pub static STATIC_COMMANDS: StaticCommandMap = StaticCommandMap::from_definitions(&[
-  StaticCommandDefinition {{ name: ".perf.cmd_1", ... }},
-  StaticCommandDefinition {{ name: ".perf.cmd_2", ... }},
-  // ... commands with O(1) lookup
-]);
+pub static STATIC_COMMANDS: StaticCommandMap = StaticCommandMap::from_phf_internal(&STATIC_COMMANDS_PHF);
 
 // In your application - use the recommended approach:
+include!(concat!(env!("OUT_DIR"), "/static_commands.rs"));
 let registry = StaticCommandRegistry::from_commands(&STATIC_COMMANDS);
-let pipeline = Pipeline::new(registry.into());
+let pipeline = Pipeline::from_static(registry)?;
 "# );
 
   println!( "=== Advantages of Hybrid Approach ===\n" );

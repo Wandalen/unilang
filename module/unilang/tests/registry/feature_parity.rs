@@ -62,12 +62,9 @@ use unilang::prelude::*;
 
 /// FT-3: Dot prefix is mandatory; command without leading dot is rejected.
 ///
-/// Validation happens in `CommandDefinition` builder - you can't create invalid commands.
-/// This test verifies the builder catches invalid names at build time, which means
-/// `StaticCommandRegistry::register()` never receives invalid commands.
-///
-/// This is CORRECT behavior per H2 - validation at the earliest possible point.
-/// The builder validates, so `register()` doesn't need to re-validate.
+/// The `CommandDefinition` builder rejects a name without its dot, so such a command never
+/// reaches `StaticCommandRegistry::register()`. The builder doesn't check everything (it
+/// accepts an object output schema with no fields), so `register()` validates too (BUG-128).
 // test_kind: ft_spec(FT-3)  [feature/01_command_registry]
 #[cfg(feature = "static_registry")]
 #[test]
@@ -134,8 +131,12 @@ fn test_static_register_validates_namespace()
     "CommandRegistry correctly rejects invalid namespace"
   );
 
-  // StaticCommandRegistry SHOULD have the same behavior after fix
-  static_reg.register( invalid_cmd );
+  let result = static_reg.register( invalid_cmd );
+
+  assert!(
+    result.is_err(),
+    "StaticCommandRegistry rejects an invalid namespace as CommandRegistry does"
+  );
 }
 
 // ============================================================================
@@ -161,10 +162,10 @@ fn test_static_registry_generates_auto_help()
     .output_schema( Kind::String )
     .end();
 
-  static_reg.register( cmd );
+  static_reg.register( cmd ).expect( "a valid command registers" );
 
   // Convert to CommandRegistry to check help commands
-  let command_reg: unilang::registry::CommandRegistry = static_reg.into();
+  let command_reg = unilang::registry::CommandRegistry::try_from( static_reg ).expect( "every static command registers" );
 
   // The help command should exist
   let help_exists = command_reg.command( ".test.autohelp.help" ).is_some();
@@ -193,9 +194,9 @@ fn test_static_registry_auto_help_content()
     .output_schema( Kind::String )
     .end();
 
-  static_reg.register( cmd );
+  static_reg.register( cmd ).expect( "a valid command registers" );
 
-  let command_reg: unilang::registry::CommandRegistry = static_reg.into();
+  let command_reg = unilang::registry::CommandRegistry::try_from( static_reg ).expect( "every static command registers" );
 
   // Get help content
   if let Some( help_text ) = command_reg.help_for_command( ".mycommand" )
@@ -228,9 +229,9 @@ fn test_static_registry_no_help_for_help()
     .output_schema( Kind::String )
     .end();
 
-  static_reg.register( cmd );
+  static_reg.register( cmd ).expect( "a valid command registers" );
 
-  let command_reg: unilang::registry::CommandRegistry = static_reg.into();
+  let command_reg = unilang::registry::CommandRegistry::try_from( static_reg ).expect( "every static command registers" );
 
   // .recursive.help should NOT have .recursive.help.help
   let help_help_exists = command_reg.command( ".recursive.help.help" ).is_some();
@@ -265,9 +266,9 @@ fn test_alias_resolution_works_for_static()
     .output_schema( Kind::String )
     .end();
 
-  static_reg.register( cmd );
+  static_reg.register( cmd ).expect( "a valid command registers" );
 
-  let command_reg: unilang::registry::CommandRegistry = static_reg.into();
+  let command_reg = unilang::registry::CommandRegistry::try_from( static_reg ).expect( "every static command registers" );
 
   // Build alias map like the CLI does
   let mut alias_map = std::collections::HashMap::new();
@@ -308,9 +309,9 @@ fn test_conversion_preserves_aliases()
     .output_schema( Kind::String )
     .end();
 
-  static_reg.register( cmd );
+  static_reg.register( cmd ).expect( "a valid command registers" );
 
-  let command_reg: unilang::registry::CommandRegistry = static_reg.into();
+  let command_reg = unilang::registry::CommandRegistry::try_from( static_reg ).expect( "every static command registers" );
 
   if let Some( converted_cmd ) = command_reg.command( ".aliased.cmd" )
   {
@@ -329,7 +330,6 @@ fn test_conversion_preserves_aliases()
 // Duplicate detection parity
 // ============================================================================
 
-// BUG-128 task/unilang/bug/128_static_registry_register_skips_validation.md — re-enable the duplicate assertion once register validates
 /// `StaticCommandRegistry` should detect duplicate registrations.
 /// `CommandRegistry::register()` returns Err for duplicates.
 #[cfg(feature = "static_registry")]
@@ -354,27 +354,131 @@ fn test_static_register_detects_duplicates()
     .output_schema( Kind::String )
     .end();
 
-  static_reg.register( cmd1.clone() );
+  static_reg.register( cmd1.clone() ).expect( "the first registration succeeds" );
+  let result = static_reg.register( cmd2.clone() );
 
-  // Second registration with same name should fail
-  // Currently StaticCommandRegistry::register() returns () and silently overwrites
-  //
-  // This documents expected behavior after fix:
-  // let result = static_reg.register( cmd2 );
-  // assert!( result.is_err(), "Duplicate registration should fail" );
+  assert!( result.is_err(), "StaticCommandRegistry rejects a duplicate registration" );
+  assert_eq!(
+    static_reg.command( ".duplicate" ).map( | cmd | cmd.description().to_string() ),
+    Some( "First registration".to_string() ),
+    "the first registration survives the refused duplicate"
+  );
 
-  // For now, just verify CommandRegistry has this behavior
+  // CommandRegistry behaves the same way
   let mut dynamic_reg = unilang::registry::CommandRegistry::new();
-  let _ = dynamic_reg.register( cmd1 );
+  dynamic_reg.register( cmd1 ).expect( "the first registration succeeds" );
   let result = dynamic_reg.register( cmd2 );
 
   assert!(
     result.is_err(),
     "CommandRegistry correctly rejects duplicate registration"
   );
+}
 
-  // StaticCommandRegistry currently silently overwrites - this is the bug
-  // The test passes but documents that StaticCommandRegistry is missing this check
+/// `StaticCommandRegistry`'s registration methods apply `CommandRegistry`'s rules: a duplicate
+/// is refused and the first definition kept, a malformed command is refused, and so is a
+/// definition under a static command's name, while a routine can still be bound to that
+/// command, once.
+///
+/// ## Root Cause
+///
+/// `register()` inserted into the dynamic map unconditionally and returned `()`, and
+/// `register_with_routine()` did the same before returning `Ok`, so neither could refuse a
+/// command: a duplicate replaced the first definition and a malformed one was registered.
+///
+/// ## Why Not Caught
+///
+/// The parity tests rested on the builder validating every definition, which it doesn't (it
+/// accepts an object output schema with no fields), and the duplicate test's assertion on the
+/// static registry was commented out because `register()` had no error to return.
+///
+/// ## Fix Applied
+///
+/// Both methods call `validate_command_for_registration()` and refuse a name already
+/// registered, and `register()` returns `Result`. `register_with_routine()` still binds a
+/// routine to a static command, which is how a routine reaches a command from YAML.
+///
+/// ## Prevention
+///
+/// This test replays the report's reproduction against the static registry, then covers the
+/// static-tier cases the dynamic registry has no counterpart for.
+///
+/// ## Pitfall
+///
+/// Registries that must agree drift when each inlines its own registration; both call
+/// `command_validation`, and a method that can refuse a command returns `Result`.
+// test_kind: bug_reproducer(BUG-128)
+#[cfg(feature = "static_registry")]
+#[test]
+fn test_static_register_applies_command_registry_rules()
+{
+  use unilang::registry::{ CommandRoutine, RegistryMode, StaticCommandRegistry };
+  use unilang::static_data::{ StaticCommandDefinition, StaticCommandMap, StaticKind, StaticOutputSchema };
+
+  let deploy = | description : &str | CommandDefinition::former().name( ".deploy" ).description( description ).output_schema( Kind::String ).end();
+  // A record output with no fields is malformed (FR-SCHEMA-5); the builder accepts it
+  let malformed = CommandDefinition::former().name( ".report" ).description( "d" ).output_schema( Kind::Object ).end();
+
+  let mut registry = StaticCommandRegistry::new();
+  registry.register( deploy( "first" ) ).expect( "the first .deploy registers" );
+  assert!( registry.register( deploy( "second" ) ).is_err(), "a second .deploy is refused" );
+  assert!( registry.register( malformed ).is_err(), "a malformed .report is refused" );
+  assert_eq!(
+    registry.command( ".deploy" ).map( | command | command.description().to_string() ),
+    Some( "first".to_string() ),
+    ".deploy keeps its first definition"
+  );
+  assert!( !registry.contains( ".report" ), "the malformed .report isn't registered" );
+
+  static STATUS : StaticCommandDefinition = StaticCommandDefinition
+  {
+    name : ".status",
+    namespace : "",
+    description : "Shows the status",
+    hint : "",
+    arguments : &[],
+    routine_link : None,
+    status : "stable",
+    version : "1.0.0",
+    tags : &[],
+    aliases : &[],
+    permissions : &[],
+    idempotent : true,
+    deprecation_message : "",
+    http_method_hint : "",
+    examples : &[],
+    auto_help_enabled : true,
+    category : "",
+    show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
+    output_schema : StaticOutputSchema::new( StaticKind::String ),
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
+  };
+  static PHF_MAP : unilang::phf::Map< &'static str, &'static StaticCommandDefinition > = unilang::phf::phf_map!
+  {
+    ".status" => &STATUS,
+  };
+  static COMMANDS : StaticCommandMap = StaticCommandMap::from_phf_internal( &PHF_MAP );
+
+  let mut registry = StaticCommandRegistry::from_commands( &COMMANDS );
+  let status = registry.command( ".status" ).expect( "the static registry holds .status" );
+  // Refused in every mode, since `set_mode()` can bring the static command back into view
+  registry.set_mode( RegistryMode::DynamicOnly );
+  assert!( registry.register( status.clone() ).is_err(), "a definition under a static command's name is refused" );
+  registry.set_mode( RegistryMode::Hybrid );
+
+  let routine = || -> CommandRoutine
+  {
+    Box::new( | _, _ | Ok( unilang::data::OutputData { content : "ok".to_string(), format : "text".to_string(), execution_time_ms : None } ) )
+  };
+  registry.register_with_routine( status.clone(), routine() ).expect( "a routine binds to a static command" );
+  assert!( registry.register_with_routine( status, routine() ).is_err(), "a second routine for .status is refused" );
 }
 
 // ============================================================================
@@ -410,6 +514,6 @@ fn test_feature_parity_design_note()
   // Implementation approach:
   // - StaticCommandRegistry::register() calls validate_command_for_registration()
   // - Returns Result<(), Error> instead of ()
-  // - Generates help commands during register()
+  // - Help commands come from CommandRegistry when the registry is converted
   // - Checks for duplicates before insert
 }

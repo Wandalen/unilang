@@ -310,11 +310,12 @@ fn test_in5_library_deps_all_optional()
 ///
 /// ## Why `cargo tree --edges=normal` and not raw build output
 ///
-/// Raw `cargo build` output also reports compilation of `[build-dependencies]` (e.g.
-/// `serde_yaml_ng`), which are required unconditionally by `build/main.rs` regardless of
-/// feature flags and are NOT part of the `enabled`-gated optional functionality this
-/// invariant targets. `--edges=normal` restricts the tree to normal (runtime) dependency
-/// edges only, which is exactly what the spec's parenthetical alternative calls for.
+/// Raw `cargo build` output also reports compilation of `[build-dependencies]` — the
+/// code generator `unilang_build` and its parsers, when `static_registry` enables it —
+/// which never reach the binary and are NOT part of the `enabled`-gated optional
+/// functionality this invariant targets. `--edges=normal` restricts the tree to normal
+/// (runtime) dependency edges only, which is exactly what the spec's parenthetical
+/// alternative calls for.
 // test_kind: in_spec(IN-6)  [invariant/04_workspace_dependency_standards]
 #[ test ]
 fn test_in6_no_default_features_build_links_zero_external_crates()

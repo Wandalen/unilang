@@ -106,7 +106,7 @@ fn test_no_conflict_different_commands()
   aggregator.load_yaml_files().expect( "Failed to load YAML files" );
 
   // Run conflict detection
-  aggregator.detect_conflicts();
+  aggregator.detect_conflicts().expect( "every module's YAML is loaded and valid" );
 
   // Verify no conflicts
   assert_eq!( aggregator.conflicts().len(), 0, "Expected no conflicts between .foo and .bar" );
@@ -182,7 +182,7 @@ fn test_conflict_same_command_name()
   aggregator.yaml_files_mut().insert( "module_a".to_string(), yaml_a.to_string() );
   aggregator.yaml_files_mut().insert( "module_b".to_string(), yaml_b.to_string() );
 
-  aggregator.detect_conflicts();
+  aggregator.detect_conflicts().expect( "every module's YAML is loaded and valid" );
 
   // Verify conflict detected
   assert_eq!( aggregator.conflicts().len(), 1, "Expected one conflict for duplicate .foo" );
@@ -260,7 +260,7 @@ fn test_prefix_prevents_conflict()
   aggregator.yaml_files_mut().insert( "module_a".to_string(), yaml_a.to_string() );
   aggregator.yaml_files_mut().insert( "module_b".to_string(), yaml_b.to_string() );
 
-  aggregator.detect_conflicts();
+  aggregator.detect_conflicts().expect( "every module's YAML is loaded and valid" );
 
   // Verify no conflicts (.foo vs .pr.foo are different)
   assert_eq!( aggregator.conflicts().len(), 0,
@@ -336,7 +336,7 @@ fn test_placeholder_regression()
   aggregator.yaml_files_mut().insert( "wip".to_string(), yaml_list.to_string() );
   aggregator.yaml_files_mut().insert( "pr_review_workflow".to_string(), yaml_review.to_string() );
 
-  aggregator.detect_conflicts();
+  aggregator.detect_conflicts().expect( "every module's YAML is loaded and valid" );
 
   // With placeholder: Would incorrectly detect "example" conflict
   // With fix: Correctly detects no conflicts (.list vs .pr.review)
@@ -433,7 +433,7 @@ fn test_real_wip_integration()
   aggregator.yaml_files_mut().insert( "wip".to_string(), wip_yaml.to_string() );
   aggregator.yaml_files_mut().insert( "pr_review_workflow".to_string(), pr_review_yaml.to_string() );
 
-  aggregator.detect_conflicts();
+  aggregator.detect_conflicts().expect( "every module's YAML is loaded and valid" );
 
   // Verify no conflicts in real integration scenario
   assert_eq!( aggregator.conflicts().len(), 0,
@@ -511,7 +511,7 @@ fn test_ft16_build_time_validation_rejects_duplicate_manifest_command_names()
   aggregator.yaml_files_mut().insert( "manifest_a".to_string(), yaml_a.to_string() );
   aggregator.yaml_files_mut().insert( "manifest_b".to_string(), yaml_b.to_string() );
 
-  aggregator.detect_conflicts();
+  aggregator.detect_conflicts().expect( "every module's YAML is loaded and valid" );
 
   // Build-time validation must surface the duplicate, not silently keep only one definition
   assert_eq!(
@@ -527,4 +527,30 @@ fn test_ft16_build_time_validation_rejects_duplicate_manifest_command_names()
   );
   assert!( conflict.modules.contains( &"manifest_a".to_string() ) );
   assert!( conflict.modules.contains( &"manifest_b".to_string() ) );
+}
+
+/// Conflict detection fails, naming the module, when a module's YAML isn't loaded yet or doesn't
+/// load as commands (BUG-127): the empty command list it used to assume reported such a module
+/// conflict-free, whatever it declared.
+#[ test ]
+fn detect_conflicts_fails_on_a_module_that_does_not_load()
+{
+  let broken = create_temp_yaml( "module_broken", "- name: [unclosed\n" );
+  let config = AggregationConfig
+  {
+    base_dir : std::env::temp_dir(),
+    modules : vec![ ModuleConfig { name : "broken".to_string(), yaml_path : broken.to_string_lossy().to_string(), prefix : None, enabled : true } ],
+    detect_conflicts : true,
+    ..AggregationConfig::default()
+  };
+  let mut aggregator = MultiYamlAggregator::new( config );
+
+  let unloaded = aggregator.detect_conflicts().expect_err( "nothing is loaded yet" ).to_string();
+  assert!( unloaded.contains( "module 'broken': its YAML isn't loaded" ), "{unloaded}" );
+
+  aggregator.load_yaml_files().expect( "the file reads" );
+  let unparseable = aggregator.detect_conflicts().expect_err( "the YAML doesn't parse" ).to_string();
+  assert!( unparseable.contains( &format!( "module 'broken': can't load {}: ", broken.display() ) ), "{unparseable}" );
+
+  cleanup_temp_yaml( &broken );
 }

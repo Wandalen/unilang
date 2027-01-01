@@ -28,8 +28,8 @@
 ### FT-4: A build-time manifest without a schema, or with an unparseable kind, fails the build
 
 - **Given:** Build-time manifests in `tests/test_data/build_time/`: one command with no `output_schema`, one with `kind: Strng`, one with a field whose kind is `Strng`, one `Object` schema with no fields, and a valid one declaring `kind: List(Object)` with fields plus a field of kind `Enum(low,high)`
-- **When:** Each manifest is parsed and passed to the build script's own `generate_static_commands()`, which `tests/build.rs` compiles in from `build/codegen.rs`
-- **Then:** The first four panic, the message naming the command and the problem; the valid one generates source containing `StaticKind::List( &StaticKind::Object, None )` and `StaticKind::Enum( &[ "low", "high" ] )`, and no `StaticKind::String` for either
+- **When:** Each manifest goes through `unilang_build`, the generator every crate's build script calls (`tests/build/codegen_harness.rs`)
+- **Then:** The first four fail the build, the message naming the file, the command and the problem; the valid one generates its list of records as `StaticKind::List( &StaticKind::Record( … ), None )` with the field as `StaticKind::Enum( &[ "low", "high" ] )`, and no `StaticKind::String` anywhere
 
 ### FT-5: Malformed schemas are rejected at registration
 

@@ -193,14 +193,14 @@ impl MultiYamlAggregator
     // Fix(BUG-088): Include auto_help_enabled field
     // Root cause: MultiYamlAggregator was not updated when StaticCommandDefinition struct gained this field
     // Pitfall: When adding fields to StaticCommandDefinition, ALL code generators must be updated:
-    //   1. build.rs (direct PHF generation) - FIXED
+    //   1. unilang_build's codegen (`module/unilang_build/src/codegen.rs`, direct PHF generation) - FIXED
     //   2. MultiYamlAggregator::generate_command_definition_body() - FIXED HERE
     content.push_str( &format!( "  auto_help_enabled: {},\n", cmd.auto_help_enabled() ) );
 
     // Fix(BUG-089): Include category field
     // Root cause: MultiYamlAggregator wasnt updated when StaticCommandDefinition gained category field
     // Pitfall: Same as BUG-088. When adding fields to StaticCommandDefinition, ALL code generators
-    // must be updated, including this method and any direct PHF generation in build.rs files
+    // must be updated, including this method and unilang_build's codegen
     content.push_str( &format!( "  category: \"{}\",\n", Self::escape_string( cmd.category() ) ) );
 
     // show_version_in_help: controls whether version is displayed in help output

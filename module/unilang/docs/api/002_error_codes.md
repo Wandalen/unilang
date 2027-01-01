@@ -106,10 +106,10 @@ The `HelpRequested` code is an internal pipeline signal. Integrators using `Pipe
 
 | File | Relationship |
 |------|--------------|
-| `src/data/error_code.rs` | ErrorCode enum and CustomCode (`src/error.rs` only consumes the type, it does not define it) |
+| `module/unilang_types/src/error_code.rs` | ErrorCode enum and CustomCode, re-exported by `unilang::data` (`src/error.rs` only consumes the type, it does not define it) |
 | `src/data/error_types.rs` | ErrorData definition |
-| `src/data/error_schema.rs` | ErrorSchema and ErrorDefinition |
-| `src/data/value_conformance.rs` | `ErrorSchema::check_error` and `Kind::check_value` |
+| `module/unilang_types/src/error_schema.rs` | ErrorSchema and ErrorDefinition |
+| `src/data/value_conformance.rs` | `ErrorConformance::check_error` and `ValueConformance::check_value`, implemented for `ErrorSchema` and `Kind` |
 
 ### Tests
 

@@ -123,7 +123,7 @@
 
 ### FT-20: Registering static commands also registers the global `.help` command
 
-- **Given:** A fresh `StaticCommandRegistry` converted into a `CommandRegistry` via `From<StaticCommandRegistry>`
+- **Given:** A fresh `StaticCommandRegistry` converted into a `CommandRegistry` via `TryFrom<StaticCommandRegistry>`
 - **When:** The resulting `CommandRegistry` is queried for `.help`
 - **Then:** Returns `Some(def)` for the global help command, present even though no command explicitly registered `.help` itself
 

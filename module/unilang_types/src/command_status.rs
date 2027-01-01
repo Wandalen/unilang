@@ -1,7 +1,10 @@
 //! Command status and lifecycle management
 //!
 //! Provides type-safe command status enumeration for managing command lifecycle
-//! stages (active, experimental, deprecated, internal) with structured metadata.
+//! stages (active, experimental, deprecated, internal) with structured metadata, and
+//! `construct_full_command_name`, the one rule turning a namespace and a name into the
+//! name a command is registered and looked up by — at run time and in the build-time
+//! generator's static map alike.
 
 
   ///
@@ -14,7 +17,7 @@
   ///
   /// # Examples
   /// ```
-  /// use unilang::data::CommandStatus;
+  /// use unilang_types::CommandStatus;
   ///
   /// let active = CommandStatus::Active;
   /// assert!(active.is_active());
@@ -51,7 +54,7 @@
     ///
     /// # Examples
     /// ```
-    /// use unilang::data::CommandStatus;
+    /// use unilang_types::CommandStatus;
     ///
     /// let active = CommandStatus::Active;
     /// assert!(active.is_active());
@@ -69,7 +72,7 @@
     ///
     /// # Examples
     /// ```
-    /// use unilang::data::CommandStatus;
+    /// use unilang_types::CommandStatus;
     ///
     /// let deprecated = CommandStatus::Deprecated {
     ///   reason: "Old API".to_string(),
@@ -88,7 +91,7 @@
     ///
     /// # Examples
     /// ```
-    /// use unilang::data::CommandStatus;
+    /// use unilang_types::CommandStatus;
     ///
     /// let experimental = CommandStatus::Experimental;
     /// assert!(experimental.is_experimental());
@@ -103,7 +106,7 @@
     ///
     /// # Examples
     /// ```
-    /// use unilang::data::CommandStatus;
+    /// use unilang_types::CommandStatus;
     ///
     /// let internal = CommandStatus::Internal;
     /// assert!(internal.is_internal());
@@ -123,7 +126,7 @@
     ///
     /// # Examples
     /// ```
-    /// use unilang::data::CommandStatus;
+    /// use unilang_types::CommandStatus;
     ///
     /// assert_eq!( CommandStatus::from_str_lossy( "experimental" ), CommandStatus::Experimental );
     /// assert_eq!( CommandStatus::from_str_lossy( "internal" ), CommandStatus::Internal );
@@ -145,7 +148,7 @@
     ///
     /// # Examples
     /// ```
-    /// use unilang::data::CommandStatus;
+    /// use unilang_types::CommandStatus;
     ///
     /// let deprecated = CommandStatus::Deprecated {
     ///   reason: "Use .new".to_string(),

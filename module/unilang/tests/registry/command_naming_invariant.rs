@@ -20,14 +20,14 @@
 //!
 //! ## IN-3 Implementation Note
 //!
-//! The spec describes the build-time `compute_full_name()` function in
-//! `build/validation.rs`, which is not importable from integration tests.
-//! `compute_full_name_core()` from `unilang::validation_core` is the runtime
-//! equivalent: both implement the invariant that namespace + name always yield
-//! exactly one leading dot.  The runtime function receives normalized namespace
-//! strings (already dot-prefixed) while the build-time function accepts the raw
-//! YAML strings (no leading dot) and adds the dot internally — the invariant
-//! holds in both cases.
+//! The spec's IN-3 is the qualification `unilang_types::CommandManifest` gives a
+//! manifest entry, at build time (`unilang_build`) and in runtime loading alike,
+//! through `construct_full_command_name()`. This test checks
+//! `compute_full_name_core()` from `unilang::validation_core` (re-exported from
+//! `unilang_types`) instead: it joins a dot-prefixed namespace and a bare name the
+//! same way, but neither path calls it. The manifest path itself is pinned by
+//! `unilang_types`' `tests/command_manifest.rs` (`name_forms_normalize_alike`) and
+//! by `tests/build/build_runtime_parity.rs`.
 
 
 use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, Kind, OutputData };
@@ -123,10 +123,10 @@ fn test_in2_runtime_registration_accepts_name_with_dot()
 /// IN-3: `compute_full_name_core(namespace, name)` always produces a dot-prefixed
 /// full name regardless of whether the namespace is empty or populated.
 ///
-/// The runtime function receives normalized (dot-prefixed) namespace strings.
-/// `compute_full_name_core(".math", "add")` mirrors the YAML entry
-/// `namespace: "math", name: "add"` after the build-time dot normalization step,
-/// and must produce `".math.add"` — exactly one leading dot.
+/// `compute_full_name_core(".math", "add")` must produce `".math.add"` — exactly one
+/// leading dot, the full name `CommandManifest` gives the YAML entry
+/// `namespace: ".math", name: "add"`. A namespace without its dot (`namespace: "math"`)
+/// is rejected before any full name is formed (IN-3b).
 // test_kind: in_spec(IN-3)  [invariant/05_command_naming]
 #[ test ]
 fn test_in3_namespace_construction_produces_dot_prefixed_full_name()

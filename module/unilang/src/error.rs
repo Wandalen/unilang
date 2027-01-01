@@ -108,6 +108,17 @@ mod private
     }
   }
 
+  impl From< crate::data::TextFormError > for Error
+  {
+    /// A `Kind` or `ValidationRule` text that didn't parse is a definition error, reported as
+    /// `Error::Registration` with the parser's message — so `?` carries it out of a function
+    /// that builds definitions and returns `unilang::Error`.
+    fn from( error : crate::data::TextFormError ) -> Self
+    {
+      Error::Registration( error.to_string() )
+    }
+  }
+
 }
 
 mod_interface::mod_interface!

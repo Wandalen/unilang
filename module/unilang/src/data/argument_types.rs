@@ -1,55 +1,10 @@
 //! Argument type definitions and validation
 //!
-//! Provides type-safe argument definition structures: `ArgumentAttributes` and
-//! `ArgumentDefinition`, typed by `Kind` and constrained by `ValidationRule`s.
+//! Provides `ArgumentDefinition`, typed by `Kind`, configured by `ArgumentAttributes` and
+//! constrained by `ValidationRule`s. A manifest's argument entry is read by
+//! `unilang_types::ArgumentManifest`, the reading the build-time generator shares.
 
-use super::kind::Kind;
-use super::validation_rule::ValidationRule;
-
-  ///
-  /// Holds attributes and configuration for a specific argument within a command.
-  ///
-  /// This struct enables fine-grained control over how arguments behave,
-  /// such as whether they are required, accept multiple values, or have
-  /// default values.
-  #[allow(clippy::struct_excessive_bools)]
-  #[ derive( Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize ) ]
-  pub struct ArgumentAttributes
-  {
-    /// Indicates if the argument is optional.
-    /// If true, the argument can be omitted without causing validation errors.
-    pub optional : bool,
-    /// Indicates if the argument can accept multiple values.
-    /// If true, the argument can be provided multiple times in a single command invocation.
-    pub multiple : bool,
-    /// The default value for the argument if not provided.
-    /// Only applicable when the argument is optional.
-    pub default : Option< String >,
-    /// Indicates if the argument contains sensitive data (e.g., passwords).
-    /// If true, the argument might be masked or logged differently.
-    pub sensitive : bool,
-    /// Indicates if the argument might require user interaction (e.g., prompts).
-    /// If true, the system may need to handle interactive input.
-    ///
-    /// # REPL Implementation Notes
-    ///
-    /// **Critical Behavior**: When `interactive: true` and the argument is required but not provided:
-    /// - Semantic analysis returns `UNILANG_ARGUMENT_INTERACTIVE_REQUIRED` error
-    /// - REPL loops should catch this error and prompt for secure input
-    /// - **Important**: Optional interactive arguments with defaults do NOT trigger the error
-    ///
-    /// **Security Best Practices**:
-    /// - Always combine with `sensitive: true` for passwords/API keys
-    /// - Never log or store interactive argument values
-    /// - Use secure input methods (masked input) in REPL implementations
-    ///
-    /// **Common Pitfalls**:
-    /// - ❌ Don't handle interactive prompts during command execution
-    /// - ❌ Don't store interactive values in command history  
-    /// - ✅ Handle interactive prompts at the REPL level before re-execution
-    /// - ✅ Clear sensitive values from memory after use
-    pub interactive : bool,
-  }
+use unilang_types::{ ArgumentAttributes, ArgumentManifest, Kind, ValidationRule };
 
   ///
   /// Defines an argument within a command, including its name, type, and constraints.
@@ -91,6 +46,7 @@ use super::validation_rule::ValidationRule;
   /// newtypes, custom builder). Current design is pragmatic given actual usage patterns.
   ///
   #[ derive( Debug, Clone, serde::Serialize, serde::Deserialize, former::Former ) ]
+  #[ serde( from = "ArgumentManifest" ) ]
   pub struct ArgumentDefinition
   {
     /// The name of the argument, used to reference it in commands and validation.
@@ -109,6 +65,16 @@ use super::validation_rule::ValidationRule;
     pub aliases : Vec< String >,
     /// Tags associated with this argument.
     pub tags : Vec< String >,
+  }
+
+  impl From< ArgumentManifest > for ArgumentDefinition
+  {
+    /// The argument a manifest entry declares.
+    fn from( manifest : ArgumentManifest ) -> Self
+    {
+      let ArgumentManifest { name, kind, attributes, hint, description, validation_rules, aliases, tags } = manifest;
+      Self { name, kind, attributes, hint, description, validation_rules, aliases, tags }
+    }
   }
 
   impl ArgumentDefinition

@@ -1,0 +1,33 @@
+[package]
+name = "unilang_types"
+version = "0.1.0"
+edition = "2021"
+rust-version.workspace = true
+license = "MIT"
+readme = "readme.md"
+authors = [ "Kostiantyn Mysnyk <wandalen@obox.systems>" ]
+categories = [ "command-line-interface", "data-structures" ]
+keywords = [ "unilang", "cli", "schema", "manifest" ]
+description = """
+The description types unilang commands are declared with — Kind, OutputSchema, ValidationRule, ErrorCode, ErrorSchema, Effect — shared by the runtime and the build-time code generator.
+"""
+documentation = "https://docs.rs/unilang_types"
+repository = "https://github.com/Wandalen/unilang/tree/master/module/unilang_types"
+homepage = "https://github.com/Wandalen/unilang/tree/master/module/unilang_types/readme.md"
+
+[features]
+default = [
+  "enabled",
+]
+# Master switch: without it the crate is empty.
+enabled = [ "dep:serde" ]
+full = [
+  "enabled",
+]
+
+[dependencies]
+serde = { workspace = true, optional = true, features = [ "derive" ] }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+serde_yaml_ng = { workspace = true }

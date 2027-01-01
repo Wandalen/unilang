@@ -43,7 +43,8 @@ impl Pipeline
   ///
   /// This constructor enables using compile-time optimized static registries
   /// with the Pipeline API. The static registry is converted to a CommandRegistry
-  /// internally using the existing `From<StaticCommandRegistry>` implementation.
+  /// with `CommandRegistry::try_from`, which registers every command again under
+  /// `CommandRegistry`'s rules.
   ///
   /// # Performance
   ///
@@ -61,20 +62,23 @@ impl Pipeline
   /// use unilang::registry::StaticCommandRegistry;
   ///
   /// let static_registry = StaticCommandRegistry::new();
-  /// let pipeline = Pipeline::from_static(static_registry);
+  /// let pipeline = Pipeline::from_static( static_registry ).expect( "every command registers" );
   /// # }
   /// ```
+  ///
+  /// # Errors
+  ///
+  /// The conversion's `Error::Registration`, naming the first command, in name order, that
+  /// `CommandRegistry` refuses to register, and why.
   ///
   /// # Feature Gate
   ///
   /// Requires the `static_registry` feature to be enabled.
-  // BUG-136 task/unilang/bug/136_from_static_silently_drops_rejected_commands.md — the conversion below drops rejected commands; surface its error instead
-  #[ must_use ]
   #[ cfg( feature = "static_registry" ) ]
-  pub fn from_static( static_registry : crate::registry::StaticCommandRegistry ) -> Self
+  pub fn from_static( static_registry : crate::registry::StaticCommandRegistry ) -> Result< Self, crate::error::Error >
   {
-    let registry = CommandRegistry::from( static_registry );
-    Self::new( registry )
+    let registry = CommandRegistry::try_from( static_registry )?;
+    Ok( Self::new( registry ) )
   }
 
   ///

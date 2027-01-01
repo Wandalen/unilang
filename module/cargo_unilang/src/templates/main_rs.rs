@@ -1,50 +1,44 @@
 //! main.rs template generator
 
-// BUG-133 task/cargo_unilang/bug/133_new_projects_never_compile.md — both templates call APIs and read OUT_DIR output that a scaffolded crate doesn't have
 /// Generate main.rs content for unilang project
 pub fn main_rs_minimal() -> &'static str
 {
-r#"#![allow(clippy::all)]
-//! Minimal unilang CLI example
-//!
-//! This demonstrates the CORRECT way to use unilang:
-//! - NO custom build.rs (unilang provides it)
-//! - NO serde_yaml_ng, walkdir, phf dependencies (unilang includes them)
-//! - Using StaticCommandRegistry::from_commands() (NOT ::new())
+r#"//! A unilang CLI. Its commands are declared in `unilang.commands.yaml`, `build.rs` compiles
+//! them into a static registry, and `main` gives each one its routine.
 
 use unilang::prelude::*;
 
-// Include compile-time generated commands
-// (created automatically by unilang's build.rs - you didn't need to write it!)
+// The registry build.rs generated: `STATIC_COMMANDS`, looked up by perfect hash
 include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) );
 
-fn main() -> Result< (), unilang::Error >
+fn main()
 {
-  // Zero-cost static registry (~80ns lookup vs ~4,000ns runtime HashMap)
-  let registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
-  let pipeline = Pipeline::new( registry );
-
-  // Get command from args
-  let args : Vec< String > = std::env::args().skip( 1 ).collect();
-  let command_str = if args.is_empty()
+  let mut registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
+  let greet = registry.command( ".greet" ).expect( "declared in unilang.commands.yaml" );
+  // Refused if the routine's output doesn't match the output_schema the manifest declares
+  registry.register_typed( greet, | command, _context |
   {
-    ".help".to_string()
+    Ok( format!( "Hello, {}!", command.get_string( "name" ).unwrap_or( "World" ) ) )
+  })
+  .expect( ".greet prints a String, as its output_schema says" );
+  let pipeline = Pipeline::from_static( registry ).expect( "every command in unilang.commands.yaml registers" );
+
+  // `cargo run -- .greet name::Alice`; without a command, `.help` lists them all
+  let mut argv : Vec< String > = std::env::args().skip( 1 ).collect();
+  if argv.is_empty()
+  {
+    argv.push( ".help".to_string() );
   }
-  else
-  {
-    args.join( " " )
-  };
-
-  // Execute command with O(1) lookup
-  let result = pipeline.process_command_simple( &command_str )?;
-
-  // Print output
-  for output in result.outputs
+  let result = pipeline.process_command_from_argv_simple( &argv );
+  for output in &result.outputs
   {
     println!( "{}", output.content );
   }
-
-  Ok( () )
+  if let Some( error ) = result.error
+  {
+    eprintln!( "{error}" );
+    std::process::exit( 1 );
+  }
 }
 "#
 }
@@ -52,16 +46,13 @@ fn main() -> Result< (), unilang::Error >
 /// Generate main.rs content for full-featured project
 pub fn main_rs_full() -> &'static str
 {
-r#"#![allow(clippy::all)]
-//! Full-featured unilang CLI example
-//!
-//! This demonstrates advanced unilang usage with error handling,
-//! verbosity control, and proper exit codes.
+r#"//! A unilang CLI with exit codes. Its commands are declared in `unilang.commands.yaml`,
+//! `build.rs` compiles them into a static registry, and `registry()` gives each one its routine.
 
 use unilang::prelude::*;
 use std::{ env, process };
 
-// Include compile-time generated commands
+// The registry build.rs generated: `STATIC_COMMANDS`, looked up by perfect hash
 include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) );
 
 fn main()
@@ -69,9 +60,9 @@ fn main()
   let exit_code = match run()
   {
     Ok( () ) => 0,
-    Err( e ) =>
+    Err( message ) =>
     {
-      eprintln!( "Error: {}", e );
+      eprintln!( "Error: {message}" );
       1
     }
   };
@@ -79,39 +70,53 @@ fn main()
   process::exit( exit_code );
 }
 
-fn run() -> Result< (), unilang::Error >
+/// Runs the command the arguments name; without one, `.help` lists them all.
+fn run() -> Result< (), String >
 {
-  // Create static registry
-  let registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
-  let pipeline = Pipeline::new( registry );
+  let pipeline = registry().and_then( Pipeline::from_static ).map_err( | error | error.to_string() )?;
 
-  // Get command from args
-  let args : Vec< String > = env::args().skip( 1 ).collect();
-  let command_str = if args.is_empty()
+  let mut argv : Vec< String > = env::args().skip( 1 ).collect();
+  if argv.is_empty()
   {
-    ".help".to_string()
+    argv.push( ".help".to_string() );
   }
-  else
-  {
-    args.join( " " )
-  };
-
-  // Execute command
-  let result = pipeline.process_command_simple( &command_str )?;
-
-  // Print output based on verbosity
-  for output in result.outputs
+  let result = pipeline.process_command_from_argv_simple( &argv );
+  for output in &result.outputs
   {
     println!( "{}", output.content );
   }
-
-  // Check for errors
-  if !result.success
+  match result.error
   {
-    return Err( unilang::Error::new( "Command execution failed" ) );
+    Some( error ) => Err( error ),
+    None => Ok( () ),
   }
+}
 
-  Ok( () )
+/// The commands `unilang.commands.yaml` declares, each with its routine. Registration refuses a
+/// routine whose output doesn't match the command's declared output_schema.
+fn registry() -> Result< StaticCommandRegistry, unilang::Error >
+{
+  let mut registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
+
+  let greet = registry.command( ".greet" ).expect( "declared in unilang.commands.yaml" );
+  registry.register_typed( greet, | command, _context |
+  {
+    let name = command.get_string( "name" ).unwrap_or_default();
+    // `style` is an Enum, so its value arrives as `Value::Enum`
+    Ok( match command.get_value( "style" )
+    {
+      Some( Value::Enum( style ) ) if style == "formal" => format!( "Good day, {name}." ),
+      _ => format!( "Hey, {name}!" ),
+    })
+  })?;
+
+  let echo = registry.command( ".echo" ).expect( "declared in unilang.commands.yaml" );
+  registry.register_typed( echo, | command, _context |
+  {
+    Ok( command.get_string( "message" ).unwrap_or_default().to_string() )
+  })?;
+
+  Ok( registry )
 }
 "#
 }

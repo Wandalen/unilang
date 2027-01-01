@@ -196,4 +196,4 @@ This mandate is motivated by the "Make Illegal States Unrepresentable" governing
 | File | Relationship |
 |------|--------------|
 | `src/lib.rs` | Module structure reflecting mandate boundaries |
-| `build/main.rs` | Build-time mandate enforcement |
+| `module/unilang_build/src/lib.rs` | Build-time mandate enforcement: the static map generated in a crate's `build.rs` |

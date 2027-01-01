@@ -131,7 +131,7 @@ Arrow keys can only be tested interactively in a terminal. Start the REPL, enter
 
 | File | Relationship |
 |------|--------------|
-| `src/bin/unilang_cli.rs` | REPL binary entry point |
+| `src/bin/unilang_cli/main.rs` | REPL binary entry point |
 | `src/interpreter.rs` | Interpreter used by REPL |
 
 ### Tests

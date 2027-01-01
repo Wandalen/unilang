@@ -5,7 +5,6 @@ use super::map::DynamicCommandMap;
 use super::metrics::PerformanceMetrics;
 use super::traits::{ CommandRoutine, RegistryMode };
 
-// BUG-130 task/unilang/bug/130_documented_static_registry_unusable_downstream.md — the usage pattern below can't compile in a consumer crate
 ///
 /// Static command registry with hybrid lookup functionality.
 ///
@@ -27,22 +26,34 @@ use super::traits::{ CommandRoutine, RegistryMode };
 ///
 /// ## Recommended Usage Pattern
 ///
-/// **DO NOT manually construct static maps!** Instead, use YAML + build system:
+/// **DO NOT manually construct static maps!** Instead, declare commands in a manifest and let
+/// your crate's build script generate the map with `unilang_build`:
 ///
 /// ```text
-/// // In your project:
-/// // 1. Create unilang.commands.yaml with command definitions
-/// // 2. Add feature to Cargo.toml: unilang = "0.28" (default enables multi-YAML)
-/// // 3. Include generated static commands:
+/// # Cargo.toml
+/// [dependencies]
+/// unilang = "0.60"   # default features enable multi-YAML static registration
 ///
-/// include!(concat!(env!("OUT_DIR"), "/static_commands.rs"));
+/// [build-dependencies]
+/// unilang_build = "0.1"
 ///
-/// // 4. Use the generated STATIC_COMMANDS constant:
-/// let registry = StaticCommandRegistry::from_commands(&STATIC_COMMANDS);
-/// let pipeline = Pipeline::new(registry);
+/// // build.rs — reads unilang.commands.yaml, writes the map to this crate's OUT_DIR
+/// fn main()
+/// {
+///   unilang_build::generate_static_registry().unwrap();
+/// }
+///
+/// // src/main.rs — include the generated STATIC_COMMANDS, bind each command's routine
+/// include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) );
+///
+/// let mut registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
+/// let greet = registry.command( ".greet" ).expect( "declared in unilang.commands.yaml" );
+/// registry.register_typed( greet, | _command, _context | Ok( "Hello!".to_string() ) )?;
+/// let pipeline = Pipeline::from_static( registry )?;
 /// ```
 ///
-/// See `examples/static_01_basic_compile_time.rs` for complete walkthrough.
+/// The readme's Minimal Example is the complete program, which
+/// `tests/build/downstream_static_registry.rs` builds and runs in a crate of its own.
 ///
 /// ## Hybrid Mode Example
 /// ```no_run
@@ -216,22 +227,60 @@ impl StaticCommandRegistry {
     }
   }
 
-  // BUG-128 task/unilang/bug/128_static_registry_register_skips_validation.md — validate and reject duplicates like CommandRegistry::register
-  /// Register a dynamic command.
+  /// Registers a dynamic command, checked by the rules `CommandRegistry::register()` applies.
   ///
-  /// Note: Static commands always take priority in hybrid mode.
-  /// Dynamic commands with same names as static commands will be shadowed.
-  pub fn register(&mut self, command: CommandDefinition) {
+  /// A name either tier already holds is refused, in every mode: in hybrid mode a static
+  /// command shadows a dynamic one of the same name, and `set_mode()` can change which tier
+  /// lookups see. `unregister()` removes a dynamic command to make room for a replacement.
+  ///
+  /// # Errors
+  ///
+  /// `Error::Registration` when the command fails `validate_command_for_registration()` (its
+  /// name, namespace, parameters or output schema), or when its full name is already registered.
+  //
+  // Fix(BUG-128): register validates the command and refuses a name already registered, as CommandRegistry::register does.
+  // Root cause: It inserted into the dynamic map unconditionally and returned `()`, so a malformed command was accepted and a duplicate silently replaced the first, with no way to report either.
+  // Pitfall: Registries meant to behave alike drift when each carries its own copy of the checks; call the shared `validate_command_for_registration` and return its error.
+  pub fn register( &mut self, command : CommandDefinition ) -> Result< (), Error >
+  {
+    crate::command_validation::validate_command_for_registration( &command )?;
     let full_name = command.full_name();
-    self.dynamic_commands.insert(full_name, command);
+    let static_holds = self.static_commands.as_ref().is_some_and( | commands | commands.contains_key( &full_name ) );
+    if static_holds || self.dynamic_commands.contains_key( &full_name )
+    {
+      return Err( Error::Registration( format!(
+        "Command '{full_name}' is already registered. Cannot register duplicate commands. \
+        Use unregister() first to replace a dynamic command."
+      )));
+    }
+    self.dynamic_commands.insert( full_name, command );
+    Ok( () )
   }
 
-  /// Register a command with its executable routine.
-  pub fn register_with_routine(&mut self, command: CommandDefinition, routine: CommandRoutine) -> Result<(), Error> {
+  /// Registers a command with its executable routine, checked as `register()` checks it.
+  ///
+  /// This is also how a routine is bound to a static command: once per command, so a name
+  /// that already has a dynamic definition or a routine is refused.
+  ///
+  /// # Errors
+  ///
+  /// `Error::Registration` when the command fails validation; `Error::Execution` with
+  /// `ErrorCode::CommandAlreadyExists` when the name already has a dynamic definition or a
+  /// routine, as `CommandRegistry::register_with_routine()` reports it.
+  pub fn register_with_routine( &mut self, command : CommandDefinition, routine : CommandRoutine ) -> Result< (), Error >
+  {
+    crate::command_validation::validate_command_for_registration( &command )?;
     let full_name = command.full_name();
-    self.routines.insert(full_name.clone(), routine);
-    self.dynamic_commands.insert(full_name, command);
-    Ok(())
+    if self.dynamic_commands.contains_key( &full_name ) || self.routines.contains_key( &full_name )
+    {
+      return Err( Error::Execution( crate::data::ErrorData::new(
+        crate::data::ErrorCode::CommandAlreadyExists,
+        format!( "Registration Error: Command '{full_name}' already exists. Use a different name or remove the existing command first." ),
+      )));
+    }
+    self.routines.insert( full_name.clone(), routine );
+    self.dynamic_commands.insert( full_name, command );
+    Ok( () )
   }
 
   /// Registers a command with a typed routine (FR-REG-14).
@@ -389,9 +438,9 @@ impl StaticCommandRegistry {
 
   /// Get formatted help text for a command.
   ///
-  /// Mirrors `CommandRegistry::help_for_command()` for seamless integration with Pipeline
-  /// and other components using the `CommandRegistryTrait` interface.
-  // BUG-144 task/unilang/bug/144_registry_trait_doc_claims_unused_genericity.md — `Pipeline` doesn't use the trait
+  /// Mirrors `CommandRegistry::help_for_command()`, rendering through the same
+  /// `unilang::help::command_help_text()`, and backs this registry's
+  /// `CommandRegistryTrait::help_for_command()`.
   #[must_use]
   pub fn help_for_command(&self, command_name: &str) -> Option<String> {
     self.command_readonly(command_name).map( |cmd_def| self.format_help_text(&cmd_def) )
@@ -426,7 +475,7 @@ impl StaticCommandRegistry {
 
   /// Consume this registry and return its routines map.
   ///
-  /// Used by `From<StaticCommandRegistry> for CommandRegistry` to transfer
+  /// Used by `TryFrom<StaticCommandRegistry> for CommandRegistry` to transfer
   /// routines without cloning. For non-consuming access use `routine()`.
   #[ must_use ]
   pub fn into_routines( self ) -> HashMap< String, CommandRoutine >

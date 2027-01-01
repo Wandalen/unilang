@@ -2,7 +2,7 @@
 //!
 //! Creates new unilang project with correct structure, preventing common mistakes.
 
-use crate::templates::{ cargo_toml, main_rs_minimal, main_rs_full, commands_yaml_minimal, commands_yaml_full };
+use crate::templates::{ cargo_toml, build_rs, main_rs_minimal, main_rs_full, commands_yaml_minimal, commands_yaml_full };
 use std::{ fs, path::{ Path, PathBuf } };
 
 /// Parameters for `.new` command
@@ -173,10 +173,25 @@ pub fn execute( params : NewParams ) -> Result< i32, String >
 
   write_file( &src_dir.join( "main.rs" ), main_rs_content, params.verbosity )?;
 
-  // Generate commands.yaml
+  // Generate build.rs
   if params.verbosity >= 3
   {
-    eprintln!( "[DEBUG] Generating commands.yaml from template..." );
+    eprintln!( "[DEBUG] Generating build.rs from template..." );
+  }
+
+  // Fix(BUG-133): Writes the build.rs that generates the registry, and names the manifest so it's found.
+  // Root cause: The scaffold wrote `commands.yaml` and no build.rs, trusting unilang's own build
+  // script to compile it — but that script runs for unilang, into unilang's OUT_DIR, and discovery
+  // matches only `unilang.commands.yaml` and `*.commands.yaml`; `src/main.rs` also called
+  // `Pipeline::new` with a static registry and `?` on a `CommandResult`, neither of which compiles.
+  // Pitfall: A dependency's build script never runs for the crate depending on it; a crate that
+  // includes generated code generates it in a build.rs of its own.
+  write_file( &project_path.join( "build.rs" ), build_rs(), params.verbosity )?;
+
+  // Generate unilang.commands.yaml
+  if params.verbosity >= 3
+  {
+    eprintln!( "[DEBUG] Generating unilang.commands.yaml from template..." );
   }
 
   let commands_yaml_content = match params.template.as_str()
@@ -186,8 +201,7 @@ pub fn execute( params : NewParams ) -> Result< i32, String >
     _ => commands_yaml_minimal(),
   };
 
-  // BUG-133 task/cargo_unilang/bug/133_new_projects_never_compile.md — the manifest is written but nothing in the new crate turns it into a registry
-  write_file( &project_path.join( "commands.yaml" ), commands_yaml_content, params.verbosity )?;
+  write_file( &project_path.join( "unilang.commands.yaml" ), commands_yaml_content, params.verbosity )?;
 
   // Output based on verbosity
   match params.verbosity
@@ -205,40 +219,34 @@ pub fn execute( params : NewParams ) -> Result< i32, String >
     {
       // Concise (default)
       println!( "Created project: {}/", params.project );
-      println!( "  ├── Cargo.toml (unilang = \"0.33\" with warnings)" );
-      println!( "  ├── src/main.rs (15-line minimal example)" );
-      println!( "  └── commands.yaml (example command)" );
-      println!();
-      println!( "✅ You did NOT need to write build.rs" );
-      println!( "✅ You did NOT need to add serde_yaml_ng, walkdir, or phf" );
+      println!( "  ├── Cargo.toml (unilang = \"{}\", unilang_build = \"{}\")", unilang::VERSION, unilang_build::VERSION );
+      println!( "  ├── build.rs (compiles the manifest into a static registry)" );
+      println!( "  ├── src/main.rs (a routine for each command)" );
+      println!( "  └── unilang.commands.yaml (the commands)" );
       println!();
       println!( "Next steps:" );
       println!( "  cd {}", params.project );
-      println!( "  cargo run -- .help" );
+      println!( "  cargo run -- .greet name::Alice" );
       println!();
-      println!( "⚠️  IMPORTANT:" );
-      println!( "  - Do NOT create build.rs" );
-      println!( "  - Do NOT add serde_yaml_ng, walkdir, or phf to Cargo.toml" );
-      println!( "  - Use CommandRegistry::with_static_commands() (not ::new())" );
+      println!( "To add a command, declare it in unilang.commands.yaml and give it a routine in src/main.rs." );
+      println!( "Don't add serde_yaml_ng, walkdir or phf to Cargo.toml: unilang and unilang_build bring them." );
     }
     _ =>
     {
       // Debug (3+)
       if params.verbosity >= 3
       {
-        eprintln!( "✅ Created project: {}/ (3 files)", params.project );
+        eprintln!( "✅ Created project: {}/ (4 files)", params.project );
       }
       println!( "Created project: {}/", params.project );
       println!( "  ├── Cargo.toml" );
+      println!( "  ├── build.rs" );
       println!( "  ├── src/main.rs" );
-      println!( "  └── commands.yaml" );
-      println!();
-      println!( "✅ You did NOT need to write build.rs" );
-      println!( "✅ You did NOT need to add serde_yaml_ng, walkdir, or phf" );
+      println!( "  └── unilang.commands.yaml" );
       println!();
       println!( "Next steps:" );
       println!( "  cd {}", params.project );
-      println!( "  cargo run -- .help" );
+      println!( "  cargo run -- .greet name::Alice" );
     }
   }
 

@@ -4,7 +4,7 @@ use super::builder::{ CommandDefinitionBuilder, Set };
 use super::core::CommandDefinition;
 use super::super::command_name::CommandName;
 use super::super::version_type::VersionType;
-use super::super::command_status::CommandStatus;
+use unilang_types::CommandStatus;
 
 // Generic end() method for partial builder - allows building with just name, description, and output schema
 impl< Namespace, Hint, Status, Version > CommandDefinitionBuilder< Set, Set, Namespace, Hint, Status, Version, Set >

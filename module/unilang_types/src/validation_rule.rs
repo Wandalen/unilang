@@ -1,11 +1,9 @@
 //! `ValidationRule` — a constraint on an argument's value — and its text form.
 //!
-//! The build script compiles this file too (`#[path]` module in `build/main.rs`), so a
-//! build-time manifest's rules are read by exactly the runtime's parser. Keep its
-//! dependencies to `serde` and `crate::error::Error::Registration`, which `build/error.rs`
-//! mirrors.
+//! The runtime and `unilang_build` both use this crate, so a build-time manifest's rules are
+//! read by exactly the runtime's parser.
 
-use crate::error::Error;
+use crate::TextFormError;
 
   /// Validation rule for argument values.
   ///
@@ -31,7 +29,7 @@ use crate::error::Error;
 
   impl core::str::FromStr for ValidationRule
   {
-    type Err = Error;
+    type Err = TextFormError;
 
     fn from_str( s : &str ) -> Result< Self, Self::Err >
     {
@@ -39,25 +37,25 @@ use crate::error::Error;
       if s.starts_with( "min:" )
       {
         let value_str = s.strip_prefix( "min:" ).unwrap();
-        let value : f64 = value_str.parse().map_err( | e | Error::Registration( format!( "Invalid min value: {e}" ) ) )?;
+        let value : f64 = value_str.parse().map_err( | e | TextFormError::new( format!( "Invalid min value: {e}" ) ) )?;
         Ok( ValidationRule::Min( value ) )
       }
       else if s.starts_with( "max:" )
       {
         let value_str = s.strip_prefix( "max:" ).unwrap();
-        let value : f64 = value_str.parse().map_err( | e | Error::Registration( format!( "Invalid max value: {e}" ) ) )?;
+        let value : f64 = value_str.parse().map_err( | e | TextFormError::new( format!( "Invalid max value: {e}" ) ) )?;
         Ok( ValidationRule::Max( value ) )
       }
       else if s.starts_with( "minlength:" )
       {
         let value_str = s.strip_prefix( "minlength:" ).unwrap();
-        let value : usize = value_str.parse().map_err( | e | Error::Registration( format!( "Invalid minlength value: {e}" ) ) )?;
+        let value : usize = value_str.parse().map_err( | e | TextFormError::new( format!( "Invalid minlength value: {e}" ) ) )?;
         Ok( ValidationRule::MinLength( value ) )
       }
       else if s.starts_with( "maxlength:" )
       {
         let value_str = s.strip_prefix( "maxlength:" ).unwrap();
-        let value : usize = value_str.parse().map_err( | e | Error::Registration( format!( "Invalid maxlength value: {e}" ) ) )?;
+        let value : usize = value_str.parse().map_err( | e | TextFormError::new( format!( "Invalid maxlength value: {e}" ) ) )?;
         Ok( ValidationRule::MaxLength( value ) )
       }
       else if s.starts_with( "pattern:" )
@@ -68,12 +66,12 @@ use crate::error::Error;
       else if s.starts_with( "minitems:" )
       {
         let value_str = s.strip_prefix( "minitems:" ).unwrap();
-        let value : usize = value_str.parse().map_err( | e | Error::Registration( format!( "Invalid minitems value: {e}" ) ) )?;
+        let value : usize = value_str.parse().map_err( | e | TextFormError::new( format!( "Invalid minitems value: {e}" ) ) )?;
         Ok( ValidationRule::MinItems( value ) )
       }
       else
       {
-        Err( Error::Registration( format!( "Unknown validation rule: {s}" ) ) )
+        Err( TextFormError::new( format!( "Unknown validation rule: {s}" ) ) )
       }
     }
   }

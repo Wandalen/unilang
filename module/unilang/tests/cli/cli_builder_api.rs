@@ -1,4 +1,3 @@
-// BUG-127 task/unilang/bug/127_cli_builder_ok_after_module_load_failure.md — add build()/build_static() failure cases: missing path, unreadable file, bad YAML, missing output_schema
 //!
 //! Comprehensive tests for `CliBuilder` API
 //!
@@ -246,7 +245,7 @@ fn test_ft11_cli_builder_conflict_detection()
     .static_module_with_prefix( "module1", "app", vec![ cmd1 ] )
     .static_module_with_prefix( "module2", "app", vec![ cmd2 ] );
 
-  let conflicts = builder.detect_conflicts_report();
+  let conflicts = builder.detect_conflicts_report().expect( "every dynamic module loads" );
 
   assert!( !conflicts.is_empty(), "duplicate command name across modules must produce at least one conflict" );
   assert_eq!( conflicts.len(), 1 );
@@ -270,7 +269,7 @@ fn test_conflict_detection_different_prefixes_no_conflict()
     .static_module_with_prefix( "module1", "app1", vec![ cmd1 ] )
     .static_module_with_prefix( "module2", "app2", vec![ cmd2 ] );
 
-  let conflicts = builder.detect_conflicts_report();
+  let conflicts = builder.detect_conflicts_report().expect( "every dynamic module loads" );
 
   // No conflicts should exist - different prefixes isolate the commands
   assert!( conflicts.is_empty(), "different prefixes must prevent conflicts" );
@@ -289,7 +288,7 @@ fn test_conflict_detection_multiple_conflicts()
     .static_module_with_prefix( "core", "app", vec![ core_version, core_help ] )
     .static_module_with_prefix( "utils", "app", vec![ utils_version, utils_help ] );
 
-  let conflicts = builder.detect_conflicts_report();
+  let conflicts = builder.detect_conflicts_report().expect( "every dynamic module loads" );
 
   assert_eq!( conflicts.len(), 2 );
 
@@ -310,7 +309,7 @@ fn test_conflict_detection_disabled()
     .static_module_with_prefix( "module1", "app", vec![ cmd1 ] )
     .static_module_with_prefix( "module2", "app", vec![ cmd2 ] );
 
-  let conflicts = builder.detect_conflicts_report();
+  let conflicts = builder.detect_conflicts_report().expect( "every dynamic module loads" );
 
   // No conflicts should be reported when detection is disabled
   assert!( conflicts.is_empty(), "no conflicts must be reported when detection is disabled" );
@@ -328,7 +327,7 @@ fn test_conflict_detection_with_global_prefix()
     .static_module_with_prefix( "module1", "ops", vec![ cmd1 ] )
     .static_module_with_prefix( "module2", "ops", vec![ cmd2 ] );
 
-  let conflicts = builder.detect_conflicts_report();
+  let conflicts = builder.detect_conflicts_report().expect( "every dynamic module loads" );
 
   assert_eq!( conflicts.len(), 1 );
 
@@ -347,7 +346,7 @@ fn test_conflict_detection_mixed_static_and_dynamic_modules()
     .static_module_with_prefix( "static_mod", "test", vec![ static_cmd ] )
     .dynamic_module_with_prefix( "dynamic_mod", PathBuf::from( "tests/test_data/external.yaml" ), "test" );
 
-  let conflicts = builder.detect_conflicts_report();
+  let conflicts = builder.detect_conflicts_report().expect( "every dynamic module loads" );
 
   // Conflict should be detected between static and simulated dynamic command
   assert_eq!( conflicts.len(), 1 );
@@ -688,7 +687,7 @@ fn test_comprehensive_builder_scenario()
     .conditional_module( "debug", "test_feature", debug_cmds );
 
   // Test conflict detection before building
-  let conflicts = builder.detect_conflicts_report();
+  let conflicts = builder.detect_conflicts_report().expect( "every dynamic module loads" );
   assert!( conflicts.is_empty(), "No conflicts should exist in well-designed scenario" );
 
   // Test both build methods
@@ -711,4 +710,74 @@ fn test_comprehensive_builder_scenario()
   // Verify registry modes
   assert_eq!( dynamic_registry.registry_mode(), RegistryMode::Hybrid );
   assert_eq!( static_registry.mode(), RegistryMode::Hybrid );
+}
+
+// =============================================================================
+// Dynamic Module Load Failures
+// =============================================================================
+
+/// `build()` and `detect_conflicts_report()` fail naming the module and its path when a dynamic
+/// module can't load, whatever stops it. (`build_static()` leaves dynamic modules out by design,
+/// `test_build_static_ignores_dynamic_modules`, so it never reads them.)
+///
+/// ## Root Cause
+///
+/// `register_dynamic_modules` printed a warning for a missing file, an unreadable file or YAML the
+/// loader refused, and moved on: `build()` returned `Ok` without the module's commands.
+/// `detect_conflicts_report()` read modules through `if let Ok`, skipping the same failures in
+/// silence, and the aggregator's `get_module_base_commands()` returned an empty list for them.
+///
+/// ## Why Not Caught
+///
+/// Every dynamic module in the tests named a fixture that loads, so no test reached a failure
+/// branch, and the warnings went to stderr, which no test reads.
+///
+/// ## Fix Applied
+///
+/// One loader, `dynamic_module_commands()`, reads a module for registration and for conflict
+/// detection alike, and returns `Error::Registration` naming the module and its path; `build()`
+/// and `detect_conflicts_report()`, which now returns a `Result`, propagate it, as the
+/// aggregator's `detect_conflicts()` does.
+///
+/// ## Prevention
+///
+/// This test gives a builder a module that loads and one that can't — a missing file, a directory
+/// in the file's place, YAML that doesn't parse, a command without `output_schema` — and asserts
+/// both entry points fail naming the broken module, its path and what stopped it.
+///
+/// ## Pitfall
+///
+/// A library function returning `Result` mustn't also decide, for its caller, that a failure is
+/// ignorable: the caller's `Ok` then means nothing.
+// test_kind: bug_reproducer(BUG-127)
+#[ test ]
+fn dynamic_module_load_failures_are_errors()
+{
+  let dir = tempfile::tempdir().expect( "a temporary directory" );
+  std::fs::create_dir( dir.path().join( "unreadable" ) ).expect( "a directory, standing for a file that can't be read" );
+  std::fs::write( dir.path().join( "unparseable.yaml" ), "- name: [unclosed\n" ).expect( "a fixture" );
+  std::fs::write( dir.path().join( "no_schema.yaml" ), "- name: \".lint\"\n  description: \"Lints\"\n" ).expect( "a fixture" );
+
+  for ( file, problem ) in
+  [
+    ( "missing.yaml", "os error" ),
+    ( "unreadable", "os error" ),
+    ( "unparseable.yaml", "line" ),
+    ( "no_schema.yaml", "has no output_schema" ),
+  ]
+  {
+    let path = dir.path().join( file );
+    let builder = CliBuilder::new()
+      .detect_conflicts( true )
+      .dynamic_module_with_prefix( "fine", PathBuf::from( "tests/test_data/external.yaml" ), "fine" )
+      .dynamic_module( "broken", path.clone() );
+
+    let built = builder.clone().build().err().unwrap_or_else( || panic!( "{file}: build() must fail on a module that can't load" ) );
+    let reported = builder.detect_conflicts_report().err().unwrap_or_else( || panic!( "{file}: detect_conflicts_report() must fail on a module that can't load" ) );
+    for message in [ built.to_string(), reported.to_string() ]
+    {
+      assert!( message.contains( &format!( "module 'broken': can't load {}: ", path.display() ) ), "{file}: {message}" );
+      assert!( message.contains( problem ), "{file}: says what stopped it ({problem}): {message}" );
+    }
+  }
 }

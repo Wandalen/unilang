@@ -135,7 +135,7 @@ fn test_static_registry_unregister_removes_dynamic_command()
     .description( "Added at runtime" )
     .output_schema( Kind::String )
     .end();
-  registry.register( command );
+  registry.register( command ).expect( "a valid command registers" );
 
   assert!( registry.contains( ".test.dynadd" ) );
   let removed = registry.unregister( ".test.dynadd" );

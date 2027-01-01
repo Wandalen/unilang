@@ -12,7 +12,7 @@
 //! | `builder_and_framework_commands_answer_help` | IN-1 | `help::1` on `.greet`, `.greet.help`, `.help` | each its own page; no routine |
 //! | `static_converted_command_answers_help` | IN-1 | `help::1` on a `CommandDefinition::from( &static )` | page = its `.help` companion |
 //! | `routines_never_observe_help` | IN-2 | `name::x` with no, `0`, and `false` `help` | routine sees exactly `name` |
-//! | `static_registry_conversion_drops_help_declarations` | IN-3 | unchecked `.bad` declaring `help` | absent after conversion |
+//! | `static_registry_routes_refuse_help_declarations` | IN-3 | `.bad` declaring `help` via `register()`; `.smuggled`'s struct-literal `help` via conversion | `register()` refuses `.bad`; conversion fails naming `.smuggled` |
 
 use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, ErrorCode, Kind, OutputData };
 use unilang::error::Error;
@@ -306,14 +306,16 @@ fn routines_never_observe_help()
   assert_eq!( *runs.lock().unwrap(), expected, "Every run must receive exactly name" );
 }
 
-/// IN-3: the unchecked static registry route can't smuggle a `help` declaration past
-/// conversion into a `CommandRegistry`.
+/// IN-3: neither static registry route gets a `help` declaration into a `CommandRegistry`:
+/// `StaticCommandRegistry::register()` refuses one, and converting a static command whose
+/// `help` argument is a struct literal, which nothing checked, fails, naming the command.
 // test_kind: in_spec(IN-3)  [invariant/09_universal_help_parameter]
 #[ cfg( feature = "static_registry" ) ]
 #[ test ]
-fn static_registry_conversion_drops_help_declarations()
+fn static_registry_routes_refuse_help_declarations()
 {
   use unilang::registry::StaticCommandRegistry;
+  use unilang::static_data::{ StaticArgumentAttributes, StaticArgumentDefinition, StaticCommandDefinition, StaticCommandMap, StaticKind, StaticOutputSchema };
 
   let bad = CommandDefinition::former()
     .name( ".bad" )
@@ -329,10 +331,34 @@ fn static_registry_conversion_drops_help_declarations()
     .end();
 
   let mut static_registry = StaticCommandRegistry::new();
-  static_registry.register( bad );
-  static_registry.register( good );
+  let refused = static_registry.register( bad ).expect_err( ".bad declares help, so register() refuses it" ).to_string();
+  assert!( refused.contains( "'help' is reserved" ), "The refusal must say why: {refused}" );
+  static_registry.register( good ).expect( ".good declares nothing reserved" );
 
-  let registry = CommandRegistry::from( static_registry );
+  let registry = CommandRegistry::try_from( static_registry ).expect( "A registry holding only .good converts" );
   assert!( registry.command( ".good" ).is_some(), ".good must survive conversion" );
-  assert!( registry.command( ".bad" ).is_none(), ".bad must be dropped by conversion" );
+  assert!( registry.command( ".bad" ).is_none(), ".bad never entered the registry" );
+
+  // A struct literal skips the check `StaticArgumentDefinition::new()` runs in constant evaluation
+  static SMUGGLED_ARGUMENTS : &[ StaticArgumentDefinition ] = &[ StaticArgumentDefinition
+  {
+    name : "help",
+    kind : StaticKind::Boolean,
+    attributes : StaticArgumentAttributes { optional : true, multiple : false, default : None, sensitive : false, interactive : false },
+    hint : "",
+    description : "Shadows the framework's help",
+    validation_rules : &[],
+    aliases : &[],
+    tags : &[],
+  } ];
+  static SMUGGLED : StaticCommandDefinition = StaticCommandDefinition::new( ".smuggled", "", "Declares the reserved name in a struct literal", StaticOutputSchema::new( StaticKind::String ) )
+    .with_arguments( SMUGGLED_ARGUMENTS );
+  static PHF_MAP : unilang::phf::Map< &'static str, &'static StaticCommandDefinition > = unilang::phf::phf_map!
+  {
+    ".smuggled" => &SMUGGLED,
+  };
+  static COMMANDS : StaticCommandMap = StaticCommandMap::from_phf_internal( &PHF_MAP );
+
+  let error = Pipeline::from_static( StaticCommandRegistry::from_commands( &COMMANDS ) ).err().expect( "Converting .smuggled must fail" ).to_string();
+  assert!( error.contains( "'.smuggled'" ) && error.contains( "'help' is reserved" ), "The error must name the command and say why: {error}" );
 }

@@ -4,7 +4,8 @@
 //!
 //! Example `00_minimal.rs` claimed to demonstrate "minimal usage" but referenced a
 //! `.greet` command from `examples/00_minimal.commands.yaml`. The build script
-//! excludes `examples/` from YAML discovery (build.rs:473), so the file was never
+//! excluded `examples/` from YAML discovery (then `build.rs:473`; today
+//! `SKIPPED_DIRECTORIES` in `module/unilang_build/src/discovery.rs`), so the file was never
 //! processed and the command was never registered.
 //!
 //! ## Why Not Caught
@@ -38,8 +39,9 @@ use unilang::{ CommandRegistry, Pipeline };
 ///
 /// ## Root Cause
 ///
-/// In `build.rs:473`, the build script's multi-file YAML discovery mode explicitly
-/// excludes three directories from walkdir traversal:
+/// In `build.rs:473` at the time, the build script's multi-file YAML discovery mode explicitly
+/// excluded three directories from walkdir traversal (`unilang_build`'s discovery, which
+/// replaced it, skips the same three plus `target` and hidden directories):
 /// ```rust
 /// name == "tests" || name == "test_data" || name == "examples"
 /// ```
@@ -96,8 +98,8 @@ use unilang::{ CommandRegistry, Pipeline };
 ///
 /// 1. **Example Verification:** Add CI step running all examples in `cargo test --examples`
 ///    or via bash script iterating `cargo run --example NAME` for all example files
-/// 2. **Build Documentation:** Add comment in build.rs:473 explaining WHY examples/ excluded
-///    with reference to this issue
+/// 2. **Build Documentation:** The comment on `SKIPPED_DIRECTORIES` in
+///    `module/unilang_build/src/discovery.rs` says why `examples/` is skipped
 /// 3. **Example Template:** Create example template in docs/ showing correct usage pattern
 ///    (using shared registry, not example-specific YAML)
 /// 4. **Manual Testing:** Before documenting examples as "recommended approach", run them

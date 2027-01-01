@@ -18,18 +18,22 @@
 //! | BT4.1 | Multi-file JSON | .json | 2 | ✅ Tested |
 //! | BT5.1 | Multi-file Mixed | .yaml+.json | 4 | ✅ Tested |
 //!
-//! **Note**: These tests verify the parsing logic. Full build-time static registry generation
-//! is tested via environment variables:
-//! ```bash
-//! # Test single-file YAML
-//! UNILANG_STATIC_COMMANDS_PATH=tests/test_data/build_time/test_commands.yaml cargo build
+//! **Note**: These tests check only that the fixtures in `tests/test_data/build_time/` are
+//! valid YAML or JSON holding the commands listed above: they read the files with
+//! `serde_yaml_ng`/`serde_json` and walk directories themselves, without the generator.
 //!
-//! # Test single-file JSON
-//! UNILANG_STATIC_COMMANDS_PATH=tests/test_data/build_time/test_commands.json cargo build
-//!
-//! # Test multi-file discovery
-//! UNILANG_YAML_DISCOVERY_PATHS=tests/test_data/build_time/multi cargo build
-//! ```
+//! The generator, `unilang_build`, is tested elsewhere:
+//! - `tests/build/` runs it on fixtures in that same directory, through
+//!   `tests/build/codegen_harness.rs`; `generated_source_round_trip.rs` and
+//!   `build_runtime_parity.rs` also compile what it generates.
+//! - `unilang_build`'s own `tests/build_script.rs` calls `generate_static_registry()` from a
+//!   scratch crate's `build.rs`, with `UNILANG_STATIC_COMMANDS_PATH` naming one manifest and
+//!   `UNILANG_YAML_DISCOVERY_PATHS` listing directories to search. Those variables configure
+//!   a crate built on unilang: unilang's own build script names its manifest,
+//!   `unilang.commands.yaml`, and reads neither.
+//! - Its `tests/discovery.rs` tests which files are found. Discovery takes only names ending
+//!   `.commands.yaml`, `.commands.yml` or `.commands.json`, so it would skip the `multi/`
+//!   fixtures here.
 
 use std::path::Path;
 
@@ -40,7 +44,7 @@ fn test_yaml_single_file_yaml_extension()
   let test_file = Path::new("tests/test_data/build_time/test_commands.yaml");
   assert!( test_file.exists(), "Test file does not exist: {}", test_file.display() );
 
-  // In a real build, build.rs would call parse_command_file
+  // A build reads manifests with `CommandManifest`, through `unilang_build`
   // Here we verify the file is valid YAML
   let content = std::fs::read_to_string( test_file ).unwrap();
   let commands: Vec< serde_yaml_ng::Value > = serde_yaml_ng::from_str( &content ).unwrap();
@@ -55,7 +59,7 @@ fn test_yaml_single_file_yaml_extension()
 #[ test ]
 fn test_yaml_single_file_yml_extension()
 {
-  // Test data uses .yaml, but build.rs supports .yml
+  // Test data uses .yaml, but a manifest may also be .yml
   // Create temporary .yml file for testing
   let temp_yml = std::env::temp_dir().join( "test_commands_temp.yml" );
 
@@ -112,8 +116,8 @@ fn test_yaml_multi_file_discovery()
     assert_eq!( commands.len(), 1, "Expected 1 command in {yaml_file}" );
   }
 
-  // In build.rs, walkdir would discover and merge these files
-  // Verify both would be found by walkdir
+  // Verify both are found by a directory walk (not `unilang_build`'s discovery, which
+  // takes only `*.commands.yaml`/`.yml`/`.json` names)
   use walkdir::WalkDir;
   let yaml_count = WalkDir::new( multi_dir )
     .into_iter()
@@ -205,7 +209,7 @@ fn test_mixed_yaml_json_multi_file_discovery()
 {
   let multi_dir = Path::new( "tests/test_data/build_time/multi" );
 
-  // Verify all files would be discovered by build.rs
+  // Verify a directory walk finds every file
   use walkdir::WalkDir;
   let all_count = WalkDir::new( multi_dir )
     .into_iter()
@@ -258,7 +262,7 @@ fn test_mixed_yaml_json_multi_file_discovery()
         let content = std::fs::read_to_string( entry.path() ).unwrap();
         let json_value: serde_json::Value = serde_json::from_str( &content ).unwrap();
 
-        // Convert JSON to YAML Value (same as build.rs does)
+        // Convert JSON to a YAML Value, to collect it with the YAML commands
         let json_str = serde_json::to_string( &json_value ).unwrap();
         let mut commands: Vec< serde_yaml_ng::Value > = serde_yaml_ng::from_str( &json_str ).unwrap();
         all_commands.append( &mut commands );
@@ -292,7 +296,8 @@ fn test_json_to_yaml_conversion_fidelity()
   // Parse as JSON
   let json_value: serde_json::Value = serde_json::from_str( &content ).unwrap();
 
-  // Convert to YAML Value (same as build.rs does)
+  // Convert to a YAML Value (`unilang_build` doesn't: it reads JSON into `CommandManifest`
+  // with `serde_json` directly)
   let json_str = serde_json::to_string( &json_value ).unwrap();
   let yaml_commands: Vec< serde_yaml_ng::Value > = serde_yaml_ng::from_str( &json_str ).unwrap();
 

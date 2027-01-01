@@ -336,7 +336,7 @@ impl MultiYamlAggregator
   {
     self.load_yaml_files()?;
     self.process_yaml_files()?;
-    self.detect_conflicts();
+    self.detect_conflicts()?;
     self.resolve_conflicts()?;
 
     // Analyze command types and emit hints (non-blocking)

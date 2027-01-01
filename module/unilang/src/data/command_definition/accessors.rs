@@ -2,11 +2,11 @@
 
 use super::super::command_name::CommandName;
 use super::super::version_type::VersionType;
-use super::super::command_status::CommandStatus;
+use unilang_types::CommandStatus;
 use super::super::argument_types::ArgumentDefinition;
-use super::super::output_schema::OutputSchema;
-use super::super::error_schema::ErrorSchema;
-use super::super::command_semantics::Effect;
+use unilang_types::OutputSchema;
+use unilang_types::ErrorSchema;
+use unilang_types::Effect;
 use super::core::CommandDefinition;
 use std::collections::BTreeMap;
 

@@ -76,8 +76,8 @@ impl HintGenerator
              attributes:\n\
                default: {}  # Integer value (no quotes)\n\
              validation_rules:\n\
-               - Min: 0  # Add appropriate range constraints\n\
-               - Max: 100\n\
+               - \"min:0\"  # Add appropriate range constraints\n\
+               - \"max:100\"\n\
            \n\
            Benefits:\n\
            - Automatic range validation\n\

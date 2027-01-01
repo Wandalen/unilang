@@ -4,11 +4,11 @@
 
 **Scaffolding and health-check tool for unilang projects**
 
-`cargo_unilang` scaffolds new unilang projects with the correct structure and detects common anti-patterns in existing ones — duplicate dependencies, redundant `build.rs`, deprecated API calls. It is itself built on unilang and serves as a reference implementation.
+`cargo_unilang` scaffolds new unilang projects that build and run as generated, and detects common anti-patterns in existing ones — duplicate dependencies, a `build.rs` generating the registry by hand, deprecated API calls. It is itself built on unilang and serves as a reference implementation.
 
 ## Why This Exists
 
-A real-world project wrote **220 lines of custom `build.rs`** duplicating logic unilang provides automatically, resulting in:
+A real-world project wrote **220 lines of custom `build.rs`** duplicating what `unilang_build` does in one call, resulting in:
 
 - **50× performance degradation** — `OnceLock<HashMap>` at runtime instead of compile-time PHF maps
 - **Duplicate dependencies** — `serde_yaml_ng`, `walkdir`, `phf_codegen` already re-exported by unilang
@@ -56,14 +56,19 @@ cargo_unilang .new project::<name> [template::<type>] [author::<name>] [license:
 
 ```
 my-cli/
-├── Cargo.toml       ← unilang = "0.53" with usage warnings
-├── src/main.rs      ← working example (~15 lines)
-└── commands.yaml    ← example command definition
+├── Cargo.toml              ← unilang, and unilang_build as a build-dependency, pinned to this tool's versions
+├── build.rs                ← unilang_build::generate_static_registry(): the manifest becomes a static registry
+├── src/main.rs             ← a routine for each command, run through Pipeline::from_static
+└── unilang.commands.yaml   ← the commands
 ```
 
-No `build.rs` — unilang provides it automatically.
+```bash
+cd my-cli && cargo run -- .greet name::Alice   # Hello, Alice!
+```
 
-**Exit codes**: `0` success · `1` I/O error · `2` invalid parameters · `3` directory already exists
+A dependency's build script never runs for the crate depending on it, so the project generates its registry in a `build.rs` of its own. To add a command, declare it in `unilang.commands.yaml` and give it a routine in `src/main.rs`.
+
+**Exit codes**: `0` success · `1` any error (invalid parameters, directory already exists, I/O error) · `2` unknown command
 
 ### `.check` — Validate a project
 
@@ -78,7 +83,7 @@ cargo_unilang .check [path::<dir>] [verbosity::<0-5>]
 
 Runs three checks:
 
-1. **Custom `build.rs`** — detects unilang keywords, signals duplication of unilang's built-in build system
+1. **Custom `build.rs`** — one reading manifests or generating PHF maps itself instead of calling `unilang_build`
 2. **Duplicate dependencies** — `serde_yaml_ng`, `walkdir`, `phf` are already provided transitively by unilang
 3. **Deprecated API** — `CommandRegistry::new()` replaced by `StaticCommandRegistry::from_commands()`
 
@@ -91,8 +96,8 @@ Checking unilang project: ./my-project
 
   1. Custom build.rs found
      Location: ./build.rs (220 lines)
-     Issue: Duplicates unilang's built-in build system
-     Fix: Delete build.rs — unilang provides this automatically
+     Issue: Duplicates unilang_build's registry generation
+     Fix: Replace its body with unilang_build::generate_static_registry().unwrap(), with unilang_build in [build-dependencies]
 
   2. Duplicate dependencies
      Location: Cargo.toml [dependencies]
@@ -102,7 +107,7 @@ Checking unilang project: ./my-project
 Summary: 2 issue(s) found
 ```
 
-**Exit codes**: `0` all checks passed · `1` issues found · `2` invalid parameters · `3` path not accessible
+**Exit codes**: `0` all checks passed · `1` issues found, or any error (invalid parameters, path not accessible) · `2` unknown command
 
 ### `.help` / `.`
 
@@ -137,15 +142,20 @@ cargo_unilang .check verbosity::0
 ### Custom `build.rs`
 
 ```rust
-// ❌ Wrong — 220 lines duplicating what unilang does for free
-fn main() {
+// ❌ Wrong — 220 lines duplicating what unilang_build does
+fn main()
+{
   let files = discover_yaml_files();
   // ... manual PHF generation ...
 }
 ```
 
-```
-# ✅ Correct — no build.rs at all
+```rust
+// ✅ Correct — one call, with unilang_build in [build-dependencies]
+fn main()
+{
+  unilang_build::generate_static_registry().unwrap();
+}
 ```
 
 ### Duplicate dependencies
@@ -153,18 +163,21 @@ fn main() {
 ```toml
 # ❌ Wrong
 [dependencies]
-unilang    = "0.53"
-serde_yaml_ng = "0.10"  # already inside unilang
-walkdir    = "2"     # already inside unilang
+unilang    = "0.60"
+serde_yaml_ng = "0.10"  # unilang_build reads the manifests
+walkdir    = "2"     # unilang_build finds them
 
 [build-dependencies]
-phf_codegen = "0.13" # already inside unilang
+phf_codegen = "0.13" # unilang_build generates the map
 ```
 
 ```toml
 # ✅ Correct
 [dependencies]
-unilang = "0.53"     # only dependency needed
+unilang = "0.60"
+
+[build-dependencies]
+unilang_build = "0.1"
 ```
 
 ### Deprecated API
@@ -189,10 +202,11 @@ cargo_unilang/
 │   │   └── check.rs             # .check handler — orchestrates health checks
 │   ├── templates/
 │   │   ├── cargo_toml.rs        # Cargo.toml template (minimal/full)
+│   │   ├── build_rs.rs          # build.rs template
 │   │   ├── main_rs.rs           # src/main.rs templates
-│   │   └── commands_yaml.rs     # commands.yaml templates
+│   │   └── commands_yaml.rs     # unilang.commands.yaml templates
 │   └── checks/
-│       ├── build_rs.rs          # Detect custom build.rs with unilang keywords
+│       ├── build_rs.rs          # Detect a build.rs doing unilang_build's work by hand
 │       ├── deps.rs              # Detect duplicate transitive dependencies
 │       └── api.rs               # Detect deprecated CommandRegistry::new()
 └── tests/
@@ -216,8 +230,8 @@ cargo test test_new_creates_correct_structure
 
 `cargo_unilang` practices what it preaches:
 
-- No `build.rs` — uses unilang's built-in build system
-- No duplicate dependencies — only `unilang`, `toml_edit`, `walkdir`
+- No `build.rs` — it registers its commands at run time, so it has no manifest to compile
+- No duplicate dependencies — only `unilang`, `unilang_build` (whose version it pins), `toml_edit`, `walkdir`
 - Uses current API — `StaticCommandRegistry::from_commands()`
 - Follows CLI conventions — dot-prefix commands, `param::value` format
 

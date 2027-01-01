@@ -1,7 +1,13 @@
 [workspace]
 resolver = "2"
 
-members = ["module/unilang", "module/unilang_parser", "module/unilang_help", "module/unilang_meta", "module/cargo_unilang", "module/unilang_schema", "module/unilang_mcp", "module/unilang_http"]
+members = ["module/unilang", "module/unilang_types", "module/unilang_build", "module/unilang_parser", "module/unilang_help", "module/unilang_meta", "module/cargo_unilang", "module/unilang_schema", "module/unilang_mcp", "module/unilang_http"]
+
+[workspace.package]
+# The oldest toolchain every crate builds with: no older than any dependency's own `rust-version`,
+# which module/unilang/tests/regression/declared_rust_version.rs checks after each resolve, and
+# older than no std API the code calls, which clippy's `incompatible_msrv` lint checks.
+rust-version = "1.88"
 
 [workspace.metadata]
 repo_url = "https://github.com/Wandalen/unilang"
@@ -12,6 +18,8 @@ discord_url = "https://discord.gg/m3yKnHRAGr"
 # Workspace Member Crates
 # ========================================
 unilang = { version = "=0.60.0", path = "module/unilang", default-features = false }
+unilang_types = { version = "=0.1.0", path = "module/unilang_types", default-features = false }
+unilang_build = { version = "=0.1.0", path = "module/unilang_build", default-features = false }
 unilang_parser = { version = "=0.40.0", path = "module/unilang_parser", default-features = false }
 unilang_help = { version = "=0.2.0", path = "module/unilang_help", default-features = false }
 unilang_meta = { version = "=0.7.1", path = "module/unilang_meta", default-features = false }

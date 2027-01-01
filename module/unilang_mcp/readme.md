@@ -61,7 +61,9 @@ Protocol versions spoken: 2025-11-25 (offered by default), 2025-06-18, 2025-03-2
 
 ## Features
 
-| Feature | Gives | Minimum Rust |
-|---------|-------|--------------|
-| `enabled` (default) | `McpServer`, stdio — std only | 1.70 |
-| `http` | `router`, `with_allowed_origins`, `CallInfo::headers`; axum and `unilang_http` | 1.85, set by tokio |
+| Feature | Gives |
+|---------|-------|
+| `enabled` (default) | `McpServer`, stdio — std only |
+| `http` | `router`, `with_allowed_origins`, `CallInfo::headers`; axum and `unilang_http` |
+
+Either needs Rust 1.88 or newer: the workspace's `rust-version`, which unilang's own dependencies set.

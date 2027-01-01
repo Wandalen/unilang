@@ -3,16 +3,8 @@
 /// Generate commands.yaml content for unilang project
 pub fn commands_yaml_minimal() -> &'static str
 {
-r#"# Example command definitions for your unilang CLI
-#
-# This file is automatically discovered and processed by unilang's build.rs
-# You DON'T need to:
-# - Create your own build.rs
-# - Add serde_yaml_ng dependency
-# - Write YAML parsing code
-# - Generate PHF maps manually
-#
-# Unilang does ALL of this automatically when you add the dependency.
+r#"# The commands of this CLI. build.rs compiles them into a static registry (unilang_build),
+# and src/main.rs gives each one its routine. `.help` is built in.
 
 - name: ".greet"
   namespace: ""
@@ -34,29 +26,17 @@ r#"# Example command definitions for your unilang CLI
       validation_rules: []
       aliases: [ "n" ]
       tags: []
-
-- name: ".help"
-  namespace: ""
-  description: "Show help information"
-  output_schema:
-    kind: String
-  hint: "Display available commands"
-  status: "stable"
-  version: "1.0.0"
-  idempotent: true
-  arguments: []
-  validation_rules: []
-  aliases: []
-  tags: [ "help" ]
 "#
 }
 
 /// Generate commands.yaml content for full project
 pub fn commands_yaml_full() -> &'static str
 {
-r#"# Full-featured command definitions
+r#"# The commands of this CLI. build.rs compiles them into a static registry (unilang_build),
+# and src/main.rs gives each one its routine. `.help` is built in.
 #
-# Demonstrates more advanced unilang features
+# A validation rule is text: "minlength:1", "max:100", "pattern:^[a-z]+$". An Enum names its
+# choices, and its default must be one of them.
 
 - name: ".greet"
   namespace: ""
@@ -75,19 +55,18 @@ r#"# Full-featured command definitions
       attributes:
         optional: false
       validation_rules:
-        - "Must not be empty"
+        - "minlength:1"
       aliases: [ "n" ]
       tags: []
 
     - name: "style"
-      kind: "String"
+      kind: "Enum(formal,casual)"
       description: "Greeting style: formal or casual"
       hint: "How to greet"
       attributes:
         optional: true
         default: "casual"
-      validation_rules:
-        - "Must be 'formal' or 'casual'"
+      validation_rules: []
       aliases: [ "s" ]
       tags: []
 
@@ -110,20 +89,6 @@ r#"# Full-featured command definitions
       validation_rules: []
       aliases: [ "m" ]
       tags: []
-
-- name: ".help"
-  namespace: ""
-  description: "Show help information"
-  output_schema:
-    kind: String
-  hint: "Display available commands"
-  status: "stable"
-  version: "1.0.0"
-  idempotent: true
-  arguments: []
-  validation_rules: []
-  aliases: []
-  tags: [ "help" ]
 "#
 }
 

@@ -1,11 +1,11 @@
 //! Output schema definitions
 //!
 //! Provides `OutputSchema`, describing the shape of a command's successful result the same
-//! way `ArgumentDefinition` describes its inputs. Both use the one `Kind` language
-//! (`docs/invariant/007_kind_description_language.md`); a record's fields are
+//! way unilang's `ArgumentDefinition` describes its inputs. Both use the one `Kind` language
+//! (unilang's `docs/invariant/007_kind_description_language.md`); a record's fields are
 //! `FieldDefinition`s inside its `Kind::Record`.
 
-use super::kind::{ Kind, FieldDefinition, is_false };
+use crate::kind::{ Kind, FieldDefinition, is_false };
 
   ///
   /// Describes the shape of a command's successful result.
@@ -15,10 +15,10 @@ use super::kind::{ Kind, FieldDefinition, is_false };
   /// nested in records — anything the `Kind` language nests. A record's fields keep their
   /// descriptions and flags in the `FieldDefinition`s inside `kind`.
   ///
-  /// Every `CommandDefinition` carries one: the field isn't an `Option` (FR-SCHEMA-1,
-  /// `docs/invariant/008_mandatory_output_schema.md`). `kind` must pass
-  /// `Kind::output_kind_error` (checked at registration and at build time), and
-  /// `check_output()` compares an actual `OutputData` with the declaration.
+  /// Every unilang `CommandDefinition` carries one: the field isn't an `Option` (FR-SCHEMA-1,
+  /// unilang's `docs/invariant/008_mandatory_output_schema.md`). `kind` must pass
+  /// `Kind::output_kind_error` (checked at registration and at build time), and unilang's
+  /// `OutputConformance::check_output()` compares an actual `OutputData` with the declaration.
   ///
   /// In YAML/JSON only `kind` is required. A record can be spelled out under `fields:`, with
   /// `Object` standing where it goes in `kind`; a field holding a record does the same:
@@ -84,10 +84,10 @@ use super::kind::{ Kind, FieldDefinition, is_false };
 
     /// `true` when `other` promises consumers the same output (`Kind::has_same_shape`, and
     /// the same sensitivity). Descriptions and field order are ignored — neither changes
-    /// what a consumer receives. Used to bind a typed routine to a separately declared
-    /// schema (FR-REG-14).
+    /// what a consumer receives. unilang uses it to bind a typed routine to a separately
+    /// declared schema (FR-REG-14).
     #[ must_use ]
-    pub( crate ) fn has_same_shape( &self, other : &OutputSchema ) -> bool
+    pub fn has_same_shape( &self, other : &OutputSchema ) -> bool
     {
       self.sensitive == other.sensitive && self.kind.has_same_shape( &other.kind )
     }

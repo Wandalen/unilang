@@ -25,7 +25,7 @@
 //! - `sensitive_*` fails: a mismatch on a `sensitive` schema quotes the content, which then
 //!   reaches logs, terminals, and over MCP or HTTP the client.
 
-use unilang::data::{ CommandDefinition, ErrorCode, FieldDefinition, Kind, OutputData, OutputSchema };
+use unilang::data::{ CommandDefinition, ErrorCode, FieldDefinition, Kind, OutputConformance, OutputData, OutputSchema };
 
 fn record_kind() -> Kind
 {

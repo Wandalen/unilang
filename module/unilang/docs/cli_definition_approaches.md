@@ -120,12 +120,12 @@ Ridiculous/impractical approaches have been excluded (e.g., Windows Registry, HT
 
 ### #1: YAML File → Build-time Static ⭐ RECOMMENDED DEFAULT
 
-**Implementation**: `build.rs` + `unilang.commands.yaml`
+**Implementation**: `unilang.commands.yaml` + the crate's `build.rs`, calling `unilang_build::generate_static_registry()`
 
 **How it works**:
 1. Define commands in `unilang.commands.yaml`
-2. Build script reads YAML at compile-time
-3. Generates optimized static command registry
+2. `unilang_build`, called from the crate's build script, reads the YAML at compile-time
+3. Generates optimized static command registry into the crate's `OUT_DIR`
 4. Commands compiled into binary with zero runtime overhead
 
 **Example YAML**:
@@ -147,7 +147,7 @@ Ridiculous/impractical approaches have been excluded (e.g., Windows Registry, HT
 **Performance**: <100ns per command lookup (50x faster than runtime)
 
 **Code locations**:
-- Build script: `build.rs:1-409`
+- Generator: `module/unilang_build/src/lib.rs` (`generate_static_registry()`), `module/unilang_build/src/codegen.rs`
 - YAML manifest: `unilang.commands.yaml`
 - Generated code: `$OUT_DIR/static_commands.rs`
 - Static registry: `src/registry.rs:966-1338`
@@ -158,21 +158,21 @@ Ridiculous/impractical approaches have been excluded (e.g., Windows Registry, HT
 
 ### #2: Multi-file YAML → Build-time Static
 
-**Implementation**: `build.rs` with `walkdir` discovery
+**Implementation**: `unilang_build`'s manifest discovery, from the crate's `build.rs`
 
 **How it works**:
-1. Scatter YAML files across project (e.g., `src/commands/*.yaml`)
-2. Build script discovers all `.yaml`/`.yml` files recursively
-3. Merges definitions and generates optimized static map
-4. Automatically excludes `tests/` and `test_data/` directories
+1. Scatter manifests across project (e.g., `src/commands/*.commands.yaml`)
+2. `unilang_build` discovers every `*.commands.yaml`, `*.commands.yml` and `*.commands.json` file recursively
+3. Merges definitions and generates optimized static map — a command defined twice fails the build, naming both files
+4. Automatically excludes `tests/`, `test_data/`, `examples/`, `target/` and hidden directories
 
 **Configuration**:
 ```bash
-# Set discovery paths (colon-separated)
+# Set discovery roots, relative to the crate (separated like PATH, colons on Unix)
 export UNILANG_YAML_DISCOVERY_PATHS="./src/commands:./plugins"
 ```
 
-**Code location**: `build.rs:63-148`
+**Code location**: `module/unilang_build/src/discovery.rs`
 
 **When to use**: ✅ Large projects with modular command organization
 
@@ -385,29 +385,45 @@ registry.register(dynamic_command); // Slower but flexible
 
 ```rust
 // ❌ BEFORE: Runtime registration (slow)
-fn main() {
+fn main()
+{
   let mut registry = CommandRegistry::new();
 
   let cmd = CommandDefinition::former()
-    .name(".search")
-    .description("Search command")
-    .output_schema(Kind::String)
+    .name( ".search" )
+    .description( "Search command" )
+    .output_schema( Kind::String )
     .end();
 
-  let routine = Box::new(|cmd, ctx| { /* ... */ });
-  registry.register_with_routine(&cmd, routine)?;
+  let routine = Box::new( | cmd, ctx | { /* ... */ } );
+  registry.register_with_routine( &cmd, routine )?;
 }
 
 // ✅ AFTER: YAML + Build-time Static (50x faster)
 // 1. Create unilang.commands.yaml:
 //    - name: ".search"
 //      description: "Search command"
+//      version: "1.0.0"
+//      output_schema:
+//        kind: String
 //      arguments: []
 //
-// 2. Use static registry in main.rs:
-fn main() {
-  let registry = StaticCommandRegistry::from_commands(&STATIC_COMMANDS);
-  // Commands are already registered at compile-time, zero dependencies!
+// 2. Generate the registry from build.rs, with unilang_build = "0.1" under [build-dependencies]:
+//    fn main()
+//    {
+//      unilang_build::generate_static_registry().unwrap();
+//    }
+//
+// 3. Include it in main.rs and bind each command's routine:
+include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) );
+
+fn main() -> Result< (), unilang::Error >
+{
+  let mut registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
+  // The map is built at compile-time from the manifest; routines are still bound in Rust
+  let search = registry.command( ".search" ).expect( "declared in unilang.commands.yaml" );
+  registry.register_typed( search, | cmd, ctx | { /* ... */ } )?;
+  Ok( () )
 }
 ```
 
@@ -425,7 +441,7 @@ By default, ONLY Approach #2 (Multi-YAML Build-Time Static) is available. To use
 
 ```toml
 [dependencies]
-unilang = { version = "0.28", default-features = false, features = [
+unilang = { version = "0.60", default-features = false, features = [
   "enabled",
   "approach_yaml_single_build"  # Enable Approach #1
 ]}
@@ -435,7 +451,7 @@ unilang = { version = "0.28", default-features = false, features = [
 
 ```toml
 [dependencies]
-unilang = { version = "0.28", default-features = false, features = [
+unilang = { version = "0.60", default-features = false, features = [
   "enabled",
   "approach_yaml_runtime"  # Enable Approach #3
 ]}
@@ -445,7 +461,7 @@ unilang = { version = "0.28", default-features = false, features = [
 
 ```toml
 [dependencies]
-unilang = { version = "0.28", default-features = false, features = [
+unilang = { version = "0.60", default-features = false, features = [
   "enabled"  # Approach #7 is always available as core API
 ]}
 ```
@@ -454,7 +470,7 @@ unilang = { version = "0.28", default-features = false, features = [
 
 ```toml
 [dependencies]
-unilang = { version = "0.28", default-features = false, features = [
+unilang = { version = "0.60", default-features = false, features = [
   "enabled",
   "approach_yaml_multi_build",   # Multi-YAML (build-time)
   "approach_yaml_runtime",        # YAML (runtime)
@@ -466,7 +482,7 @@ unilang = { version = "0.28", default-features = false, features = [
 
 ```toml
 [dependencies]
-unilang = { version = "0.28", features = ["full"] }
+unilang = { version = "0.60", features = ["full"] }
 ```
 
 ### Feature Flag Reference
@@ -512,7 +528,7 @@ We chose to enable ONLY Approach #2 by default for several reasons:
 2. **Performance**: Zero-overhead (<100ns lookups) for production
 3. **Best Practice**: Modular command organization is the industry standard
 4. **Team Collaboration**: Separate files = fewer merge conflicts
-5. **Auto-Discovery**: Drop YAML files anywhere, they're automatically found
+5. **Auto-Discovery**: Drop `*.commands.yaml` files anywhere in the crate; the `build.rs` calling `unilang_build` finds them
 6. **Force Conscious Choice**: Alternative approaches require explicit opt-in
 
 If you need something different, we make it easy - just enable the feature! But we believe 95% of users are best served by this default.
@@ -600,7 +616,7 @@ kind = "String"
 optional = false
 ```
 
-**Implementation effort**: 2-3 days (reuse existing build.rs infrastructure)
+**Implementation effort**: 2-3 days (reuse `unilang_build`'s manifest reading and code generation)
 
 ---
 
@@ -798,10 +814,10 @@ Based on goal: **"Make YAML + build-time static the obvious default choice"**
 
 ### Core Implementation
 
-- **Build script**: `build.rs` - Static registry generation from YAML
+- **Generator**: `module/unilang_build/` - Static registry generation from manifests, called from a crate's `build.rs` (unilang's own `build/main.rs` uses it for the registry its examples and tests include)
 - **YAML manifest**: `unilang.commands.yaml` - default command definitions
 - **Loader module**: `src/loader.rs` - runtime YAML/JSON loading
-- **Registry**: `src/registry.rs` - CommandRegistry, StaticCommandRegistry
+- **Registry**: `src/registry/dynamic.rs` - CommandRegistry; `src/registry/static_reg.rs` - StaticCommandRegistry
 - **Static data**: `src/static_data/` - Static registry-compatible types
 - **Generated code**: `$OUT_DIR/static_commands.rs` - compile-time optimized map
 
@@ -861,8 +877,8 @@ Static commands are fast (<100ns), dynamic commands are flexible. Zero additiona
 ## References
 
 - Cargo build scripts: https://doc.rust-lang.org/cargo/reference/build-scripts.html
-- Command registry implementation: `src/registry.rs`
+- Command registry implementation: `src/registry/dynamic.rs`, `src/registry/static_reg.rs`
 - Static command optimization: See `architecture/004_implementation_details.md` for implementation details
 - Static data structures: `src/static_data/`
-- Build script implementation: `build.rs:1-409`
+- Generator implementation: `module/unilang_build/src/lib.rs`
 - YAML specification: https://yaml.org/spec/

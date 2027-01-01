@@ -48,14 +48,27 @@ Rule: Boolean, Integer, Float values must NOT be quoted in YAML.
 
 **Symptom:** `error: couldn't read .../static_commands.rs: No such file or directory`
 
-**Cause:** Wrong feature flag or missing YAML command file.
+**Cause:** Nothing generated the registry: the crate's `build.rs` doesn't call `unilang_build`. (With no `build.rs` at all, the error is "environment variable `OUT_DIR` not defined" instead — cargo sets `OUT_DIR` only for a package with a build script.)
 
-Ensure you have at least one `.yaml` file with commands, or enable a build-time approach:
+Add `unilang_build` as a build-dependency and call it from `build.rs`:
 
 ```toml
 [dependencies]
-unilang = "0.35"  # Default includes approach_yaml_multi_build
+unilang = "0.60"  # Default includes approach_yaml_multi_build
+
+[build-dependencies]
+unilang_build = "0.1"
 ```
+
+```rust,ignore
+// build.rs
+fn main()
+{
+  unilang_build::generate_static_registry().unwrap();
+}
+```
+
+A missing YAML file isn't the cause: finding no manifest, `unilang_build` generates an empty registry. If the generated file then fails to compile on `unilang::phf`, unilang's `static_registry` feature is off — keep the default features, or enable `static_registry`.
 
 ---
 

@@ -50,7 +50,7 @@ Based on benchmarking and NFR requirements (invariant/002_non_functional_require
 ```toml
 [dependencies]
 # Default configuration - optimal for most use cases
-unilang = "0.28"  # Includes approach_yaml_multi_build + simd + enhanced_repl
+unilang = "0.60"  # Includes approach_yaml_multi_build + simd + enhanced_repl
 ```
 
 **Why:**
@@ -65,7 +65,7 @@ SIMD is enabled by default. To disable for minimal builds:
 
 ```toml
 [dependencies]
-unilang = { version = "0.28", default-features = false, features = ["enabled", "approach_yaml_multi_build"] }
+unilang = { version = "0.60", default-features = false, features = ["enabled", "approach_yaml_multi_build"] }
 ```
 
 **3. Choose Registration Strategy by Use Case**
@@ -73,7 +73,7 @@ unilang = { version = "0.28", default-features = false, features = ["enabled", "
 **For Production CLIs:** Use static registration (50x faster)
 ```toml
 [dependencies]
-unilang = { version = "0.28", default-features = false, features = ["enabled", "approach_yaml_multi_build"] }
+unilang = { version = "0.60", default-features = false, features = ["enabled", "approach_yaml_multi_build"] }
 ```
 
 **For REPL/Plugins:** Runtime registration is appropriate
@@ -102,7 +102,7 @@ let mut registry = CommandRegistry::new();
 
 ```toml
 [dependencies]
-unilang = { version = "0.28", features = ["enhanced_repl"] }
+unilang = { version = "0.60", features = ["enhanced_repl"] }
 ```
 
 **Benefits:**
@@ -117,7 +117,7 @@ unilang = { version = "0.28", features = ["enhanced_repl"] }
 
 ```toml
 [dependencies]
-unilang = { version = "0.28", default-features = false, features = [
+unilang = { version = "0.60", default-features = false, features = [
   "enabled",                      # Core functionality (required)
   "approach_rust_dsl_const"       # Rust DSL only, no YAML parser
 ]}

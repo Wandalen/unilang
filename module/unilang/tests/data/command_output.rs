@@ -21,7 +21,7 @@
 //! - `vec_*` fails: the `Vec< T >` impl's kind, JSON rendering, or string escaping regressed.
 
 use std::path::PathBuf;
-use unilang::data::{ CommandOutput, Kind, OutputSchema };
+use unilang::data::{ CommandOutput, Kind, OutputConformance, OutputSchema };
 
 /// Asserts `value`'s schema is the bare `kind`, its output is `text` in format `"text"`,
 /// and the output conforms to the schema.

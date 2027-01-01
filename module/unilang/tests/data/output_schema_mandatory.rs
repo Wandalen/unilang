@@ -13,17 +13,19 @@
 //! `output_schema` is the one piece of a definition a machine consumer (web API, MCP,
 //! another program) can't guess. It used to be `Option`, so most commands silently had
 //! none. It is now mandatory on every authoring path; compile-time paths are covered by
-//! `tests/compile_fail/t60_*`/`t61_*` and the build script by
+//! `tests/compile_fail/t60_*`/`t61_*` and the build-time generator, `unilang_build`, by
 //! `tests/build/output_schema_build_time.rs`. This file covers the paths only checkable
 //! at runtime.
 //!
 //! ## Failure Interpretation
 //!
-//! - `missing_or_null_schema_*` fails: `serde_impl.rs`'s `output_schema` rejection regressed
-//!   (an absent key defaulting again), or its message stopped naming the command.
+//! - `missing_or_null_schema_*` fails: `CommandManifest`'s `output_schema` rejection
+//!   (`unilang_types`, `src/command_manifest.rs`) regressed (an absent key defaulting
+//!   again), or its message stopped naming the command.
 //! - `bare_kind_*` fails: a `#[ serde( default ) ]` on the `DescribedOutput`/`DescribedField`
-//!   YAML forms was removed, making optional YAML keys required, or `fields:` stopped
-//!   becoming the `Record` its `Object` stands for.
+//!   YAML forms (`unilang_types`, `src/output_schema.rs` and `src/kind.rs`) was removed,
+//!   making optional YAML keys required, or `fields:` stopped becoming the `Record` its
+//!   `Object` stands for.
 //! - `malformed_schema_*` fails: `validate_output_schema()` isn't called on that registration
 //!   path, or `Kind::output_kind_error()` / `Kind::structure_error()` changed its rule.
 //! - `framework_made_commands_*` fails: `.help` or a generated `.x.help` lost its schema.

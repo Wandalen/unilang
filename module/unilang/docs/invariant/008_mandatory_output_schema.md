@@ -16,13 +16,13 @@ Two strengths of guarantee sit behind that statement:
 - **Declared**, on every path: the schema exists (FR-SCHEMA-1) and its `kind` is one a result can honestly have (FR-SCHEMA-5).
 - **Correct by construction**, on the typed paths: when a `CommandOutput` type produces the output — a `#[command]` function, or a routine registered with `register_typed` — the schema is derived from that same type, or compared with it at registration, so declaration and output can't disagree (FR-SCHEMA-6, FR-REG-14).
 
-Untyped routines (`register_with_routine`, `command_with_routine`) return `OutputData`, which carries no schema. The interpreter compares their output with their declaration in debug and test builds (FR-SCHEMA-7); in release builds a host can call `OutputSchema::check_output()` itself.
+Untyped routines (`register_with_routine`, `command_with_routine`) return `OutputData`, which carries no schema. The interpreter compares their output with their declaration in debug and test builds (FR-SCHEMA-7); in release builds a host can call `check_output()` (the `OutputConformance` trait, in unilang's prelude) itself.
 
 ### Enforcement Mechanism
 
 The type carries most of the weight. Because the field isn't an `Option`, every construction path has to supply a value, and each path turns that into an error at its earliest point — compile time for Rust code, build time for build-time YAML/JSON, load time for runtime YAML/JSON. FR-SCHEMA-1's table lists the mechanism per path. Commands the framework itself creates (the global `.help`, `.command.help` companions, the `aggregate_cli_*` demo commands) declare `Kind::String`, which is truthful for their plain-text output.
 
-The build script parses each `output_schema` into the runtime's own `OutputSchema` by compiling `src/data/kind.rs` and `src/data/output_schema.rs` into itself (`#[path]` modules: shared source, not shared linkage, the same pattern [006_build_runtime_separation.md](006_build_runtime_separation.md) describes). So a build-time schema, its defaults, and every `kind` in it mean exactly what they would mean at runtime, and a kind the runtime couldn't parse fails the build rather than becoming `String`. The well-formedness rule, `Kind::output_kind_error()`, lives in the same file, so registration and the build script can't drift apart on it.
+The build parses each `output_schema` into the runtime's own `OutputSchema`: `unilang_build` reads manifests with `unilang_types`, the crate that defines `Kind` and `OutputSchema` for the runtime too (see [006_build_runtime_separation.md](006_build_runtime_separation.md)). So a build-time schema, its defaults, and every `kind` in it mean exactly what they would mean at runtime, and a kind the runtime couldn't parse fails the build rather than becoming `String`. The well-formedness rule, `Kind::output_kind_error()`, lives in the same crate, and registration and the build both apply it through `output_schema_problem()`, so they can't drift apart on it.
 
 ### Violation Consequences
 
@@ -39,7 +39,7 @@ If any path could produce a command without a schema, every consumer of `output_
 
 | File | Relationship |
 |------|--------------|
-| [006_build_runtime_separation.md](006_build_runtime_separation.md) | Shared-source pattern the build script uses to compile `src/data/kind.rs` and `src/data/output_schema.rs` |
+| [006_build_runtime_separation.md](006_build_runtime_separation.md) | The `unilang_types` crate the build and the runtime share, `Kind` and `OutputSchema` included |
 | [007_kind_description_language.md](007_kind_description_language.md) | The `Kind` grammar every `output_schema` `kind` is written in |
 | [009_universal_help_parameter.md](009_universal_help_parameter.md) | Help responses aren't routine output, so no output schema describes them |
 
@@ -55,12 +55,12 @@ If any path could produce a command without a schema, every consumer of `output_
 |------|--------------|
 | `src/data/command_definition/` | Non-`Option` field, accessor, builder typestate, serde rejection |
 | `src/static_data/mod.rs` | Non-`Option` `StaticCommandDefinition::output_schema` and its constructor parameter |
-| `src/data/kind.rs` | `Kind::output_kind_error()`, the well-formedness rule shared with the build script |
-| `src/data/output_schema.rs` | `OutputSchema` and its serde defaults, compiled into the build script unchanged |
+| `module/unilang_types/src/kind.rs` | `Kind::output_kind_error()`, the well-formedness rule shared with the build |
+| `module/unilang_types/src/output_schema.rs` | `OutputSchema` and its serde defaults, the same at build time and at run time |
+| `module/unilang_types/src/command_manifest.rs`, `module/unilang_types/src/definition_rules.rs` | Rejection of a missing or unparseable schema when a manifest is read, and of a malformed one (`output_schema_problem()`) by the build and registration alike |
 | `src/data/command_output.rs` | `CommandOutput`/`OutputValue`: the typed paths' single source of schema and output |
-| `src/data/output_conformance.rs` | `check_output()`, the conformance check for untyped routines |
-| `build/validation.rs` | `parse_output_schema()`: build-time rejection of a missing, unparseable, or malformed schema |
-| `build/codegen.rs` | Exact `StaticKind` generation for composite output kinds |
+| `src/data/output_conformance.rs` | `OutputConformance::check_output()`, the conformance check for untyped routines |
+| `module/unilang_build/src/codegen.rs` | Exact `StaticKind` generation for composite output kinds (`Kind::static_expr()`) |
 
 ### Tests
 

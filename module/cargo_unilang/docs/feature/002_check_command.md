@@ -7,7 +7,7 @@
 - **In Scope:** .check command behavior, anti-pattern categories (custom build.rs, duplicate deps, deprecated API), exit codes
 - **Out of Scope:** .new command, auto-fix behavior (prohibited by invariant), IDE integration
 
-`cargo_unilang` must provide a `.check [path::<dir>]` command that detects common anti-patterns in existing `unilang` projects — custom `build.rs` that duplicates unilang's build logic, duplicate dependencies already provided transitively by `unilang`, and deprecated API usage — reporting each issue with location and suggested fix, and exiting with code `1` when any issues are found.
+`cargo_unilang` must provide a `.check [path::<dir>]` command that detects common anti-patterns in existing `unilang` projects — a `build.rs` that reads manifests or generates the registry itself instead of calling `unilang_build` (one that calls it is the intended setup), duplicate dependencies already provided transitively by `unilang`, and deprecated API usage — reporting each issue with location and suggested fix, and exiting with code `1` when any issues are found.
 
 ### Cross-References
 

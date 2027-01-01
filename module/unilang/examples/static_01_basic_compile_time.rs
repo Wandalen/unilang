@@ -3,24 +3,35 @@
 //! **This is the RECOMMENDED pattern for production applications.**
 //!
 //! This example demonstrates the proper way to use compile-time command registration:
-//! Define commands in YAML, let the build system generate optimized static maps,
-//! and include the generated code. No manual PHF construction needed!
+//! Define commands in YAML, let your build script generate optimized static maps with
+//! `unilang_build`, and include the generated code. No manual PHF construction needed!
 //!
 //! ## What You'll Learn
 //!
 //! - How to define commands in YAML format
-//! - How the build system automatically generates static registries
+//! - How `unilang_build` generates static registries from a build script
 //! - How to use `StaticCommandRegistry` for zero-overhead lookups
 //! - Why this approach is 50x faster than runtime registration
 //!
 //! ## Prerequisites
 //!
-//! This example requires the `approach_yaml_single_build` or `approach_yaml_multi_build` feature.
-//! The default configuration already enables multi-YAML build-time loading.
+//! This example requires the `static_registry` feature, which `approach_yaml_single_build` and
+//! `approach_yaml_multi_build` enable. The default configuration already enables multi-YAML
+//! build-time loading.
+//!
+//! In a crate of your own, add the generator as a build-dependency too:
+//!
+//! ```toml
+//! [dependencies]
+//! unilang = "0.60"
+//!
+//! [build-dependencies]
+//! unilang_build = "0.1"
+//! ```
 //!
 //! ## Step 1: Create Command Definition YAML
 //!
-//! Create `static_01_commands.yaml` in your project root:
+//! Create `unilang.commands.yaml` in your project root (any `*.commands.yaml` name works):
 //!
 //! ```yaml
 //! - name: ".greet"
@@ -29,6 +40,8 @@
 //!   hint: "Greeting command"
 //!   status: "stable"
 //!   version: "1.0.0"
+//!   output_schema:
+//!     kind: String
 //!   arguments:
 //!     - name: "name"
 //!       kind: "String"
@@ -39,15 +52,24 @@
 //!         default: "World"
 //! ```
 //!
-//! ## Step 2: Build System Handles the Rest
+//! ## Step 2: Generate the Registry in `build.rs`
 //!
-//! With `approach_yaml_single_build` or `approach_yaml_multi_build` enabled,
-//! the build system automatically:
-//! 1. Discovers your YAML files
-//! 2. Generates optimized static command maps using Perfect Hash Functions
-//! 3. Creates `static_commands.rs` in `OUT_DIR`
+//! ```rust,ignore
+//! // build.rs
+//! fn main()
+//! {
+//!   unilang_build::generate_static_registry().unwrap();
+//! }
+//! ```
 //!
-//! No build.rs configuration needed for multi-YAML (default)!
+//! During `cargo build`, `unilang_build`:
+//! 1. Discovers your manifests
+//! 2. Reads and checks them, by the rules unilang's runtime applies
+//! 3. Generates optimized static command maps using Perfect Hash Functions
+//! 4. Creates `static_commands.rs` in your crate's `OUT_DIR`
+//!
+//! This example only prints the pattern. The readme's Minimal Example is the complete program,
+//! which `tests/build/downstream_static_registry.rs` builds and runs in a crate of its own.
 //!
 //! ## Performance Characteristics
 //!
@@ -89,7 +111,7 @@ fn main()
   println!( "  fn main() -> Result<(), unilang::Error> {{" );
   println!( "    // Create static registry (zero overhead)" );
   println!( "    let registry = StaticCommandRegistry::from_commands(&STATIC_COMMANDS);" );
-  println!( "    let pipeline = Pipeline::new(registry);" );
+  println!( "    let pipeline = Pipeline::from_static(registry)?;" );
   println!();
   println!( "    // Execute command (O(1) lookup, ~80ns)" );
   println!( "    let result = pipeline.process_command_simple(\".greet name::Alice\");" );
@@ -125,15 +147,21 @@ fn main()
   println!();
   println!( "  1. Add to Cargo.toml:" );
   println!( "     [dependencies]" );
-  println!( "     unilang = \"0.28\"  # Multi-YAML enabled by default" );
+  println!( "     unilang = \"0.60\"" );
+  println!( "     [build-dependencies]" );
+  println!( "     unilang_build = \"0.1\"" );
   println!();
   println!( "  2. Create `unilang.commands.yaml` with your commands" );
   println!();
-  println!( "  3. In main.rs:" );
+  println!( "  3. In build.rs:" );
+  println!( "     fn main() {{ unilang_build::generate_static_registry().unwrap(); }}" );
+  println!();
+  println!( "  4. In main.rs:" );
   println!( "     include!(concat!(env!(\"OUT_DIR\"), \"/static_commands.rs\"));" );
   println!( "     let registry = StaticCommandRegistry::from_commands(&STATIC_COMMANDS);" );
+  println!( "     let pipeline = Pipeline::from_static(registry)?;" );
   println!();
-  println!( "  4. Build and run - the system handles everything else!" );
+  println!( "  5. Build and run" );
   println!();
 
   // Next steps

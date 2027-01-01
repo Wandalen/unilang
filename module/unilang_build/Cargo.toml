@@ -1,0 +1,35 @@
+[package]
+name = "unilang_build"
+version = "0.1.0"
+edition = "2021"
+rust-version.workspace = true
+license = "MIT"
+readme = "readme.md"
+authors = [ "Kostiantyn Mysnyk <wandalen@obox.systems>" ]
+categories = [ "command-line-interface", "development-tools::build-utils" ]
+keywords = [ "unilang", "cli", "build", "codegen", "manifest" ]
+description = """
+Build-script code generator for unilang: reads a crate's command manifests and writes the compile-time static command registry that crate includes.
+"""
+documentation = "https://docs.rs/unilang_build"
+repository = "https://github.com/Wandalen/unilang/tree/master/module/unilang_build"
+homepage = "https://github.com/Wandalen/unilang/tree/master/module/unilang_build/readme.md"
+
+[features]
+default = [
+  "enabled",
+]
+# Master switch: without it the crate is empty.
+enabled = [ "dep:unilang_types", "dep:serde_yaml_ng", "dep:serde_json", "dep:walkdir" ]
+full = [
+  "enabled",
+]
+
+[dependencies]
+unilang_types = { workspace = true, features = [ "enabled" ], optional = true } # Reads manifests by the same rules as unilang's runtime loader
+serde_yaml_ng = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+walkdir = { workspace = true, optional = true } # Manifest discovery
+
+[dev-dependencies]
+tempfile = { workspace = true }

@@ -23,11 +23,11 @@
 //! - Test separation: ✅ `tests/` for correctness, `benchkit` for performance
 //!
 
-// BUG-130 task/unilang/bug/130_documented_static_registry_unusable_downstream.md — OUT_DIR belongs to unilang, so the include advised below fails in a consumer crate
 // NOTE: The generated static_commands.rs file is NOT included here.
-// It's meant for external users (examples, applications using unilang).
-// External users should include it in their own code:
-//   include!(concat!(env!("OUT_DIR"), "/static_commands.rs"));
+// A crate with command manifests generates its own, into its own OUT_DIR, by calling
+// `unilang_build::generate_static_registry()` from its build.rs, and includes it in its code:
+//   include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) );
+// unilang's own build script generates one only for unilang's examples and tests.
 
 mod metrics;
 mod traits;

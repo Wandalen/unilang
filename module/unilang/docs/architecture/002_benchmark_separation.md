@@ -63,4 +63,4 @@ All benchmark code moved from `unilang/benches/` to `unilang_benchmarks/benches/
 
 | File | Relationship |
 |------|--------------|
-| `build/codegen.rs` | PHF codegen whose performance benchmarks motivate separation |
+| `module/unilang_build/src/codegen.rs` | PHF codegen whose performance benchmarks motivate separation |

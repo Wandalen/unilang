@@ -26,8 +26,8 @@
 //!   const's name or shape — check `src/multi_yaml/aggregator/codegen.rs`.
 //! - `codegen_emits_record_output_schema_with_fields`, `codegen_emits_list_of_records_output_schema`
 //!   or `codegen_preserves_map_key_and_value_kind` fails: `Kind::static_expr()` in
-//!   `src/data/kind.rs` lost or reshaped a nested kind — a record's fields, a list's item, a
-//!   map's key or value.
+//!   `unilang_types` (`src/kind.rs`) lost or reshaped a nested kind — a record's fields, a
+//!   list's item, a map's key or value.
 
 use unilang::multi_yaml::{ MultiYamlAggregator, AggregationConfig, ModuleConfig, ConflictResolutionStrategy, NamespaceIsolation };
 use std::path::PathBuf;

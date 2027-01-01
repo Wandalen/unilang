@@ -29,10 +29,8 @@ Tests for serialization, validation, and consistency of core data structures.
 | `category_field_edge_cases.rs` | Edge cases in category field handling |
 | `category_field_unit.rs` | Category field unit-level behavior |
 | `config_extraction.rs` | Configuration value extraction from command definitions |
-| `kind_text_round_trip.rs` | `Kind` text form round-trips through `Display`, `FromStr` and serde |
 | `output_schema_field_codegen.rs` | `output_schema` code generation correctness |
 | `output_schema_field_conversion.rs` | `output_schema` static-to-dynamic conversion fidelity |
-| `output_schema_field_unit.rs` | `OutputSchema` and its record fields, unit-level behavior |
 | `output_schema_mandatory.rs` | Missing schemas rejected at load; malformed at registration |
 | `output_conformance.rs` | `check_output()` rules and the interpreter's debug-build hook |
 | `schema_fingerprint.rs` | `SchemaFingerprint` stability, shape agreement and source parity |

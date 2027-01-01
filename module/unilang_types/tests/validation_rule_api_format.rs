@@ -33,18 +33,18 @@
 #![ allow( clippy::uninlined_format_args ) ]
 #![ allow( clippy::doc_markdown ) ]
 
-use unilang::ValidationRule;
+use unilang_types::ValidationRule;
 
 /// Reproduces validation rule API bug where underscore format is rejected.
 ///
 /// ## Root Cause
 ///
-/// In `examples/07_yaml_json_loading.rs:203`, embedded YAML used:
+/// In unilang's `examples/07_yaml_json_loading.rs:203`, embedded YAML used:
 /// ```yaml
 /// validation_rules: ["min_length:1"]
 /// ```
 ///
-/// When parsed, `ValidationRule::from_str("min_length:1")` in `src/argument/types.rs`
+/// When parsed, `ValidationRule::from_str("min_length:1")` (then in unilang's `src/argument/types.rs`)
 /// checks keyword against:
 /// ```rust,ignore
 /// "minlength" => { /* parse */ }

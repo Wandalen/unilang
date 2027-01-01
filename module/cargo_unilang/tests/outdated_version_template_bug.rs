@@ -41,6 +41,10 @@
 //!
 //! Commit: [TBD], PR: [TBD]
 //!
+//! Superseded by BUG-133's fix, after 0.46 went stale the same way: the pin is now
+//! `unilang::VERSION`, the version this tool is built against, and `tests/scaffold_builds.rs`
+//! builds and runs the generated project.
+//!
 //! # Prevention
 //!
 //! 1. **Integration testing**: Add tests that verify generated projects compile
@@ -68,11 +72,10 @@
 
 use assert_fs::prelude::*;
 
-/// Verify generated Cargo.toml specifies a version that exists on crates.io
+/// Verify generated Cargo.toml pins the unilang this tool is built against
 ///
-/// This test ensures `cargo_unilang .new` creates projects that can actually
-/// compile. It checks that the unilang version in the generated Cargo.toml
-/// matches a published version (currently 0.46.x).
+/// The pin is `unilang::VERSION`, so it follows every release instead of going
+/// stale; whether the pinned project compiles is `tests/scaffold_builds.rs`'s check.
 #[cfg_attr(test, test)]
 fn generated_cargo_toml_uses_current_unilang_version()
 {
@@ -94,12 +97,13 @@ fn generated_cargo_toml_uses_current_unilang_version()
 
   let cargo_toml_content = std::fs::read_to_string( cargo_toml_path.path() ).unwrap();
 
-  // Verify unilang version is 0.46 (current published version)
+  // Verify unilang version is the one this tool is built against
   // NOT 0.33 (nonexistent version that causes build failures)
   assert!(
-    cargo_toml_content.contains( "unilang = \"0.46\"" ),
-    "Generated Cargo.toml should specify unilang version 0.46 (current published version), \
+    cargo_toml_content.contains( &format!( "unilang = \"{}\"", unilang::VERSION ) ),
+    "Generated Cargo.toml should pin unilang {}, the version this tool is built against, \
      but contains: {}",
+    unilang::VERSION,
     cargo_toml_content
       .lines()
       .find( |line| line.contains( "unilang" ) && !line.trim().starts_with( '#' ) )

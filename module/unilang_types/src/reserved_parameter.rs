@@ -2,9 +2,8 @@
 //!
 //! Every command accepts `help` without declaring it: `help::1` shows the command's help
 //! page instead of running it. So no command may declare an argument, or an alias, by that
-//! name (FR-HELP-14). This file is compiled into the build script unchanged (`build/main.rs`),
-//! so the build, registration, and `StaticArgumentDefinition`'s constructors reserve the same
-//! name; it may use only `std`.
+//! name (FR-HELP-14). `unilang_build`, registration, and `StaticArgumentDefinition`'s
+//! constructors all use this file, so they reserve the same name.
 
 /// The parameter every command accepts without declaring it: `help::1` shows the command's
 /// help page instead of running it, and `?` is shorthand for it (FR-HELP-13).
@@ -19,7 +18,7 @@ pub const HELP_PARAMETER : &str = "help";
 /// # Examples
 ///
 /// ```rust
-/// use unilang::data::is_reserved_parameter;
+/// use unilang_types::is_reserved_parameter;
 ///
 /// assert!( is_reserved_parameter( "help" ) );
 /// assert!( !is_reserved_parameter( "helper" ) );
@@ -50,8 +49,18 @@ pub const fn is_reserved_parameter( name : &str ) -> bool
 ///
 /// The text continues "Command '<full name>' ", which each caller supplies, so registration
 /// and the build report the problem in the same words.
+///
+/// # Examples
+///
+/// ```rust
+/// use unilang_types::reserved_parameter_problem;
+///
+/// assert!( reserved_parameter_problem( "helper", [ "h" ] ).is_none() );
+/// let problem = reserved_parameter_problem( "query", [ "help" ] ).unwrap();
+/// assert!( problem.starts_with( "declares argument 'query' with the alias 'help'" ) );
+/// ```
 #[ must_use ]
-pub( crate ) fn reserved_parameter_problem< 'a >( argument : &str, aliases : impl IntoIterator< Item = &'a str > ) -> Option< String >
+pub fn reserved_parameter_problem< 'a >( argument : &str, aliases : impl IntoIterator< Item = &'a str > ) -> Option< String >
 {
   let declared = if is_reserved_parameter( argument )
   {

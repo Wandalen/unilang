@@ -186,7 +186,7 @@ These are enabled automatically by approach features and should not be used dire
 
 | File | Relationship |
 |------|--------------|
-| `build/codegen.rs` | PHF codegen enabling NFR-PERF-1 |
+| `module/unilang_build/src/codegen.rs` | PHF codegen enabling NFR-PERF-1 |
 | `src/simd_tokenizer.rs` | SIMD tokenizer for NFR-PERF-2 |
 | `src/interner.rs` | String interning for NFR-PERF-3 |
 

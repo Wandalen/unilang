@@ -1,18 +1,31 @@
 //! Output conformance (FR-SCHEMA-7): does a routine's actual output match its declared schema?
 //!
 //! A mandatory schema can still be wrong when an untyped routine returns `OutputData` that
-//! says something else. `OutputSchema::check_output()` compares the two; the interpreter runs
-//! it on every successful output in builds with `debug_assertions`. `output_json()` reads a
-//! conforming output as the JSON value its kind describes.
+//! says something else. `OutputConformance::check_output()` compares the two; the interpreter
+//! runs it on every successful output in builds with `debug_assertions`. `output_json()` reads
+//! a conforming output as the JSON value its kind describes.
+//!
+//! `OutputSchema` is defined in `unilang_types`, which knows nothing of `OutputData`, so these
+//! are methods of a trait, `OutputConformance`, in unilang's prelude.
 
-use super::kind::Kind;
+use unilang_types::{ Kind, OutputSchema };
 #[ cfg( feature = "json_parser" ) ]
-use super::kind::FieldDefinition;
-use super::output_schema::OutputSchema;
+use unilang_types::FieldDefinition;
 use super::namespace::OutputData;
 use base64::Engine as _;
 
-  impl OutputSchema
+  /// Keeps `OutputConformance` implemented only here, so methods can be added to it.
+  mod sealed
+  {
+    pub trait Sealed {}
+    impl Sealed for unilang_types::OutputSchema {}
+  }
+
+  /// `schema.check_output( &output )` and `schema.output_json( &output )`: does a routine's
+  /// output match its declared `OutputSchema`, and what JSON value does it stand for?
+  ///
+  /// Implemented for `OutputSchema` only, and sealed.
+  pub trait OutputConformance : sealed::Sealed
   {
     /// Checks `output` against this schema (FR-SCHEMA-7).
     ///
@@ -40,16 +53,13 @@ use base64::Engine as _;
     /// # Examples
     ///
     /// ```rust
-    /// use unilang::data::{ Kind, OutputData, OutputSchema };
+    /// use unilang::data::{ Kind, OutputConformance, OutputData, OutputSchema };
     ///
     /// let schema = OutputSchema::new( Kind::Integer );
     /// assert!( schema.check_output( &OutputData::new( "42", "text" ) ).is_ok() );
     /// assert!( schema.check_output( &OutputData::new( "forty-two", "text" ) ).is_err() );
     /// ```
-    pub fn check_output( &self, output : &OutputData ) -> Result< (), String >
-    {
-      self.withheld_if_sensitive( check_content( &self.kind, output ) )
-    }
+    fn check_output( &self, output : &OutputData ) -> Result< (), String >;
 
     /// `output` as the JSON value its kind describes (feature `json_parser`) — what a JSON
     /// projection returns, such as an MCP tool's `structuredContent` or an HTTP body. It's
@@ -67,16 +77,27 @@ use base64::Engine as _;
     /// # Examples
     ///
     /// ```rust
-    /// use unilang::data::{ Kind, OutputData, OutputSchema };
+    /// use unilang::data::{ Kind, OutputConformance, OutputData, OutputSchema };
     ///
     /// let schema = OutputSchema::new( Kind::Integer );
     /// assert_eq!( schema.output_json( &OutputData::new( "42\n", "text" ) ).unwrap(), serde_json::json!( 42 ) );
     /// assert!( schema.output_json( &OutputData::new( "forty-two", "text" ) ).is_err() );
     /// ```
     #[ cfg( feature = "json_parser" ) ]
-    pub fn output_json( &self, output : &OutputData ) -> Result< serde_json::Value, String >
+    fn output_json( &self, output : &OutputData ) -> Result< serde_json::Value, String >;
+  }
+
+  impl OutputConformance for OutputSchema
+  {
+    fn check_output( &self, output : &OutputData ) -> Result< (), String >
     {
-      self.withheld_if_sensitive( check_content( &self.kind, output ).and_then( | () |
+      withheld_if_sensitive( self, check_content( &self.kind, output ) )
+    }
+
+    #[ cfg( feature = "json_parser" ) ]
+    fn output_json( &self, output : &OutputData ) -> Result< serde_json::Value, String >
+    {
+      withheld_if_sensitive( self, check_content( &self.kind, output ).and_then( | () |
       {
         if output.format == "json"
         {
@@ -85,23 +106,23 @@ use base64::Engine as _;
         text_json( &self.kind, &output.content, &output.format )
       }))
     }
+  }
 
-    /// A mismatch as this schema may report it: whole, or for a `sensitive` schema naming only
-    /// the kind, since the detail quotes the content.
-    fn withheld_if_sensitive< T >( &self, outcome : Result< T, String > ) -> Result< T, String >
+  /// A mismatch as `schema` may report it: whole, or for a `sensitive` schema naming only the
+  /// kind, since the detail quotes the content.
+  fn withheld_if_sensitive< T >( schema : &OutputSchema, outcome : Result< T, String > ) -> Result< T, String >
+  {
+    outcome.map_err( | mismatch |
     {
-      outcome.map_err( | mismatch |
+      if schema.sensitive
       {
-        if self.sensitive
-        {
-          format!( "the content doesn't match kind '{}' (details withheld: the output is sensitive)", self.kind )
-        }
-        else
-        {
-          mismatch
-        }
-      })
-    }
+        format!( "the content doesn't match kind '{}' (details withheld: the output is sensitive)", schema.kind )
+      }
+      else
+      {
+        mismatch
+      }
+    })
   }
 
   /// `output` checked against `kind`: `check_output`'s rules, with the mismatch in full.

@@ -7,8 +7,8 @@
 
 use core::fmt::Write;
 use std::path::PathBuf;
-use super::kind::Kind;
-use super::output_schema::OutputSchema;
+use unilang_types::Kind;
+use unilang_types::OutputSchema;
 use super::namespace::OutputData;
 
   ///
@@ -44,6 +44,12 @@ use super::namespace::OutputData;
   /// assert_eq!( < Vec< String > as CommandOutput >::output_schema().kind.to_string(), "List(String)" );
   /// assert_eq!( list.into_output().content, r#"["a","b"]"# );
   /// ```
+  #[ diagnostic::on_unimplemented
+  (
+    message = "`{Self}` isn't a command output: it doesn't implement `CommandOutput`",
+    label = "doesn't declare an output schema",
+    note = "a routine returns text (`String`, `&'static str`), an integer, `f64`, `bool`, `PathBuf`, a `Vec` of output values, or a struct deriving `unilang_meta::CommandOutput`"
+  ) ]
   pub trait CommandOutput
   {
     /// The schema every value of this type conforms to.
@@ -60,6 +66,12 @@ use super::namespace::OutputData;
   /// `#[derive( unilang_meta::CommandOutput )]` for records. A record's kind is a
   /// `Kind::Record` naming every field, so records nested in records, or in lists of
   /// records, are described all the way down.
+  #[ diagnostic::on_unimplemented
+  (
+    message = "`{Self}` can't be part of a command's output: it doesn't implement `OutputValue`",
+    label = "not an output value",
+    note = "a record field or list item is text (`String`, `&'static str`), an integer, `f64`, `bool`, `PathBuf`, an `Option` or `Vec` of output values, or a struct deriving `unilang_meta::CommandOutput`"
+  ) ]
   pub trait OutputValue
   {
     /// The kind this value is described as.

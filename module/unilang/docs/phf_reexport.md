@@ -6,7 +6,7 @@ When using the `static_registry` feature, unilang generates code using Perfect H
 
 ```toml
 [dependencies]
-unilang = { version = "0.46", features = ["static_registry"] }
+unilang = { version = "0.60", features = ["static_registry"] }
 # No phf dependency needed — it's re-exported by unilang
 ```
 
@@ -32,7 +32,7 @@ phf = "0.11"  # Remove this
 
 **After:**
 ```toml
-unilang = { version = "0.46", features = ["static_registry"] }
+unilang = { version = "0.60", features = ["static_registry"] }
 # No phf needed
 ```
 

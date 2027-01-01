@@ -83,6 +83,8 @@ The envelope is the error's `{ "code", "message", "details" }`. `with_status` gi
 
 ## Features
 
-| Feature | Gives | Minimum Rust |
-|---------|-------|--------------|
-| `enabled` (default) | everything above; axum and tokio | 1.85, set by tokio |
+| Feature | Gives |
+|---------|-------|
+| `enabled` (default) | everything above; axum and tokio |
+
+It needs Rust 1.88 or newer: the workspace's `rust-version`, which unilang's own dependencies set.

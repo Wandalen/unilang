@@ -2,7 +2,7 @@
 name = "unilang"
 version = "0.60.0"
 edition = "2021"
-rust-version = "1.70"
+rust-version.workspace = true
 authors = [
   "Kostiantyn Mysnyk <wandalen@obox.systems>",
 ]
@@ -66,7 +66,7 @@ approach_hybrid = [ "static_registry" ]                                         
 # - PHF types (phf::Map, phf::phf_map, etc.) are re-exported via unilang::phf
 # - No need to add phf as a direct dependency
 # See readme.md "PHF Re-export" section for usage examples.
-static_registry = [ "dep:phf", "dep:phf_codegen" ]  # Static command registry infrastructure
+static_registry = [ "dep:phf", "dep:phf_codegen", "dep:unilang_build" ]  # Static command registry infrastructure; unilang_build generates the registry its own examples and tests include
 phf_error_hint = []                          # Documentation feature for PHF compile error hint (no dependencies)
 yaml_parser = [ "dep:serde_yaml_ng" ]        # YAML parsing support (build-time + runtime)
 json_parser = [ "dep:serde_json" ]           # JSON parsing support (build-time + runtime)
@@ -136,6 +136,7 @@ enabled = [
   "dep:unilang_parser", "unilang_parser/enabled",
   "dep:log", "dep:indexmap", "dep:lru", "dep:cli_fmt",
   "dep:unilang_help", "dep:base64",
+  "dep:unilang_types",
 ]
 advanced_cli_tests = [ ]
 
@@ -183,6 +184,7 @@ mod_interface = { workspace = true, features = [ "enabled" ], optional = true }
 former = { workspace = true, features = [ "enabled", "derive_former" ], optional = true }
 unilang_parser = { workspace = true, optional = true } # SIMD features controlled by main unilang features
 unilang_help = { workspace = true, features = [ "enabled" ], optional = true } # Renderer-agnostic help model + plain/cli_fmt renderers ( cli_fmt backend is mandatory, folded into "enabled" )
+unilang_types = { workspace = true, features = [ "enabled" ], optional = true } # Description types ( Kind, OutputSchema, ErrorSchema, ... ) shared with the build-time generator
 
 ## external
 log = { workspace = true, optional = true }
@@ -240,26 +242,17 @@ name = "assess_quality_cli"
 path = "examples/assess_quality_cli.rs"
 
 [build-dependencies]
-# Core (always available):
-serde_yaml_ng = { workspace = true }  # Always available for build.rs (only used when static_registry enabled)
-serde = { workspace = true, features = ["derive"] }  # build.rs compiles src/data/kind.rs and output_schema.rs, which derive serde
-
-# Build-time format parsers (optional, gated by infrastructure features):
-serde_json = { workspace = true, optional = true }     # Enabled by json_parser
-
-# Static registry codegen (optional):
-phf_codegen = { workspace = true, optional = true }   # Enabled by static_registry
-
-# Multi-file discovery (optional):
-walkdir = { workspace = true, optional = true }        # Enabled by multi_file
+unilang_build = { workspace = true, features = [ "enabled" ], optional = true }  # Enabled by static_registry: generates the registry from unilang.commands.yaml
 
 [dev-dependencies]
+unilang_build = { workspace = true, features = [ "enabled" ] }  # Build/runtime parity tests run the generator on the runtime's fixtures
 assert_cmd = { workspace = true }
 predicates = { workspace = true }
 assert_fs = { workspace = true }
 tempfile = { workspace = true }
 walkdir = { workspace = true }  # For build-time test verification
 trybuild = { workspace = true }  # For compile_fail tests (M2)
+serde_json = { workspace = true }  # Reads cargo metadata, whatever features the tests build with (BUG-138)
 
 
 [package.metadata.cargo-udeps.ignore]

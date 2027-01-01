@@ -132,7 +132,7 @@ fn setup_test_registries() -> Result< ( StaticCommandRegistry, CommandRegistry )
   // For this demo, we register commands dynamically to avoid exposing implementation details
   let mut static_registry = StaticCommandRegistry::new();
   let test_cmd: CommandDefinition = (&TEST_COMMAND_0000).into();
-  static_registry.register( test_cmd );
+  static_registry.register( test_cmd )?;
 
   println!( "  ✅ Dynamic registry: {} commands", dynamic_registry.commands().len() );
   println!( "  ✅ Static registry: {} commands", static_registry.commands().len() );

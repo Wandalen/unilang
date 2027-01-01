@@ -1,9 +1,9 @@
-//! Check for custom build.rs that duplicates unilang functionality
+//! Check for a build.rs generating the command registry itself instead of with unilang_build
 
 use super::CheckResult;
 use std::{ fs, path::Path };
 
-/// Check if project has custom build.rs with unilang keywords
+/// Check if project has custom build.rs with unilang keywords that doesn't call unilang_build
 pub fn check_build_rs( project_path : &Path ) -> CheckResult
 {
   let build_rs_path = project_path.join( "build.rs" );
@@ -21,6 +21,13 @@ pub fn check_build_rs( project_path : &Path ) -> CheckResult
     Err( _ ) => return CheckResult::passed(), // Cannot read, skip check
   };
 
+  // A build.rs calling unilang_build is how a crate gets its registry, whatever manifest it names;
+  // only one reading manifests or generating the map itself duplicates that work
+  if content.contains( "unilang_build" )
+  {
+    return CheckResult::passed();
+  }
+
   // Check for unilang-related keywords
   let has_yaml_parsing = content.contains( "serde_yaml_ng" )
     || content.contains( "yaml" )
@@ -37,9 +44,9 @@ pub fn check_build_rs( project_path : &Path ) -> CheckResult
     CheckResult::failed(
       "Custom build.rs found",
       format!( "./build.rs ({} lines)", line_count ),
-      "Duplicates unilang's built-in build system",
-      "Delete build.rs - unilang provides this automatically",
-      "https://docs.rs/unilang/latest/unilang/#anti-patterns"
+      "Duplicates unilang_build's registry generation",
+      "Replace its body with unilang_build::generate_static_registry().unwrap(), with unilang_build in [build-dependencies]",
+      "https://docs.rs/unilang_build"
     )
   }
   else

@@ -2,9 +2,8 @@
 //! on, and its open annotations — what a CLI, an MCP server or an HTTP projection needs to
 //! know about a command without knowing anything about its domain.
 //!
-//! The build script compiles this file too (`#[path]` module in `build/main.rs`), so a
-//! manifest's `effect`, `surfaces` and `annotations` are checked by exactly these rules. Keep
-//! its dependencies to `std` and `serde`.
+//! The runtime and `unilang_build` both use this crate, so a manifest's `effect`, `surfaces`
+//! and `annotations` are checked by exactly these rules.
 
   /// The command-line surface.
   pub const SURFACE_CLI : &str = "cli";

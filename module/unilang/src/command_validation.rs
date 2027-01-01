@@ -17,6 +17,11 @@
 //! - No argument or alias may be named `help`, which every command already accepts
 //!   (`reserved_parameter_problem`)
 //!
+//! Each rule and its message is defined once in `unilang_types` (`storage_problem`,
+//! `argument_kind_problem`, `output_schema_problem`, `enum_default_problem`,
+//! `reserved_parameter_problem`), where `unilang_build` applies the same ones to manifests:
+//! a manifest the build compiles is one registration accepts, rejected in the same words.
+//!
 //! # Examples
 //!
 //! ```rust
@@ -128,29 +133,11 @@ pub fn validate_namespace( namespace : &str ) -> Result< (), Error >
 /// ```
 pub fn validate_parameter_storage_types( cmd : &CommandDefinition ) -> Result< (), Error >
 {
-  use crate::data::Kind;
-
   for arg in cmd.arguments()
   {
-    if arg.attributes.multiple
+    if let Some( problem ) = unilang_types::storage_problem( cmd.name().as_str(), &arg.name, &arg.kind, arg.attributes.multiple )
     {
-      match &arg.kind
-      {
-        Kind::List( _, _ ) => {
-          // Correct - multiple:true with List storage
-        }
-        _ => {
-          return Err( Error::Registration( format!(
-            "Parameter '{}' in command '{}' has multiple:true but storage type is {:?}. \
-            Parameters accepting multiple values must use Kind::List storage to prevent data loss. \
-            \n\nWithout List storage, multiple values silently overwrite each other instead of accumulating. \
-            \n\nChange to: Kind::List( Box::new( Kind::String ), None ) or similar List variant.",
-            arg.name,
-            cmd.name().as_str(),
-            arg.kind
-          )));
-        }
-      }
+      return Err( Error::Registration( problem ) );
     }
   }
   Ok(())
@@ -193,7 +180,7 @@ pub fn validate_reserved_parameters( cmd : &CommandDefinition ) -> Result< (), E
   for arg in cmd.arguments()
   {
     let aliases = arg.aliases.iter().map( String::as_str );
-    if let Some( problem ) = crate::data::reserved_parameter::reserved_parameter_problem( &arg.name, aliases )
+    if let Some( problem ) = unilang_types::reserved_parameter_problem( &arg.name, aliases )
     {
       return Err( Error::Registration( format!( "Command '{}' {problem}", cmd.full_name() ) ) );
     }
@@ -226,15 +213,12 @@ pub fn validate_reserved_parameters( cmd : &CommandDefinition ) -> Result< (), E
 /// ```
 pub fn validate_argument_kinds( cmd : &CommandDefinition ) -> Result< (), Error >
 {
+  let full_name = cmd.full_name();
   for arg in cmd.arguments()
   {
-    if let Some( problem ) = arg.kind.structure_error()
+    if let Some( problem ) = unilang_types::argument_kind_problem( &full_name, &arg.name, &arg.kind )
     {
-      return Err( Error::Registration( format!(
-        "Command '{}' argument '{}' has a malformed kind: {problem}",
-        cmd.full_name(),
-        arg.name,
-      )));
+      return Err( Error::Registration( problem ) );
     }
   }
   Ok( () )
@@ -272,13 +256,9 @@ pub fn validate_argument_kinds( cmd : &CommandDefinition ) -> Result< (), Error 
 /// ```
 pub fn validate_output_schema( cmd : &CommandDefinition ) -> Result< (), Error >
 {
-  match cmd.output_schema().kind.output_kind_error()
+  match unilang_types::output_schema_problem( &cmd.full_name(), &cmd.output_schema().kind )
   {
-    Some( problem ) => Err( Error::Registration( format!(
-      "Command '{}' has a malformed output_schema: {}",
-      cmd.full_name(),
-      problem
-    ))),
+    Some( problem ) => Err( Error::Registration( problem ) ),
     None => Ok( () ),
   }
 }
@@ -359,22 +339,9 @@ pub fn validate_help_conventions( cmd : &CommandDefinition ) -> Result< Vec< Str
   let mut warnings = Vec::new();
   for arg in cmd.arguments()
   {
-    if let Kind::Enum( choices ) = &arg.kind
+    if let Some( problem ) = unilang_types::enum_default_problem( &cmd.full_name(), &arg.name, &arg.kind, &arg.attributes )
     {
-      if let Some( default ) = &arg.attributes.default
-      {
-        if !choices.iter().any( | c | c == default )
-        {
-          return Err( Error::Registration( format!(
-            "Parameter '{}' in command '{}' declares default '{}' which is not among its enum choices {:?}. \
-            The default could never pass coercion. Add it to the choices or change the default.",
-            arg.name,
-            cmd.full_name(),
-            default,
-            choices
-          )));
-        }
-      }
+      return Err( Error::Registration( problem ) );
     }
 
     if arg.kind == Kind::String && looks_like_choice_list( &arg.description )
@@ -441,7 +408,7 @@ pub fn validate_command_for_registration( cmd : &CommandDefinition ) -> Result< 
   validate_reserved_parameters( cmd )?;
   validate_argument_kinds( cmd )?;
   validate_output_schema( cmd )?;
-  crate::data::command_semantics::check_exposure
+  unilang_types::check_exposure
   (
     cmd.surfaces().iter().map( String::as_str ),
     cmd.annotations().keys().map( String::as_str ),

@@ -1,18 +1,23 @@
-//! Tests for build.rs validation of command definitions.
+//! Tests for the build's validation of command definitions.
 //!
 //! ## Test Matrix
 //!
 //! | Test | Input | Expected | Status |
 //! |------|-------|----------|--------|
-//! | `test_build_validates_command_name` | YAML with "`invalid_no_dot`" | Build fails | TBD |
-//! | `test_build_validates_version` | YAML with empty version | Build fails | TBD |
-//! | `test_build_validates_empty_name` | YAML with empty name | Build fails | TBD |
-//! | `test_valid_yaml_builds` | Valid YAML | Build succeeds | TBD |
+//! | `test_ft9_in3_build_time_dot_prefix_rejected` | `invalid/missing_dot_prefix.yaml` | Build fails naming the name | Pass |
+//! | `test_fixture_empty_version_rejected` | `invalid/empty_version.yaml` | Build fails | Pass |
+//! | `test_fixture_empty_name_rejected` | `invalid/empty_name.yaml` | Build fails | Pass |
+//! | `test_fixture_valid_yaml_accepted` | `valid/complete_command.yaml` | Registry generated | Pass |
+//! | `test_fixture_with_aliases_accepted` | `valid/with_aliases.yaml` | Aliases generated | Pass |
+//! | `test_error_includes_file_path` | `invalid/missing_dot_prefix.yaml` | Message names the file | Pass |
 //!
 //! ## Design Rationale
 //!
-//! These tests verify that build.rs validates all command definitions at compile
-//! time using the shared `validation_core` module. This ensures:
+//! These tests verify that the build validates all command definitions at compile
+//! time using the shared `validation_core` rules, which the manifest reader
+//! (`unilang_types::CommandManifest`) applies on both paths. They run the real build —
+//! `unilang_build`, through `codegen_harness.rs` — on the fixtures in
+//! `tests/test_data/build_time/`. This ensures:
 //!
 //! 1. Invalid YAML causes `cargo build` to fail with clear error messages
 //! 2. The From<StaticCommandDefinition> conversion cannot panic at runtime
@@ -36,7 +41,8 @@
 //!
 //! ## Fix Applied
 //!
-//! Added validation calls in build.rs using shared `validation_core` module.
+//! The build reads every entry through `unilang_types::CommandManifest`, which applies the
+//! shared `validation_core` rules, and fails on the first entry they reject.
 //!
 //! ## Prevention
 //!
@@ -46,115 +52,70 @@
 //!
 //! Build scripts can silently generate bad code if validation is skipped.
 //!
-//! Note: These are integration-level tests that verify the validation logic
-//! is correctly integrated into build.rs. The unit tests for `validation_core`
-//! are in `validation_core_test.rs`.
+//! The unit tests for `validation_core` are in `tests/validation/core.rs`.
 
-use unilang::validation_core::{
-  validate_command_name_core,
-  validate_version_core,
-  validate_command_definition_core,
-};
+use super::codegen_harness::{ build_failure, fixture, generated_source };
+use unilang::validation_core::validate_command_name_core;
 
 // ============================================================================
-// Test that validation_core functions work correctly with test fixture data
+// The build on the fixtures
 // ============================================================================
 
 /// FT-9: Build-time validation rejects YAML with invalid command names.
 /// IN-3: validation_core shared logic produces identical results in both contexts.
-///
-/// Verify that the validation functions correctly reject the invalid fixture.
-/// This simulates what build.rs should do when processing `invalid_missing_dot.yaml`
 // test_kind: ft_spec(FT-9)  [feature/01_command_registry], in_spec(IN-3)  [invariant/05_command_naming]
 #[test]
 fn test_ft9_in3_build_time_dot_prefix_rejected()
 {
-  // This mirrors the data from tests/test_data/build_time/invalid/missing_dot_prefix.yaml
-  let result = validate_command_name_core( "invalid_no_dot" );
+  let message = build_failure( "invalid/missing_dot_prefix.yaml" );
   assert!(
-    result.is_err(),
-    "Command name 'invalid_no_dot' should be rejected by validation"
-  );
-
-  let err = result.unwrap_err();
-  assert!(
-    err.contains( "dot prefix" ),
-    "Error message should mention dot prefix requirement: {err}"
+    message.contains( "dot prefix" ) && message.contains( "'invalid_no_dot'" ),
+    "Error message should name the command and the dot prefix requirement: {message}"
   );
 }
 
-/// Verify that the validation functions correctly reject empty version.
-/// This simulates what build.rs should do when processing `invalid_empty_version.yaml`
+/// The build rejects a command whose version is empty.
 #[test]
 fn test_fixture_empty_version_rejected()
 {
-  // This mirrors the data from tests/test_data/build_time/invalid/empty_version.yaml
-  let result = validate_version_core( "" );
+  let message = build_failure( "invalid/empty_version.yaml" );
   assert!(
-    result.is_err(),
-    "Empty version should be rejected by validation"
-  );
-
-  let err = result.unwrap_err();
-  assert!(
-    err.contains( "cannot be empty" ),
-    "Error message should mention empty version: {err}"
+    message.contains( "'.test.empty_version'" ) && message.contains( "cannot be empty" ),
+    "Error message should name the command and the empty version: {message}"
   );
 }
 
-/// Verify that the validation functions correctly reject empty name.
-/// This simulates what build.rs should do when processing `invalid_empty_name.yaml`
+/// The build rejects an empty command name, even where a namespace could prefix it.
 #[test]
 fn test_fixture_empty_name_rejected()
 {
-  // This mirrors the data from tests/test_data/build_time/invalid/empty_name.yaml
-  let result = validate_command_name_core( "" );
+  let message = build_failure( "invalid/empty_name.yaml" );
   assert!(
-    result.is_err(),
-    "Empty command name should be rejected by validation"
-  );
-
-  let err = result.unwrap_err();
-  assert!(
-    err.contains( "cannot be empty" ),
-    "Error message should mention empty name: {err}"
+    message.contains( "Command name cannot be empty" ),
+    "Error message should mention the empty name: {message}"
   );
 }
 
-/// Verify that valid command definition passes all validation.
-/// This simulates what build.rs should do when processing valid YAML.
+/// A command with every field set is generated.
 #[test]
 fn test_fixture_valid_yaml_accepted()
 {
-  // This mirrors the data from tests/test_data/build_time/valid/complete_command.yaml
-  let result = validate_command_definition_core(
-    ".test.complete",
-    "",
-    "2.0.0",
-    "valid/complete_command.yaml"
-  );
+  let source = generated_source( "valid/complete_command.yaml" );
   assert!(
-    result.is_ok(),
-    "Valid command should pass validation: {result:?}"
+    source.contains( "\".test.complete\" => &CMD_0" ),
+    "The command should be in the registry:\n{source}"
   );
 }
 
-/// Verify that valid command with aliases passes validation.
-/// This simulates what build.rs should do when processing `with_aliases.yaml`.
+/// A command's aliases are generated.
 #[test]
 fn test_fixture_with_aliases_accepted()
 {
-  // This mirrors the data from tests/test_data/build_time/valid/with_aliases.yaml
-  let result = validate_command_definition_core(
-    ".test.aliased",
-    "",
-    "1.0.0",
-    "valid/with_aliases.yaml"
-  );
-  assert!(
-    result.is_ok(),
-    "Valid command with aliases should pass validation: {result:?}"
-  );
+  let source = generated_source( "valid/with_aliases.yaml" );
+  for alias in [ "\"ta\"", "\"aliased\"", "\"alias_test\"" ]
+  {
+    assert!( source.contains( alias ), "The command's alias {alias} should be generated:\n{source}" );
+  }
 }
 
 // ============================================================================
@@ -165,18 +126,11 @@ fn test_fixture_with_aliases_accepted()
 #[test]
 fn test_error_includes_file_path()
 {
-  let result = validate_command_definition_core(
-    "invalid",
-    "",
-    "1.0.0",
-    "commands/invalid.yaml"
-  );
-  assert!( result.is_err(), "Expected validation error for non-dot-prefixed name \"invalid\"" );
-
-  let err = result.unwrap_err();
+  let relative = "invalid/missing_dot_prefix.yaml";
+  let message = build_failure( relative );
   assert!(
-    err.contains( "commands/invalid.yaml" ),
-    "Error should include file path for actionability: {err}"
+    message.starts_with( &format!( "In file '{}'", fixture( relative ).display() ) ),
+    "Error should name the manifest for actionability: {message}"
   );
 }
 
@@ -205,31 +159,6 @@ fn test_error_includes_fix_guidance()
   assert!(
     err.contains( ".chat" ) || err.contains( "e.g." ),
     "Error should include example of correct format: {err}"
-  );
-}
-
-// ============================================================================
-// Tests that will verify build.rs integration (require build.rs changes)
-// ============================================================================
-
-/// Test that build.rs uses the validation functions.
-/// Currently this is a placeholder - the actual verification requires
-/// checking build.rs code or running cargo build with invalid YAML.
-#[test]
-fn test_build_rs_integration_note()
-{
-  // H37: build.rs does NOT use validate_namespace or validate_command functions
-  //
-  // To fully test this, we would need to:
-  // 1. Set UNILANG_STATIC_COMMANDS_PATH to invalid fixture
-  // 2. Run cargo build
-  // 3. Verify it fails with proper error message
-  //
-  // This is done in the implementation phase - for now we verify the
-  // validation functions are available and work correctly.
-  assert!(
-    validate_command_name_core( ".valid" ).is_ok(),
-    "Validation functions should be available for build.rs to use"
   );
 }
 

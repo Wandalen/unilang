@@ -2,9 +2,9 @@
 
 use std::marker::PhantomData;
 use super::super::argument_types::ArgumentDefinition;
-use super::super::output_schema::OutputSchema;
-use super::super::error_schema::ErrorSchema;
-use super::super::command_semantics::Effect;
+use unilang_types::OutputSchema;
+use unilang_types::ErrorSchema;
+use unilang_types::Effect;
 use std::collections::BTreeMap;
 
 // Type-state markers for compile-time enforcement

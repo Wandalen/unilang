@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 use serde_json::{ json, Map, Value };
-use unilang::data::{ CommandDefinition, ErrorCode, ErrorData, SURFACE_MCP };
+use unilang::data::{ CommandDefinition, ErrorCode, ErrorData, OutputConformance, SURFACE_MCP };
 use unilang::interpreter::ExecutionContext;
 use unilang::pipeline::{ CommandResult, Pipeline };
 use unilang::registry::CommandRegistry;

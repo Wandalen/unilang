@@ -63,6 +63,11 @@ pub fn aggregate_cli_simple() -> Result< crate::CommandRegistry, crate::Error >
 }
 
 /// More complex aggregate_cli simulation
+///
+/// # Errors
+///
+/// `Error::Registration` when its dynamic module, `tests/test_data/utils.yaml` relative to the
+/// working directory, can't be loaded — as outside unilang's own package directory.
 pub fn aggregate_cli_complex() -> Result< crate::CommandRegistry, crate::Error >
 {
   CliBuilder::new()
@@ -149,7 +154,7 @@ pub fn aggregate_cli_complex() -> Result< crate::CommandRegistry, crate::Error >
 /// ```toml
 /// [dependencies]
 /// # Default configuration - 50x faster than runtime
-/// unilang = "0.28"  # Enables approach_yaml_multi_build by default
+/// unilang = "0.60"  # Enables approach_yaml_multi_build by default
 /// ```
 ///
 /// Then in your code:

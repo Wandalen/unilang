@@ -16,12 +16,12 @@
 //!
 //! ## Failure Interpretation
 //!
-//! - A builder test fails: `src/data/output_schema.rs` or `FieldDefinition` in
-//!   `src/data/kind.rs` changed its builder API.
+//! - A builder test fails: `src/output_schema.rs` or `FieldDefinition` in
+//!   `src/kind.rs` changed its builder API.
 //! - A `fields:` test fails: `Kind::with_record_fields` / `Kind::split_record_fields` in
-//!   `src/data/kind.rs`, or the `DescribedOutput`/`DescribedField` serde forms, regressed.
+//!   `src/kind.rs`, or the `DescribedOutput`/`DescribedField` serde forms, regressed.
 
-use unilang::data::{ FieldDefinition, Kind, OutputSchema };
+use unilang_types::{ FieldDefinition, Kind, OutputSchema };
 
 #[ test ]
 fn new_schema_has_no_description_and_isnt_sensitive()
@@ -100,7 +100,6 @@ fn schema_and_field_derive_clone_eq_debug()
 
 /// `kind: List(Object)` plus `fields:` reads as a list of records, and a field's own
 /// `fields:` describes the record it holds — descriptions kept at every level.
-#[ cfg( feature = "yaml_parser" ) ]
 #[ test ]
 fn fields_form_reads_nested_records_with_their_descriptions()
 {
@@ -135,7 +134,6 @@ fields:
 }
 
 /// Writing lifts each level's one record back into `fields:`, so the YAML round-trips.
-#[ cfg( feature = "yaml_parser" ) ]
 #[ test ]
 fn fields_form_round_trips_through_yaml()
 {
@@ -154,7 +152,6 @@ fn fields_form_round_trips_through_yaml()
 }
 
 /// `fields:` needs exactly one `Object` to stand for the record it describes.
-#[ cfg( feature = "yaml_parser" ) ]
 #[ test ]
 fn fields_form_needs_exactly_one_object()
 {
@@ -169,7 +166,6 @@ fn fields_form_needs_exactly_one_object()
 
 /// A kind holding two records can't lift both into one `fields:`; it stays inline, which
 /// keeps the shape — the round trip is exact except for the inline fields' descriptions.
-#[ cfg( feature = "yaml_parser" ) ]
 #[ test ]
 fn two_records_at_one_level_stay_inline()
 {

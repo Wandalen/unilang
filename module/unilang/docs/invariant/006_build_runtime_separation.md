@@ -2,27 +2,26 @@
 
 ### Scope
 
-- **Purpose:** Guarantee that all YAML/JSON command definition processing occurs at compile time only
-- **Responsibility:** Documents the build-time/runtime separation boundary, the source files the build script shares with the runtime, and violation consequences
-- **In Scope:** Compile-time-only parsing invariant, OUT_DIR codegen boundary, shared-source `#[path]` modules
-- **Out of Scope:** PHF implementation details (see architecture/004), specific build pipeline steps (see build/ source)
+- **Purpose:** Guarantee that statically registered commands are read and checked at build time only, and that the build-time generator never reaches the runtime binary
+- **Responsibility:** Documents the build-time/runtime boundary, the crate the build shares with the runtime, which features link a parser into the binary, and violation consequences
+- **In Scope:** Compile-time-only reading of static commands, the OUT_DIR codegen boundary, the `unilang_types` reader both paths share, parser crates in the runtime dependency tree
+- **Out of Scope:** PHF implementation details (see architecture/004), the generator's own steps (see `unilang_build`)
 
 ### Invariant Statement
 
-For all command definitions loaded via build-time approaches (YAML/JSON single/multi build): all parsing, validation, and code generation occurs during `cargo build` via `build/main.rs`. No YAML or JSON parsing crate is linked into the runtime binary. The runtime binary accesses only the generated static data in `OUT_DIR`.
+For every command a crate compiles into a static registry from a manifest: the manifest is read, checked and turned into Rust source during `cargo build`, by `unilang_build` in the build script of the crate declaring the command. At run time the command is found by a perfect-hash lookup in the generated `STATIC_COMMANDS`: no manifest is read and nothing is parsed. `unilang_build`, and the YAML and JSON parsers it reads manifests with, are build-dependencies — compiled into the build script, never linked into the binary.
 
-<!-- BUG-131 task/unilang/bug/131_build_pipeline_docs_cite_nonexistent_code.md — every approach_*_build feature links a runtime parser, so the default build breaks this statement -->
-<!-- BUG-130 task/unilang/bug/130_documented_static_registry_unusable_downstream.md — the generated file lives in unilang's OUT_DIR, which a consumer crate can't include -->
+A parser crate reaches the binary only through a feature that parses at run time: `yaml_parser` (`serde_yaml_ng`) and `json_parser` (`serde_json`), which load manifests at run time and which every `approach_*_build` feature enables too, the default included; and `simd` (`simd-json`, used for JSON argument values). With `default-features = false` and `features = [ "enabled", "static_registry" ]`, no YAML or JSON parser is linked.
 
 ### Enforcement Mechanism
 
-The build script (`build/main.rs`) orchestrates: discovery (`build/discovery.rs`) finds YAML/JSON files, parsing uses `serde_yaml_ng`/`serde_json` (build-only deps), validation runs in `build/validation.rs`, and codegen (`build/codegen.rs`) writes Rust source to `OUT_DIR`. The generated file is `include!()`d by `src/static_data/` at compile time. Runtime code never imports `serde_yaml_ng` or `serde_json`.
+A crate declaring commands in manifests lists `unilang_build` under `[build-dependencies]` and calls `unilang_build::generate_static_registry()` from its `build.rs`. The generator finds the crate's manifests, reads every entry, checks it by the rules registration applies, and writes `static_commands.rs` to the crate's own `OUT_DIR`; anything it can't read or would reject is a `BuildError` naming the file, which fails the build. The crate `include!`s that file and hands `STATIC_COMMANDS` to `StaticCommandRegistry::from_commands`. The generated source names only unilang's own items — `unilang::static_data`, and `phf` through unilang's re-export — so it compiles in any crate depending on unilang. unilang's own examples and tests include a registry the same way: `build/main.rs` calls `generate_static_registry_from( &[ "unilang.commands.yaml" ] )`, naming its manifest, because cargo hands every build script in a build the same environment and the discovery variables belong to the crate built on top of unilang.
 
-Where the build script must interpret a definition exactly as the runtime does, it compiles the runtime's own source file into itself as a `#[path]` module: shared source, not shared linkage, so nothing from the build pipeline is linked into the runtime. `src/data/kind.rs` and `src/data/output_schema.rs` are shared this way, so a build-time `output_schema` goes through the runtime's own grammar and defaults (see [008_mandatory_output_schema.md](008_mandatory_output_schema.md)). `src/data/reserved_parameter.rs` is too, so the build reserves the same parameter name registration does (see [009_universal_help_parameter.md](009_universal_help_parameter.md)). A shared file can reach only what the build script compiles in: `std`, `serde`, its fellow shared files, and `build/error.rs`, which stands in for the one `unilang::error::Error` variant `kind.rs` reports with.
+The build and the runtime read manifests with one implementation, not two. `unilang_types` holds the manifest reader (`CommandManifest`, `ArgumentManifest`), the kind and output-schema grammar, the name, namespace and version rules, and registration's definition rules (`storage_problem`, `reserved_parameter_problem`, `argument_kind_problem`, `output_schema_problem`, `enum_default_problem`). unilang links it at run time — `CommandDefinition` and `ArgumentDefinition` deserialize through it, and registration applies its rules — and `unilang_build` links it into the build script. So a manifest gets the same verdict and the same commands whichever path reads it: a build-time `output_schema` goes through the runtime's own grammar and defaults (see [008_mandatory_output_schema.md](008_mandatory_output_schema.md)), and the build reserves the same parameter name registration does (see [009_universal_help_parameter.md](009_universal_help_parameter.md)). The shared piece is a crate, not source compiled into the build script, so the boundary shows in the dependency graph: `unilang_types` depends on `serde` alone, and the parsers come with `unilang_build` on the build side and with `yaml_parser`/`json_parser` on the runtime side.
 
 ### Violation Consequences
 
-If YAML/JSON parsing crates leak into runtime: binary size increases (~500KB+ for serde_yaml_ng), startup latency increases, and the zero-overhead static registry guarantee (NFR-PERF-1) is compromised. Users who only need build-time command definitions would pay for unused runtime parsing capability.
+If the static lookup path read or parsed manifests, every run would pay for it, and the zero-overhead static registry guarantee (NFR-PERF-1) would be lost. If `unilang_build` or its parsers were linked into the binary, a crate using only build-time definitions would carry them (~500KB+ for serde_yaml_ng) for nothing. If the build and the runtime read manifests with separate implementations, one manifest could compile into one command and load as another, or pass one path and fail the other. The default features link `serde_yaml_ng` regardless, for run-time loading; a crate that never loads manifests at run time leaves it out with the configuration above.
 
 ### Architectures
 
@@ -41,22 +40,28 @@ If YAML/JSON parsing crates leak into runtime: binary size increases (~500KB+ fo
 | File | Relationship |
 |------|--------------|
 | [002_non_functional_requirements.md](002_non_functional_requirements.md) | NFR-PERF-1 zero-overhead guarantee depends on this separation |
-| [008_mandatory_output_schema.md](008_mandatory_output_schema.md) | Relies on the shared-source modules to parse build-time output schemas as the runtime does |
-| [009_universal_help_parameter.md](009_universal_help_parameter.md) | Relies on a shared-source module to reserve the same parameter name at build time as at registration |
+| [008_mandatory_output_schema.md](008_mandatory_output_schema.md) | Relies on the shared `unilang_types` reader to parse build-time output schemas as the runtime does |
+| [009_universal_help_parameter.md](009_universal_help_parameter.md) | Relies on the shared `unilang_types` rule to reserve the same parameter name at build time as at registration |
 
 ### Sources
 
 | File | Relationship |
 |------|--------------|
-| `build/main.rs` | Build-time orchestration; declares the shared-source modules |
-| `src/static_data/` | Runtime include!() of generated code |
-| `src/data/kind.rs`, `src/data/output_schema.rs`, `src/data/reserved_parameter.rs` | Runtime source compiled into the build script unchanged |
-| `build/error.rs` | Build-time stand-in for the `Error` variant `kind.rs` uses |
+| `module/unilang_build/src/lib.rs` | `generate_static_registry()` and `generate_static_registry_from()`, the build-script entry points |
+| `module/unilang_types/src/command_manifest.rs`, `module/unilang_types/src/argument_manifest.rs` | The manifest reader the build and the runtime share |
+| `module/unilang_types/src/definition_rules.rs`, `module/unilang_types/src/reserved_parameter.rs` | Registration's rules, which the build applies too |
+| `build/main.rs` | unilang's own build script: the registry its examples and tests include |
+| `src/static_data/` | The types the generated source is made of (`StaticCommandDefinition`, `StaticCommandMap`) |
+| `src/registry/static_reg.rs` | `StaticCommandRegistry`: run-time lookups in the generated map |
+| `Cargo.toml` | The features that link a parser: `yaml_parser`, `json_parser`, `simd` |
 
 ### Tests
 
 | File | Relationship |
 |------|--------------|
-| `tests/build/build_runtime_separation.rs` | IN-1..4: serde_yaml_ng/serde_json absent at runtime, static const access, validation identity |
-| `tests/build/output_schema_build_time.rs` | Runs the build script's own codegen, shared modules included, on output schema manifests |
-| `tests/build/help_parameter_build_time.rs` | Runs the same codegen on manifests declaring the reserved `help` parameter |
+| `tests/build/build_runtime_separation.rs` | IN-1..5: no parser in the runtime dependency tree, static data read as constants, the shared name rule at run time, the real generated registry |
+| `tests/build/build_runtime_parity.rs` | The build and the runtime give every manifest one verdict and one definition |
+| `tests/build/generated_source_round_trip.rs` | The compiled generated source equals the runtime loader's reading |
+| `tests/build/downstream_static_registry.rs` | The readme's static-registry example builds and runs in a separate crate |
+| `tests/build/output_schema_build_time.rs` | `unilang_build` rejects malformed output schemas as registration does |
+| `tests/build/help_parameter_build_time.rs` | `unilang_build` rejects a declared `help` parameter as registration does |

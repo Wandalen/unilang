@@ -20,12 +20,17 @@ Everything in this section is on `master` but not in the published `0.60.0` crat
 - Every command accepts a `help` parameter without declaring it (invariant 009, FR-HELP-13). `help::1` renders the command's help page instead of running it, `help::0` changes nothing, and any other value fails `Boolean` coercion. A standalone unquoted `?` is shorthand for it again, like `??`: `.cmd ?` and `.cmd a::1 ?` render help where 0.60.0 passed `?` to the command as a value. A quoted `"?"`, and a named `name::?`, stay values. `help::??` renders a detail page for `help` itself, and `hlep::1` suggests `help`.
 - `help` is reserved (FR-HELP-14). A parameter or alias named `help` fails registration with `Error::Registration`, fails the build in a YAML/JSON manifest, fails constant evaluation in `StaticArgumentDefinition::new()`/`with_aliases()`, and fails to compile as a `#[unilang_meta::command]` function parameter. Converting a `StaticCommandRegistry` drops such a command, like any other invalid definition.
 - `SemanticAnalyzer::with_help_detection()` and `Pipeline::with_help_detection()` are removed (FR-HELP-10): no application can turn help off.
+- A crate that includes a static registry generates it in a `build.rs` of its own, with the new `unilang_build` crate: `unilang_build::generate_static_registry()`, then `include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) )`. unilang's build script runs for unilang alone, so in 0.60.0 the registry it generated from `UNILANG_STATIC_COMMANDS_PATH` or `UNILANG_YAML_DISCOVERY_PATHS` landed in unilang's `OUT_DIR`, where no other crate could include it. It now compiles only unilang's own `unilang.commands.yaml`, for unilang's examples and tests, and reads neither variable (BUG-130).
+- `CliBuilder::build()` fails, naming the module and its path, when a dynamic module's file is missing, unreadable, or holds YAML the loader refuses; 0.60.0 printed a warning and built without the module. `CliBuilder::detect_conflicts_report()` and `MultiYamlAggregator::detect_conflicts()` return a `Result` for the same reason (BUG-127).
+- Every crate in the workspace declares `rust-version = "1.88"`, the oldest toolchain its dependencies build with; the 1.70 unilang declared stopped being buildable as those dependencies moved on (BUG-138).
+- `StaticCommandRegistry::register()` returns `Result< (), Error >`: it validates a command as `CommandRegistry::register()` does and refuses a name either tier already holds, where 0.60.0 registered a malformed command and let a duplicate replace the first. `register_with_routine()` runs the same validation and refuses a name that already has a dynamic definition or a routine, while still binding a routine to a static command (BUG-128).
+- `CommandRegistry` converts from a `StaticCommandRegistry` with `TryFrom` in place of `From`, and `Pipeline::from_static()` returns `Result< Pipeline, Error >`: a static command `CommandRegistry` refuses fails the conversion, named, where 0.60.0 logged a warning and served a pipeline without it (BUG-136). A declared `.help`, or an `.x.help` the registry generates for `.x`, still gives way to the registry's own unless a routine is bound to it.
 
 **New API:**
 - `OutputSchema` (2026-12-12, mandatory since 2026-12-31): `CommandDefinition::output_schema()` declares the shape of a command's successful result as a `Kind` — a scalar, a `Record`, a list of records, records nested at any depth — with a description and a `sensitive` flag. A record's fields are `FieldDefinition`s inside its `Kind::Record` (`StaticFieldDefinition` in static data); YAML/JSON may spell a record out under `fields:`. `From< Kind >` makes `.output_schema( Kind::String )` enough for text output.
-- `CommandOutput` / `OutputValue` and `#[derive( unilang_meta::CommandOutput )]` (FR-SCHEMA-6): a Rust type that knows its own schema and produces matching output — implemented for `String`, `&'static str`, the integer types, `f64`, `bool`, `PathBuf`, `Vec< T >`, and derived record structs.
+- `CommandOutput` / `OutputValue` and `#[derive( unilang_meta::CommandOutput )]` (FR-SCHEMA-6): a Rust type that knows its own schema and produces matching output — implemented for `String`, `&'static str`, the integer types, `f64`, `bool`, `PathBuf`, `Vec< T >`, and derived record structs. A type implementing neither fails to compile with an error saying so and listing the types that do.
 - `CommandRegistry::register_typed()` / `StaticCommandRegistry::register_typed()` (FR-REG-14): bind a routine returning a `CommandOutput` type. Registration fails when the type's schema differs from the command's declared one, which keeps a YAML or PHF definition and its Rust routine from drifting apart.
-- `OutputSchema::check_output()` (FR-SCHEMA-7) and `output_json()`, which reads a conforming output as the JSON value its kind describes; a sensitive schema's mismatch names the kind, never the content. `Kind::output_kind_error()` and `Kind::structure_error()` (FR-SCHEMA-5).
+- `OutputSchema::check_output()` (FR-SCHEMA-7) and `output_json()`, which reads a conforming output as the JSON value its kind describes; a sensitive schema's mismatch names the kind, never the content. `Kind::output_kind_error()` and `Kind::structure_error()` (FR-SCHEMA-5). `check_output()` and `output_json()` come with the `OutputConformance` trait, `Kind::check_value()` with `ValueConformance` and `ErrorSchema::check_error()` with `ErrorConformance`, all three in the prelude.
 - Declared semantics: `CommandDefinition::effect()` (`Effect::ReadOnly`/`Mutating`/`Destructive`), `surfaces()` with `is_exposed_on()` and the `SURFACE_*` names, and `annotations()`, on every authoring path. Registration refuses an invalid or repeated surface name and an invalid annotation key.
 - Declared errors: `ErrorSchema` / `ErrorDefinition` (`CommandDefinition::error_schema()`, `StaticErrorDefinition`), `ErrorData::with_details()`, and `ErrorData::to_json()`, the `{ code, message, details }` envelope adapters report.
 - Async routines (feature `async`, no runtime pulled in): `CommandRegistry::register_async()`, `Pipeline::process_command_async()`, `AsyncCommandRoutine` / `CommandFuture`. The sync entry points block on an async routine, so one registration serves both.
@@ -34,7 +39,9 @@ Everything in this section is on `master` but not in the published `0.60.0` crat
 - `SharedCommandRegistry` (copy-on-write snapshots for updating a registry while serving from it), `VersionRequirement` and `CommandRegistry::command_matching()`. `Pipeline::new()` takes `impl Into< Arc< CommandRegistry > >`, so a snapshot runs directly.
 - `SchemaFingerprint` (FR-REG-17): `Kind::fingerprint()`, `OutputSchema::fingerprint()`, `ErrorSchema::fingerprint()` and `CommandDefinition::schema_fingerprint()` give a schema a stable 64-bit identity — equal for one shape whatever its descriptions and field order, the same in every process and build — for deduplicating schemas and spotting an interface that changed without a version bump.
 - Companion crates on the same definitions: `unilang_schema` (JSON Schema for arguments, outputs and errors, read back without loss), `unilang_mcp` (an MCP server: tools, annotations, structured content, over stdio and Streamable HTTP) and `unilang_http` (a REST API on axum: routes, methods, statuses).
-- Opt-in default command (2026-08-23, FR-REG-10): `CommandRegistry::set_default_command()` / `CommandRegistryBuilder::default_command()` route an empty command path that carries arguments to a configured command. Registries that never opt in behave exactly as before.
+- `unilang_build`, the build-script generator: `generate_static_registry()` compiles a crate's manifests into the perfect-hash registry its code includes, and `generate_static_registry_from()` takes the manifests by name instead of discovering them. Each entry is read by the runtime loader's own reader and checked by registration's rules, so a manifest gets the same verdict compiled in or loaded at run time (BUG-122). A manifest it can't read, or a command registration would refuse, fails the build naming the file (BUG-125, BUG-129). Discovery reads only files named `unilang.commands.yaml` or `*.commands.yaml`, `.yml` or `.json`, outside `tests`, `test_data`, `examples`, `target` and hidden directories (BUG-126); a discovery root that doesn't exist is an error. `UNILANG_STATIC_COMMANDS_PATH` names a single manifest to read instead, and `UNILANG_YAML_DISCOVERY_PATHS` the discovery roots, separated like `PATH`, in place of the crate's directory. Cargo reruns it when a manifest or either variable changes (BUG-124).
+- `unilang_types`: the description types (`Kind`, `OutputSchema`, `ErrorSchema`, `ErrorCode` and the rest) and the manifest reader, shared by unilang and `unilang_build`. `unilang::data` re-exports the types, so their paths don't change.
+- `unilang::VERSION` and `unilang_build::VERSION`: each crate's version, as a dependency requirement pins it.
 - `CommandRegistry::unregister()` / `StaticCommandRegistry::unregister()` (FR-REG-11): remove a dynamic command along with its auto-generated `.help` companion. The compile-time static tier stays immutable.
 - `CommandRegistry::register_or_replace()` (FR-REG-12): explicit overwrite that returns the replaced definition. Validation runs before anything is removed, so an invalid replacement leaves the existing command intact.
 - `ExecutionContext::is_deadline_exceeded()` / `is_cancelled()`: signals a routine may check. Clones of a `CancellationToken` share one signal, so the per-command context a routine receives still observes a cancellation by the caller.
@@ -46,6 +53,7 @@ Everything in this section is on `master` but not in the published `0.60.0` crat
 - Static commands keep `short_desc`, `hidden_from_list`, `priority` and `group` through the build script, the aggregator and the static-to-dynamic conversion (BUG-143).
 - The aggregator's generated registry source compiles in a crate depending only on unilang (BUG-145), and keeps argument validation rules (BUG-146).
 - `CommandRegistryTrait`'s documentation no longer claims `Pipeline`, `SemanticAnalyzer` and `Interpreter` accept any registry (BUG-144).
+- A manifest loaded at run time may leave out an argument's `attributes`, or any one attribute, and its `hint`, `description` or `validation_rules`; each takes its default, as the build script always allowed, where 0.60.0 refused the manifest (BUG-122).
 
 **Migration:**
 - `match` on `ErrorCode` outside this crate needs a `_` arm
@@ -67,9 +75,14 @@ Everything in this section is on `master` but not in the published `0.60.0` crat
 - `.with_help_detection( false )` → remove the call, and quote a `"?"` or `"??"` meant as data
 - A positional `?` meant as data → `"?"`, or `'"?"'` from a shell
 - From a shell or a script, prefer `help::1` to `?`/`??`: shells expand both as glob patterns (FR-HELP-5)
-- `CliBuilder` dynamic modules log a YAML load error and skip the module, so a module file missing `output_schema` disappears with only a warning: check the warnings after upgrading
+- A `CliBuilder` dynamic module that can't load, a module file missing `output_schema` among them, fails `build()` where 0.60.0 skipped it with a warning: fix or drop the module, and handle the `Result` `detect_conflicts_report()` now returns
+- A crate including `static_commands.rs`: add `unilang_build` to `[build-dependencies]` and a `build.rs` whose `main` calls `unilang_build::generate_static_registry().unwrap()`. Discovery finds `unilang.commands.yaml` and `*.commands.yaml` under the crate; name any other manifest with `UNILANG_STATIC_COMMANDS_PATH`, or pass it to `generate_static_registry_from()`
+- Validation rules in a manifest are text: `- min: 1` → `- "min:1"`
+- Build with Rust 1.88 or newer
+- `Pipeline::from_static( registry )` → `Pipeline::from_static( registry )?`; `static_registry.into()` → `CommandRegistry::try_from( static_registry )?`
+- A `StaticCommandRegistry::register( … )` call handles the `Result`: `?`, or `.expect( … )` where the command is known to be valid
 
-### 2026-08-20 - Unified `??` Help System (v0.60.0)
+### 2026-08-22 - Unified `??` Help System (v0.60.0)
 
 **Breaking:** the parser-level `?` help operator is removed — `?` is now an ordinary value.
 A single semantic-level token `??` covers every help surface; position selects scope:
@@ -88,6 +101,8 @@ A single semantic-level token `??` covers every help surface; position selects s
 
 **Help-on-error:** a coercion failure of an empty or `?` value appends "Did you mean 'param::??' for parameter help?" (suppressed for sensitive parameters).
 
+**Default command** (FR-REG-10): `CommandRegistry::set_default_command()` / `CommandRegistryBuilder::default_command()` route an empty command path that carries arguments to a configured command. Registries that never opt in behave exactly as before.
+
 **Manual-testing fixes:**
 - `unilang_cli` prints the interpreter's returned `OutputData` (demo routines follow a single-printer contract) — the auto-generated `.command.help` routines previously produced no output from the binary; demo command stdout is unchanged
 - Global listing footers advertise `'<command> ??' or '<command>.help'` instead of the removed `'<command> help'` wording
@@ -99,7 +114,84 @@ A single semantic-level token `??` covers every help surface; position selects s
 - `GenericInstruction.help_requested` (parser field) is gone — detect help by `ErrorCode::HelpRequested`, or rely on the pipeline converting help to a successful result
 - Free function `process_single_command` now converts `HelpRequested` to a successful result, matching `Pipeline::process_command`
 
-### 2026-03-31 - Normalized String Getters + wTools Dep Upgrades (v0.49.0)
+### 2026-08-11 - Command List Through `cli_fmt` (v0.59.1)
+
+No 0.59.0 was published.
+
+- `HelpGenerator::list_commands_filtered()` lays out the command list with `cli_fmt`'s help template, a group per category, instead of formatting its own columns.
+- Dependency: `cli_fmt` ^0.13.
+
+### 2026-08-06 - Help Display Options on `HelpGenerator` (v0.58.2)
+
+- **New API:** `HelpGenerator::with_display_options( HelpDisplayOptions )`.
+- Dependencies: former ^2.52, mod_interface ^0.66, unilang_parser =0.39.2; higher minimums for url, regex, memchr, indexmap and walkdir.
+
+### 2026-07-16 - Validation and Name Fixes (v0.58.1)
+
+No 0.58.0 was published.
+
+**Fixes:**
+- An empty command path no longer skips named-argument validation.
+- A manifest entry may give its full dotted name without a namespace (`name: .git.commit` is namespace `.git`, name `.commit`), and a bare name given a namespace gains its leading dot (`name: commit` with `namespace: .git` is `.git.commit`).
+
+**Dependencies:** phf and phf_codegen ^0.14, error_tools ^0.41, mod_interface ^0.65, unilang_parser =0.39.1.
+
+### 2026-06-14 - Routine Failures Reported (v0.57.0)
+
+**Fixes:**
+- A command whose `routine_link` can't be resolved fails when called, with `ErrorCode::CommandNotImplemented`, instead of returning empty output as if it had run.
+- A routine that panics fails its call with `ErrorCode::InternalError` instead of unwinding through the interpreter.
+- A validation error for a `sensitive` argument shows `[REDACTED]` instead of the value.
+
+### 2026-06-14 - Placeholder Features Removed, Accessors Renamed (v0.56.0)
+
+**Breaking:**
+- 22 features that enabled no code are removed, with the optional dependencies only they pulled in (async-graphql, bincode, libloading, prost, ron, toml, utoipa): `approach_binary`, `approach_graphql`, `approach_inline_literals`, `approach_macro_declarative`, `approach_macro_proc`, `approach_openapi`, `approach_plugin`, `approach_protobuf`, `approach_ron_multi_build`, `approach_ron_runtime`, `approach_ron_single_build`, `approach_toml_multi_build`, `approach_toml_runtime`, `approach_toml_single_build`, `binary_serialization`, `const_parsing`, `graphql_support`, `openapi_support`, `plugin_system`, `protobuf_support`, `ron_parser`, `toml_parser`.
+- Renamed:
+  - `CommandRegistry::command_add_runtime()` → `register_with_routine()`
+  - `CommandRegistry::set_registry_mode()` → `set_mode()`
+  - `get_routine()` → `routine()` and `get_help_for_command()` → `help_for_command()`, on `CommandRegistry` and `StaticCommandRegistry`
+  - `DynamicCommandMap::get_readonly()` → `lookup()`
+  - `CliBuilder::get_mode()` → `aggregation_mode()`, `get_config()` → `config()`
+  - `HelpGenerator::auto_categorize_for_test()` → `auto_categorize()`, `format_category_name_for_test()` → `format_category_name()`
+
+**New API:** `CommandStatus::from_str_lossy()`.
+
+**Dependency:** unilang_parser =0.38.0.
+
+**Migration:** drop the removed features from `Cargo.toml`, and rename the calls listed above.
+
+### 2026-06-11 - YAML Through `serde_yaml_ng` (v0.55.0)
+
+**Breaking:** YAML is read with `serde_yaml_ng` instead of `serde_yaml`, which is no longer maintained, so `Error::Yaml` wraps a `serde_yaml_ng::Error`.
+
+### 2026-06-11 - Generated Registry Without `phf_map!` (v0.54.0)
+
+**Fixes:**
+- `.help` no longer lists itself (BUG-102).
+- The generated static registry is written as `phf_codegen` struct literals instead of the `phf::phf_map!` macro, so downstream crates no longer need `phf` as a direct dependency.
+
+**Dependencies:** requirements are caret (`^`) ranges instead of tilde (`~`); unilang_parser =0.37.0, error_tools ^0.40, mod_interface ^0.64, lru ^0.18.
+
+### 2026-04-19 - Dependency Updates (v0.53.0)
+
+- Dependencies: error_tools ~0.39, former ~2.45, mod_interface ~0.61, unilang_parser ~0.35, lru 0.17.
+- No API changes.
+
+### 2026-04-18 - Build Script Split (v0.52.0)
+
+- The build script is split into modules under `build/`.
+- Dependency: unilang_parser ~0.34.
+- No API changes.
+
+### 2026-03-31 - Dependency Updates (v0.51.0)
+
+- Dependencies: error_tools ~0.38, former ~2.43, mod_interface ~0.59, unilang_parser ~0.33, lru 0.16, simd-json 0.17; the requirements on url, regex, indexmap, memchr, walkdir, phf and phf_codegen accept any compatible release.
+- No API changes.
+
+### 2026-03-31 - Normalized String Getters + wTools Dep Upgrades (v0.50.0)
+
+No 0.49.0 was published; this entry was headed v0.49.0 until the changelog was checked against the published crates.
 
 **New API:** `VerifiedCommand::get_string_normalized()` and `require_string_normalized()`
 - Added `get_string_normalized< 'a >( &'a self, name : &str ) -> Option< &'a str >` — trims whitespace, returns `Some("")` for whitespace-only (no heap allocation — borrows from self)
@@ -112,6 +204,18 @@ A single semantic-level token `??` covers every help surface; position selects s
 - Note: whitespace-only returns `Some("")`; add `.filter(|s| !s.is_empty())` if non-empty value required
 - Old (double-trim bug): `cmd.get_string("x").filter(|s| !s.trim().is_empty())`
 - New: `cmd.get_string_normalized("x").filter(|s| !s.is_empty())`
+
+**Removed:** the `output` module, deprecated since 0.44.0, with `truncate_width()` and the `output_processing` feature; the 0.44.0 entry lists the replacements.
+
+**Also new:** `StaticCommandRegistry::into_routines()` and `MultiYamlAggregator::yaml_files_mut()`.
+
+**Repository:** the crate moved from `module/core/unilang` to `module/unilang`.
+
+### 2026-02-07 - Conflict Detection Reads Module YAML (v0.48.0)
+
+- `MultiYamlAggregator::detect_conflicts()` compares the commands each module's YAML declares, where it used to compare a placeholder `example` command per module.
+- Dependencies: phf and phf_codegen 0.13.1.
+- No API changes.
 
 ### 2026-01-30 - Pipeline Support for StaticCommandRegistry (v0.47.0)
 
@@ -150,6 +254,15 @@ let pipeline = Pipeline::from_static(static_registry);
 
 ---
 
+### 2025-12-19 - Help Display Options (v0.46.0)
+
+Published from the wTools repository (`module/core/unilang`), as was every release before it; 0.47.0 and later are published from this repository.
+
+- **New API:** `HelpDisplayOptions` (`hide_aliases()`, `hide_status()`, `hide_tags()`, `hide_version()`, `with_env_overrides()`); `show_version_in_help` on `CommandDefinition` and `StaticCommandDefinition`, default `true`, set with `CommandDefinition::with_show_version_in_help()` or the builder's `show_version_in_help()`.
+- Dependencies: unilang_parser ~0.30, former ~2.40, cli_fmt ~0.3, mod_interface ~0.55, strs_tools ~0.41.
+
+---
+
 ### 2025-11-30 - IMPORTANT: Runtime Registration Messaging Update (v0.45.0)
 
 **TL;DR:** Runtime registration is NOT deprecated. It's a performance trade-off with legitimate use cases.
@@ -185,9 +298,9 @@ let pipeline = Pipeline::from_static(static_registry);
 
 ---
 
-### 2025-11-29 - Deprecation: Output Processing Module (v0.43.0)
+### 2025-11-29 - Deprecation: Output Processing Module (v0.44.0)
 
-**Deprecation:** The `unilang::output` module is deprecated and will be removed in v0.32.0.
+**Deprecation:** The `unilang::output` module is deprecated; 0.50.0 removed it.
 
 **Rationale:**
 1. **Architectural Violation**: Output formatting violates FR-SCOPE-2 (framework does not render UI)
@@ -196,10 +309,10 @@ let pipeline = Pipeline::from_static(static_registry);
 
 **Migration Path:** Use `cli_fmt::output` instead.
 
-**Evolution:**
-1. **v0.30.x**: Original implementation in `unilang::output` (449 lines)
-2. **v0.31.0-0.43.0**: Migrated to `strs_tools::cli_output` (eliminated duplication)
-3. **v0.44.0+**: Now in dedicated `cli_fmt` crate (proper architectural separation)
+**Evolution** (as published on crates.io):
+1. **v0.43.0**: `unilang::output` added, implemented in unilang (`src/output/truncation.rs`)
+2. **v0.44.0**: deprecated, its items re-exported from the dedicated `cli_fmt` crate and `strs_tools`
+3. **v0.50.0**: removed
 
 **Old (unilang 0.43.x):**
 ```rust
@@ -230,7 +343,7 @@ let result = process_output(stdout, stderr, &config);
 - Proper width boundary detection (doesn't truncate text that fits exactly)
 - Two-tier Unicode support (char-based vs grapheme-aware)
 
-**Backward Compatibility:** Deprecated re-exports maintain full backward compatibility in 0.43.x. Update before 0.32.0 release.
+**Backward Compatibility:** Deprecated re-exports keep the old paths working from 0.44.0 through 0.48.0; 0.50.0 removed them.
 
 **Files Modified:**
 - `src/lib.rs` - Made output layer conditional on `output_processing` feature
@@ -239,7 +352,31 @@ let result = process_output(stdout, stderr, &config);
 - `Cargo.toml` - Added `cli_fmt` dependency, deprecated `output_processing` feature
 - `tests/output_truncation.rs` - Updated to use `cli_fmt` directly
 
-**Semver:** Minor version (0.43.0) - deprecation with backward compatibility, removal planned for 0.32.0
+**Semver:** Minor version (0.44.0) - deprecation with backward compatibility; removed in 0.50.0
+
+---
+
+### 2025-11-25 - Config Extraction, Core Name Validation, Output Truncation (v0.43.0)
+
+**New API:**
+- `config_extraction` (feature `json_parser`): `extract_bool()`, `extract_string()`, `extract_string_array()`, `extract_f64()`, `extract_i32()`, `extract_i64()`, `extract_u8()`, `extract_u16()`, `extract_u32()` and `extract_u64()` read typed values from a `ConfigMap`.
+- `validation_core`: `validate_command_name_core()`, `validate_namespace_core()`, `validate_version_core()`, `validate_full_name_core()`, `compute_full_name_core()` and `validate_command_definition_core()`.
+- `output`: `TruncationConfig`, `apply_truncation()`, `TruncatedOutput`, `OutputFilter`, `truncate_head()`, `truncate_tail()` and `truncate_width()`; deprecated in 0.44.0, removed in 0.50.0.
+
+**Dependencies:** unilang_parser ~0.29, former ~2.39, mod_interface ~0.54, error_tools ~0.36; unicode-segmentation 1.10 added.
+
+---
+
+### 2025-11-19 - Parser Re-export (v0.42.0)
+
+- **New API:** `unilang::parser` re-exports `unilang_parser`, so `use unilang::parser::{ Parser, UnilangParserOptions };` needs no second dependency.
+- Dependency: unilang_parser ~0.28.
+
+---
+
+### 2025-11-15 - Category Field Tests (v0.41.0)
+
+- Tests for the 0.40.0 `category` field, and documentation comments; no API or dependency changes.
 
 ---
 

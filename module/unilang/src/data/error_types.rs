@@ -1,7 +1,7 @@
 //! `ErrorData` — a failed command's structured error: code, message, optional typed details
 //! and an optional cause.
 
-use super::error_code::ErrorCode;
+use unilang_types::ErrorCode;
 use crate::types::Value;
 
 /// Represents an error that occurred during command execution

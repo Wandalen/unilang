@@ -9,10 +9,11 @@ mod regression {
   mod example_yaml_discovery_bug;
   mod parameter_collection;
   mod command_namespace_format_validation;
-  mod validation_rule_api_format;
   mod duplicate_command_registration;
   mod empty_args_handling;
   mod repeated_parameter_handling;
   mod namespace_split_and_help_qualification;
   mod dynamic_module_double_help_registration;
+  mod declared_rust_version;
+  mod doc_source_paths;
 }

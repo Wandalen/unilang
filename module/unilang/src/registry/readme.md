@@ -16,6 +16,6 @@ Split from `registry.rs`. Manages command registration, lookup, and routing.
 | `typed.rs` | Typed routines: schema comparison and `CommandOutput` wrapping |
 | `trait_impl.rs` | `CommandRegistryTrait` impl for `CommandRegistry` |
 | `static_reg.rs` | `StaticCommandRegistry` — PHF static + dynamic hybrid registry |
-| `bridge.rs` | `From<StaticCommandRegistry> for CommandRegistry` conversion |
+| `bridge.rs` | `TryFrom<StaticCommandRegistry> for CommandRegistry` conversion |
 | `shared.rs` | `SharedCommandRegistry` — copy-on-write snapshots for concurrent updates |
 | `version_requirement.rs` | `VersionRequirement` — which command versions a caller accepts |

@@ -184,7 +184,8 @@ fn test_new_verbosity_2_default_concise()
     .success()
     .stdout( predicate::str::contains( "Created project:" ) )
     .stdout( predicate::str::contains( "Cargo.toml" ) )
-    .stdout( predicate::str::contains( "You did NOT need to write build.rs" ) );
+    .stdout( predicate::str::contains( "build.rs (compiles the manifest into a static registry)" ) )
+    .stdout( predicate::str::contains( "cargo run -- .greet name::Alice" ) );
 }
 
 #[test]
@@ -431,27 +432,41 @@ fn test_new_creates_correct_structure()
     .assert()
     .success();
 
-  // Verify structure
+  // Verify structure: the manifest is named so unilang_build's discovery finds it
   temp.child( "my-cli/Cargo.toml" ).assert( predicate::path::exists() );
+  temp.child( "my-cli/build.rs" ).assert( predicate::str::contains( "unilang_build::generate_static_registry()" ) );
   temp.child( "my-cli/src/main.rs" ).assert( predicate::path::exists() );
-  temp.child( "my-cli/commands.yaml" ).assert( predicate::path::exists() );
+  temp.child( "my-cli/unilang.commands.yaml" ).assert( predicate::path::exists() );
+  temp.child( "my-cli/commands.yaml" ).assert( predicate::path::missing() );
 }
 
+/// The tool's own check accepts the project its scaffold creates — `build.rs` included, since it
+/// calls `unilang_build` rather than doing that work by hand.
 #[test]
-fn test_new_does_not_create_build_rs()
+fn test_new_scaffold_passes_check()
 {
   let temp = assert_fs::TempDir::new().unwrap();
 
-  assert_cmd::cargo::cargo_bin_cmd!( "cargo_unilang" )
-    .arg( ".new" )
-    .arg( "project::my-cli" )
-    .arg( "verbosity::0" )
-    .current_dir( &temp )
-    .assert()
-    .success();
+  for ( template, project ) in [ ( "minimal", "minimal-cli" ), ( "full", "full-cli" ) ]
+  {
+    assert_cmd::cargo::cargo_bin_cmd!( "cargo_unilang" )
+      .arg( ".new" )
+      .arg( format!( "project::{project}" ) )
+      .arg( format!( "template::{template}" ) )
+      .arg( "verbosity::0" )
+      .current_dir( &temp )
+      .assert()
+      .success();
 
-  // Verify NO build.rs
-  temp.child( "my-cli/build.rs" ).assert( predicate::path::missing() );
+    assert_cmd::cargo::cargo_bin_cmd!( "cargo_unilang" )
+      .arg( ".check" )
+      .arg( format!( "path::{project}" ) )
+      .arg( "verbosity::1" )
+      .current_dir( &temp )
+      .assert()
+      .success()
+      .stdout( predicate::str::contains( "All checks passed" ) );
+  }
 }
 
 #[test]
@@ -473,7 +488,7 @@ fn test_new_includes_warnings_in_cargo_toml()
 
   let content = std::fs::read_to_string( cargo_toml.path() ).unwrap();
   assert!( content.contains( "Do NOT add these" ) );
-  assert!( content.contains( "Do NOT create build.rs" ) );
+  assert!( content.contains( "[build-dependencies]" ) );
 }
 
 #[test]

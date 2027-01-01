@@ -22,12 +22,10 @@ mod data {
   mod get_string_normalized;
   #[ cfg( feature = "json_parser" ) ]
   mod json_values;
-  mod kind_text_round_trip;
   mod loader;
   mod output_conformance;
   mod output_schema_field_codegen;
   mod output_schema_field_conversion;
-  mod output_schema_field_unit;
   mod output_schema_mandatory;
   mod schema_fingerprint;
   mod static_data;

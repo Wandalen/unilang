@@ -87,9 +87,9 @@
 
 ### AP-14: ErrorCode string representations match the documented catalog
 
-- **Given:** Each `ErrorCode` variant (`CommandNotFound`, `ArgumentMissing`, `TooManyArguments`, etc.)
+- **Given:** Each `ErrorCode` variant (`CommandNotFound`, `ArgumentMissing`, `TooManyArguments`, etc.), and a `Custom` code (`ErrorCode::custom( "myapp.MY_DOMAIN_CODE" )`)
 - **When:** `format!("{}", error_code)` or `.to_string()` is called on each variant
-- **Then:** `CommandNotFound` produces `"UNILANG_COMMAND_NOT_FOUND"`, `ArgumentMissing` produces `"UNILANG_ARGUMENT_MISSING"`, `HelpRequested` produces `"HELP_REQUESTED"`, and all others match their documented `UNILANG_*` string representation
+- **Then:** `CommandNotFound` produces `"UNILANG_COMMAND_NOT_FOUND"`, `ArgumentMissing` produces `"UNILANG_ARGUMENT_MISSING"`, `HelpRequested` produces `"HELP_REQUESTED"`, all others match their documented `UNILANG_*` string representation, and the `Custom` code produces its text as written, `"myapp.MY_DOMAIN_CODE"`
 
 ### AP-15: ErrorCode enum derives Debug for diagnostic formatting
 
@@ -101,7 +101,7 @@
 
 - **Given:** Integrator code that matches on `ErrorCode` using explicit arms for all 15 named variants (`ErrorCode::BUILTIN`, in order) plus a trailing `_ => ErrorCode::InternalError` wildcard arm
 - **When:** The match expression is evaluated against each of the 15 named variants, and separately against a `Custom` code (`ErrorCode::custom( "integrator.SOME_CODE" )`)
-- **Then:** Each of the 15 named variants is matched by its own explicit arm, never the wildcard; the `Custom` value — carrying arbitrary runtime data no fixed arm can match — is matched by the wildcard. `ErrorCode` is `#[non_exhaustive]`, so integrator code in a different crate must include a wildcard to compile at all; this is no longer a forward-looking guarantee about hypothetical future variants — `Custom` makes the wildcard genuinely reachable today.
+- **Then:** Each of the 15 named variants is matched by its own explicit arm, never the wildcard; the `Custom` value — carrying arbitrary runtime data no fixed arm can match — is matched by the wildcard. `ErrorCode` is `#[non_exhaustive]`, so integrator code in a different crate must include a wildcard to compile at all — a match naming every variant, `Custom` included, but no wildcard fails with E0004 (`tests/compile_fail/t65_error_code_match_without_wildcard.rs`); this is no longer a forward-looking guarantee about hypothetical future variants — `Custom` makes the wildcard genuinely reachable today.
 
 ### AP-17: A namespaced Custom code round-trips, and FromStr rejects bare text naming no built-in code
 

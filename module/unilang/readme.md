@@ -25,9 +25,12 @@ unilang processes command definitions at compile-time, generating optimized stat
 ```toml
 [dependencies]
 unilang = "0.60"
+
+[build-dependencies]
+unilang_build = "0.1"
 ```
 
-The default configuration enables multi-YAML build-time static registration (Approach #2 — recommended for 95% of users).
+The default configuration enables multi-YAML build-time static registration (Approach #2 — recommended for 95% of users): your crate's build script turns its command manifests into a registry compiled into the binary.
 
 ## Minimal Example
 
@@ -36,6 +39,7 @@ Create `unilang.commands.yaml`:
 ```yaml
 - name: ".greet"
   description: "Greeting command"
+  version: "1.0.0"
   output_schema:
     kind: String
   arguments:
@@ -46,17 +50,33 @@ Create `unilang.commands.yaml`:
         default: "World"
 ```
 
-Use it in `src/main.rs`:
+Generate the registry from it in `build.rs`:
 
 ```rust,ignore
+// build.rs
+fn main()
+{
+  unilang_build::generate_static_registry().unwrap();
+}
+```
+
+Give the command its routine and run it in `src/main.rs`:
+
+```rust,ignore
+// src/main.rs
 use unilang::prelude::*;
 
 include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) );
 
 fn main() -> Result< (), unilang::Error >
 {
-  let registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
-  let pipeline = Pipeline::new( registry );
+  let mut registry = StaticCommandRegistry::from_commands( &STATIC_COMMANDS );
+  let greet = registry.command( ".greet" ).expect( "declared in unilang.commands.yaml" );
+  registry.register_typed( greet, | command, _context |
+  {
+    Ok( format!( "Hello, {}!", command.get_string( "name" ).unwrap_or( "World" ) ) )
+  })?;
+  let pipeline = Pipeline::from_static( registry )?;
   let result = pipeline.process_command_simple( ".greet name::Alice" );
   println!( "{}", result.outputs[ 0 ].content );
   Ok( () )
@@ -64,8 +84,10 @@ fn main() -> Result< (), unilang::Error >
 ```
 
 ```bash
-cargo run  # Builds, generates static registry, runs
+cargo run  # Builds, generates the registry, runs: Hello, Alice!
 ```
+
+The manifest declares what `.greet` takes and returns; the routine is Rust, and `register_typed` refuses it if the two disagree on the output.
 
 ## Parameter Syntax
 

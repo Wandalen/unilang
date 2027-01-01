@@ -1,12 +1,11 @@
 //! `ErrorSchema` — the failures a command declares it can report, each with the shape of its
 //! structured details.
 //!
-//! The build script compiles this file too (`#[path]` module in `build/main.rs`), so a
-//! manifest's `error_schema` is read by exactly the runtime's deserializer. Keep its
-//! dependencies to `serde`, `kind.rs` and `error_code.rs`.
+//! The runtime and `unilang_build` both use this crate, so a manifest's `error_schema` is
+//! read by exactly the runtime's deserializer.
 
-use super::error_code::ErrorCode;
-use super::kind::Kind;
+use crate::error_code::ErrorCode;
+use crate::kind::Kind;
 
   ///
   /// One failure a command may report.
@@ -54,13 +53,13 @@ use super::kind::Kind;
   /// The failures a command declares, at most one declaration per code.
   ///
   /// Built-in codes may be reported by any command without being declared; a `Custom` code
-  /// must be declared by the command reporting it (`ErrorSchema::check_error`, which the
-  /// interpreter runs on every error in builds with `debug_assertions`).
+  /// must be declared by the command reporting it (unilang's `ErrorConformance::check_error`,
+  /// which its interpreter runs on every error in builds with `debug_assertions`).
   ///
   /// # Examples
   ///
   /// ```rust
-  /// use unilang::data::{ ErrorCode, ErrorDefinition, ErrorSchema, Kind };
+  /// use unilang_types::{ ErrorCode, ErrorDefinition, ErrorSchema, Kind };
   ///
   /// let declined = ErrorCode::custom( "billing.CARD_DECLINED" ).unwrap();
   /// let schema = ErrorSchema::new( vec![

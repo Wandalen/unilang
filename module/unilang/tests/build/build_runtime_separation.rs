@@ -6,32 +6,34 @@
 //! Tests verify that the build-time/runtime separation boundary defined in
 //! `docs/invariant/006_build_runtime_separation.md` holds: YAML/JSON parsing
 //! crates are absent from the runtime dependency tree, static command data is
-//! accessible as compile-time constants, and `validation_core` shared logic
-//! is accessible via the runtime module path without linking the build pipeline.
+//! accessible as compile-time constants, and the name rule `unilang_build` applies
+//! (`unilang_types::validate_command_name_core`) is the one the runtime runs.
 //!
 //! ## Coverage
 //!
-//! - IN-1: `serde_yaml_ng` absent from runtime dep tree (`--no-default-features --features enabled`)
+//! - IN-1: `serde_yaml_ng` absent from runtime dep tree (`--no-default-features --features enabled,static_registry`)
 //! - IN-2: `StaticCommandDefinition` fields accessible as compile-time constants (no parsing call)
 //! - IN-3: `validate_command_name_core` produces correct results at runtime (shared logic identity)
-//! - IN-4: `serde_json` absent from runtime dep tree (`--no-default-features --features enabled`)
+//! - IN-4: `serde_json` absent from runtime dep tree (`--no-default-features --features enabled,static_registry`)
 //! - IN-5: Real `OUT_DIR/static_commands.rs` codegen output (from crate-root `unilang.commands.yaml`)
 //!   structurally matches the source YAML manifest
 //!
 //! ## Approach
 //!
-//! IN-1 and IN-4 run `cargo tree` as a subprocess with `--no-default-features --features enabled
-//! --edges=normal` and inspect **stdout content**. Exit code is NOT used — `cargo tree` exits 0
-//! regardless of whether a specific package is found. Only stdout absence of the package name
-//! is the meaningful signal.
+//! IN-1 and IN-4 run `cargo tree` as a subprocess with `--no-default-features --features
+//! enabled,static_registry --edges=normal` — the configuration invariant 006 names, a static
+//! registry without run-time loading — and inspect **stdout content**. `cargo tree` exits 0
+//! whether or not a given package is in the tree, so the exit code only proves the tree was
+//! resolved (an unknown feature fails it, which would otherwise leave an empty tree that passes);
+//! the absence of the package name from stdout is the signal.
 //!
 //! IN-2 constructs a `StaticCommandDefinition` as a compile-time `const` and reads its fields.
 //! No YAML parsing is performed; the `const` construction would fail at compile time if the type
 //! were not eligible, confirming zero-cost runtime-only access.
 //!
-//! IN-3 calls `validate_command_name_core` via the runtime module path. `src/validation_core.rs`
-//! is designed to be dependency-free so it can be `include!()`d by build scripts when needed.
-//! Correct runtime results confirm behavioral identity without runtime linkage to the build pipeline.
+//! IN-3 calls `validate_command_name_core` via the runtime module path, a re-export of the
+//! `unilang_types` function `unilang_build` applies to every manifest it reads. Correct runtime
+//! results are the build's results too: one function linked into both, not two copies.
 //!
 //! IN-5 differs from IN-2 in kind: instead of hand-constructing a synthetic `const`, it
 //! `include!()`s the ACTUAL file the real build script wrote to `OUT_DIR` for this crate's own
@@ -40,42 +42,45 @@
 //! `unilang.commands.yaml` manifest — proving the real codegen pipeline, not a stand-in, is valid
 //! and parsing-free at runtime.
 
-// BUG-131 task/unilang/bug/131_build_pipeline_docs_cite_nonexistent_code.md — IN-1/IN-4 check only --no-default-features, never the default build
+/// unilang's runtime dependency tree in the configuration invariant 006 names:
+/// `default-features = false`, features `enabled` and `static_registry`. `--edges=normal` leaves
+/// out build-dependencies — `unilang_build` and the parsers it reads manifests with — so only
+/// what reaches the binary is listed. Fails unless `cargo tree` resolved the tree, rooted at
+/// unilang, so a failed command can't pass as a tree without the package.
+//
+// Fix(BUG-131): IN-1 and IN-4 read the tree under the features invariant 006 names.
+// Root cause: they ran under `--features enabled` alone, a configuration without the static registry the invariant governs, so they passed whatever that configuration linked.
+// Pitfall: A test of a guarantee passes vacuously outside the configuration the guarantee governs; take the test's features from the invariant's own scope.
+fn runtime_dependency_tree() -> String
+{
+  let output = std::process::Command::new( env!( "CARGO" ) )
+    .args( [ "tree", "-p", "unilang", "--no-default-features", "--features", "enabled,static_registry", "--edges=normal" ] )
+    .current_dir( env!( "CARGO_MANIFEST_DIR" ) )
+    .output()
+    .expect( "Failed to execute cargo tree" );
+  assert!( output.status.success(), "cargo tree failed:\n{}", String::from_utf8_lossy( &output.stderr ) );
+  let tree = String::from_utf8_lossy( &output.stdout ).into_owned();
+  assert!( tree.starts_with( "unilang v" ), "cargo tree lists unilang at its root:\n{tree}" );
+  tree
+}
+
 /// IN-1: `serde_yaml_ng` is absent from the runtime dependency tree.
 ///
-/// Runs `cargo tree -p unilang --no-default-features --features enabled --edges=normal`
-/// to inspect only normal (runtime) edges — build-dependencies are excluded by `--edges=normal`.
-/// The `enabled` feature activates the runtime-only feature set; `approach_yaml_multi_build`
-/// (which pulls `yaml_parser`) is NOT active. Inspects stdout — exit code is irrelevant.
+/// Reads `runtime_dependency_tree()`. `yaml_parser`, which loads manifests at run time and
+/// which the `approach_*` features and the default enable, is not active.
 // test_kind: in_spec(IN-1)  [invariant/06_build_runtime_separation]
 #[ test ]
 fn test_in1_runtime_deps_exclude_serde_yaml_ng()
 {
-  use std::process::Command;
-
-  let manifest_dir = env!( "CARGO_MANIFEST_DIR" );
-
-  let output = Command::new( "cargo" )
-    .args([
-      "tree",
-      "-p", "unilang",
-      "--no-default-features",
-      "--features", "enabled",
-      "--edges=normal",
-    ])
-    .current_dir( manifest_dir )
-    .output()
-    .expect( "Failed to execute cargo tree" );
-
-  let stdout = String::from_utf8_lossy( &output.stdout );
+  let tree = runtime_dependency_tree();
 
   assert!(
-    !stdout.contains( "serde_yaml_ng" ),
+    !tree.contains( "serde_yaml_ng" ),
     "IN-1 violation: serde_yaml_ng must not appear in the runtime dependency tree \
-     (cargo tree --no-default-features --features enabled --edges=normal).\n\
+     (cargo tree --no-default-features --features enabled,static_registry --edges=normal).\n\
      serde_yaml_ng is a build-only dep — it must not leak into the runtime binary.\n\
      cargo tree stdout:\n{}",
-    stdout
+    tree
   );
 }
 
@@ -84,8 +89,8 @@ fn test_in1_runtime_deps_exclude_serde_yaml_ng()
 /// Constructs a `StaticCommandDefinition` as a `const` value — only possible because
 /// the type is fully `const`-eligible (uses `&'static str` and `bool`, no heap types).
 /// Reads fields directly with no YAML parsing call in between. This confirms that
-/// runtime code accessing the static registry incurs zero parsing overhead; all data
-/// is encoded into the binary by `build/main.rs` during `cargo build`.
+/// runtime code accessing the static registry incurs zero parsing overhead; the source
+/// `unilang_build` generates during `cargo build` is made of such constants.
 // test_kind: in_spec(IN-2)  [invariant/06_build_runtime_separation]
 #[ cfg( feature = "static_registry" ) ]
 #[ test ]
@@ -117,10 +122,10 @@ fn test_in2_static_data_accessible_without_parsing()
 /// IN-3: `validate_command_name_core` produces correct and identical results at runtime.
 ///
 /// Calls the shared validation function via the runtime module path
-/// (`unilang::validation_core::validate_command_name_core`). `src/validation_core.rs` is
-/// dependency-free by design so it can be `include!()`d by build scripts when needed;
-/// at runtime it is exposed via the normal module path. Correct results here confirm
-/// the validation logic is accessible at runtime without linking any build-only dependencies.
+/// (`unilang::validation_core::validate_command_name_core`), which re-exports
+/// `unilang_types::validate_command_name_core` — the function `unilang_build` applies to every
+/// manifest it reads. `unilang_types` depends on `serde` alone, so correct results here confirm
+/// the build's rule runs at runtime without linking any build-only dependency.
 // test_kind: in_spec(IN-3)  [invariant/06_build_runtime_separation]
 #[ test ]
 fn test_in3_validation_core_identity()
@@ -153,52 +158,34 @@ fn test_in3_validation_core_identity()
 
 /// IN-4: `serde_json` is absent from the runtime dependency tree.
 ///
-/// Same approach as IN-1: `cargo tree --no-default-features --features enabled --edges=normal`.
-/// JSON parsing (via `serde_json`) is confined to build-time codegen only — loading JSON command
-/// manifests during `cargo build`. It must not appear in the runtime binary produced when
-/// only the `enabled` feature is active.
+/// Reads `runtime_dependency_tree()`, as IN-1 does. JSON command manifests are read at build
+/// time by `unilang_build`, a build-dependency, so `serde_json` must not appear in the runtime
+/// binary of a static registry; it enters with `json_parser`, for loading manifests at run time.
 // test_kind: in_spec(IN-4)  [invariant/06_build_runtime_separation]
 #[ test ]
 fn test_in4_runtime_deps_exclude_serde_json()
 {
-  use std::process::Command;
-
-  let manifest_dir = env!( "CARGO_MANIFEST_DIR" );
-
-  let output = Command::new( "cargo" )
-    .args([
-      "tree",
-      "-p", "unilang",
-      "--no-default-features",
-      "--features", "enabled",
-      "--edges=normal",
-    ])
-    .current_dir( manifest_dir )
-    .output()
-    .expect( "Failed to execute cargo tree" );
-
-  let stdout = String::from_utf8_lossy( &output.stdout );
+  let tree = runtime_dependency_tree();
 
   assert!(
-    !stdout.contains( "serde_json" ),
+    !tree.contains( "serde_json" ),
     "IN-4 violation: serde_json must not appear in the runtime dependency tree \
-     (cargo tree --no-default-features --features enabled --edges=normal).\n\
+     (cargo tree --no-default-features --features enabled,static_registry --edges=normal).\n\
      JSON parsing is a build-only operation — it must not be linked into the runtime binary.\n\
      cargo tree stdout:\n{}",
-    stdout
+    tree
   );
 }
 
 /// IN-5: Build-time codegen produces valid static data from a real YAML manifest.
 ///
 /// Unlike IN-2 (which constructs a synthetic `StaticCommandDefinition` by hand), this test
-/// `include!()`s the ACTUAL `OUT_DIR/static_commands.rs` file generated by the real
-/// `build/main.rs` → `build/codegen.rs` pipeline during this crate's own `cargo build` —
-/// the same mechanism used by `examples/00_minimal.rs`. The generator discovers the crate-root
-/// `unilang.commands.yaml` manifest (the only top-level YAML file; `build/main.rs` excludes
-/// `tests/`, `test_data/`, and `examples/` subdirectories from discovery, but not the crate
-/// root) and emits one `StaticCommandDefinition` const per command plus a PHF-backed
-/// `pub static STATIC_COMMANDS: StaticCommandMap`.
+/// `include!()`s the ACTUAL `OUT_DIR/static_commands.rs` file `unilang_build` generates during
+/// this crate's own `cargo build` — the same mechanism used by `examples/00_minimal.rs`.
+/// `build/main.rs` names the crate-root `unilang.commands.yaml` manifest
+/// (`generate_static_registry_from`) rather than discovering manifests, so no other YAML file
+/// contributes, and the generator emits one `StaticCommandDefinition` const per command plus a
+/// PHF-backed `pub static STATIC_COMMANDS: StaticCommandMap`.
 ///
 /// The `include!()` is scoped inside a private module so its generated top-level items
 /// (`STATIC_COMMANDS`, `CMD_0`..`CMD_N`, `STATIC_COMMANDS_PHF`) cannot collide with the
@@ -213,8 +200,8 @@ fn test_in4_runtime_deps_exclude_serde_json()
 /// hand-constructed `CMD` const used by `test_in2_static_data_accessible_without_parsing`.
 ///
 /// No local `use unilang::static_data::StaticCommandMap;` is added here — the generated
-/// file already brings `StaticCommandMap` into scope itself (`use ::unilang::static_data::
-/// StaticCommandMap;` at its own top), matching the pattern in `examples/00_minimal.rs`.
+/// file already brings `StaticCommandMap` into scope itself (its own top-level
+/// `use ::unilang::static_data::{ … }` names it), matching the pattern in `examples/00_minimal.rs`.
 /// Duplicating the import here collides with the generated one (E0252).
 // Fix(issue-006): item had both inner (//!) and outer (///) doc attributes on the same
 // `mod` item, tripping clippy::mixed_attributes_style.
@@ -228,8 +215,9 @@ fn test_in4_runtime_deps_exclude_serde_json()
 mod in5_real_codegen_fixture
 {
   // Real build-time codegen output — NOT a hand-constructed stand-in. Generated by
-  // `build/codegen.rs::generate_static_commands()` from the crate-root `unilang.commands.yaml`
-  // manifest during this crate's own `cargo build` (same mechanism as `examples/00_minimal.rs`).
+  // `unilang_build::generate_static_registry_from()`, which `build/main.rs` calls with the
+  // crate-root `unilang.commands.yaml` manifest during this crate's own `cargo build` (same
+  // mechanism as `examples/00_minimal.rs`).
   include!( concat!( env!( "OUT_DIR" ), "/static_commands.rs" ) );
 
   /// Exposes the `include!()`d `STATIC_COMMANDS` to the enclosing test function.
@@ -246,9 +234,8 @@ fn test_in5_real_codegen_matches_yaml_manifest()
   let commands = in5_real_codegen_fixture::static_commands();
 
   // `unilang.commands.yaml` (crate root) defines exactly 6 commands: .version, .help,
-  // .system.status, .system.info, .performance.stats, .test.search. The build script's
-  // multi-file discovery walks the crate root (not excluded — only tests/, test_data/,
-  // examples/ subdirectories are excluded) and finds this single manifest.
+  // .system.status, .system.info, .performance.stats, .test.search. The build script names
+  // this manifest rather than discovering manifests, so it is the only one read.
   assert_eq!(
     commands.len(),
     6,

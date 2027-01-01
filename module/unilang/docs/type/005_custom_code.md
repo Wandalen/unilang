@@ -45,7 +45,7 @@ A failed check returns `CustomCodeError { code, reason }`, whose `Display` is `i
 
 | File | Relationship |
 |------|--------------|
-| `src/data/error_code.rs` | CustomCode, CustomCodeError and ErrorCode |
+| `module/unilang_types/src/error_code.rs` | CustomCode, CustomCodeError and ErrorCode |
 
 ### Tests
 

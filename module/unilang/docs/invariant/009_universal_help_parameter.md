@@ -21,9 +21,9 @@ The guarantee has two halves, enforced differently.
 
 **Always defined** is structural. The semantic analyzer handles `help` for every command it resolves, before argument binding (FR-HELP-13). Nothing is stored per command, so nothing per command can be missing, and the guarantee covers commands from every authoring path, framework-made ones included.
 
-**Never shadowed** is checked per authoring path: each one rejects a parameter or alias named `help` at the earliest point it allows. FR-HELP-14's table lists the mechanism per path. The rule, and the rejection message the build and registration share, live in one file, `src/data/reserved_parameter.rs`. `StaticArgumentDefinition`'s `const fn` constructors call it, registration and `unilang_meta`'s `#[command]` call it, and the build script compiles it in as a `#[path]` module the way it does `kind.rs` (see [006_build_runtime_separation.md](006_build_runtime_separation.md)). So no two paths can disagree about which names are reserved.
+**Never shadowed** is checked per authoring path: each one rejects a parameter or alias named `help` at the earliest point it allows. FR-HELP-14's table lists the mechanism per path. The rule, and the rejection message the build and registration share, live in one file, `unilang_types`' `reserved_parameter.rs`, which unilang re-exports. `StaticArgumentDefinition`'s `const fn` constructors call it, registration and `unilang_meta`'s `#[command]` call it, and `unilang_build` calls it for every manifest argument, linking the same crate (see [006_build_runtime_separation.md](006_build_runtime_separation.md)). So no two paths can disagree about which names are reserved.
 
-Two routes skip the check where the definition is written: a `StaticArgumentDefinition` written as a struct literal (its fields are public, so `new()` never runs), and `StaticCommandRegistry::register()`/`register_with_routine()`/`register_typed()`, which run no registration validation of any kind. Neither reaches the semantic analyzer unchecked. The analyzer reads only a `CommandRegistry`, and every way into one — including `CommandRegistry::from( StaticCommandRegistry )`, behind `Pipeline::from_static()`, and `CommandRegistry::from_static_commands()` — runs the registration check. The conversion drops a failing command with a `log::warn!`, the same as for any other invalid definition, and `from_static_commands()` panics. So no command the analyzer can resolve declares `help`.
+One route skips the check where the definition is written: a `StaticArgumentDefinition` written as a struct literal (its fields are public, so `new()` never runs). It doesn't reach the semantic analyzer unchecked. The analyzer reads only a `CommandRegistry`, and every way into one — including `CommandRegistry::try_from( StaticCommandRegistry )`, behind `Pipeline::from_static()`, and `CommandRegistry::from_static_commands()` — runs the registration check. The conversion fails, naming the command, and `from_static_commands()` panics. `StaticCommandRegistry`'s `register()`, `register_with_routine()` and `register_typed()` run the same check themselves. So no command the analyzer can resolve declares `help`.
 
 ### Violation Consequences
 
@@ -45,7 +45,7 @@ If a command could lack `help`, `?` would work on some commands and not others, 
 | File | Relationship |
 |------|--------------|
 | [003_governing_principles.md](003_governing_principles.md) | Consistent help access principle this invariant makes unconditional |
-| [006_build_runtime_separation.md](006_build_runtime_separation.md) | Shared-source pattern the build script uses to compile `src/data/reserved_parameter.rs` |
+| [006_build_runtime_separation.md](006_build_runtime_separation.md) | The `unilang_types` crate the build and the runtime share, reserved-name rule included |
 | [008_mandatory_output_schema.md](008_mandatory_output_schema.md) | A command's output schema describes its routine's result, never a help response |
 
 ### Architectures
@@ -65,13 +65,13 @@ If a command could lack `help`, `?` would work on some commands and not others, 
 
 | File | Relationship |
 |------|--------------|
-| `src/data/reserved_parameter.rs` | The reserved name, its `const fn` check, and the rejection message the build and registration share |
+| `module/unilang_types/src/reserved_parameter.rs` | The reserved name, its `const fn` check, and the rejection message the build and registration share |
 | `src/semantic/core.rs` | Handles `help` and the `?`/`??` shorthands before argument binding |
 | `src/semantic/validation.rs` | Treats `help` as a known name and offers it as a typo suggestion |
 | `src/help/` | The `help` parameter's own detail page (`help::??`) |
 | `src/command_validation.rs` | `validate_reserved_parameters()`, run by `validate_command_for_registration()`, rejects the reserved name at registration |
 | `src/static_data/private/argument_types.rs` | `StaticArgumentDefinition::new()`/`with_aliases()` reject it during constant evaluation |
-| `build/validation.rs` | `check_reserved_parameters()`: build-time rejection for YAML/JSON manifests, called from `build/codegen.rs` |
+| `module/unilang_build/src/registry_check.rs` | Build-time rejection for YAML/JSON manifests, through `reserved_parameter_problem()` |
 
 ### Tests
 

@@ -22,17 +22,18 @@ The `StaticCommandMap` wrapper uses Perfect Hash Functions (PHF) internally to a
 
 **Implementation Pattern:**
 
-The build script generates an internal PHF constant containing all static command definitions, wrapped in the public `StaticCommandMap` type. The internal PHF map is never exposed to downstream crates — only the opaque wrapper is visible. Generated constant names end with `_INTERNAL` to signal implementation details.
+`unilang_build`, from the crate's build script, generates an internal PHF constant containing all static command definitions, wrapped in the public `StaticCommandMap` type. The internal PHF map is never exposed to downstream crates — only the opaque wrapper is visible. The generated constants are private (`const`, not `pub`): one `CMD_<n>` per command and the map, `STATIC_COMMANDS_PHF`; the only public item is `pub static STATIC_COMMANDS`.
 
 **Critical Requirements:**
 1. Never expose PHF types in public signatures — always wrap in `StaticCommandMap`
-2. Mark the PHF constructor as `#[doc(hidden)]` — only build.rs should use it
+2. Mark the PHF constructor (`StaticCommandMap::from_phf_internal`) as `#[doc(hidden)]` — only generated code should use it
 3. All wrapper methods must be `#[inline]` — ensure zero-cost abstraction
-4. Generated constant names end with `_INTERNAL` — signals implementation detail
+4. Generated constants other than `STATIC_COMMANDS` stay private — signals implementation detail
 
 **Dependencies:**
-- `phf` — Build dependency only (not required by downstream crates)
-- `phf_codegen` — Build script code generation
+- `unilang_build` — the generator, a build-dependency of the crate declaring the commands
+- `phf` — a dependency of unilang, re-exported as `unilang::phf`, so downstream crates don't list it
+- `phf_codegen` — code generation in the CLI aggregator (`MultiYamlAggregator`)
 
 ### Performance Characteristics
 
@@ -59,7 +60,7 @@ The build script generates an internal PHF constant containing all static comman
 
 ### Build System Integration
 
-The `build.rs` script generates static registries by parsing YAML manifests, generating PHF map source via `MultiYamlAggregator`, writing the output to `$OUT_DIR` as `static_commands.rs`, and the application includes it at compile time. This ensures compile-time validation of all command definitions, zero runtime parsing overhead, type-safe static command access, and no YAML parser dependency in the production binary.
+A crate's `build.rs` calls `unilang_build::generate_static_registry()`, which reads the crate's manifests with `unilang_types`, checks them by registration's rules, renders the PHF map source, and writes it to the crate's `$OUT_DIR` as `static_commands.rs`; the application includes it at compile time. This ensures compile-time validation of all command definitions, zero runtime parsing on the lookup path, and type-safe static command access, while the generator and its parsers stay in the build script. Which features still link a parser into the binary, for loading at run time: [006_build_runtime_separation.md](../invariant/006_build_runtime_separation.md).
 
 ### Maintainer Notes
 
@@ -104,13 +105,15 @@ When updating this implementation, ensure that:
 
 | File | Relationship |
 |------|--------------|
-| `build/main.rs` | Build script orchestration |
-| `build/codegen.rs` | PHF code generation |
-| `build/discovery.rs` | YAML/JSON file discovery |
-| `build/type_hints.rs` | Type hint generation |
+| `module/unilang_build/src/lib.rs` | Build script orchestration: `generate_static_registry()` |
+| `module/unilang_build/src/codegen.rs` | PHF code generation |
+| `module/unilang_build/src/discovery.rs` | YAML/JSON file discovery |
+| `module/unilang_build/src/type_hints.rs` | Type hint generation |
+| `build/main.rs` | unilang's own build script: the registry its examples and tests include |
 
 ### Tests
 
 | File | Relationship |
 |------|--------------|
 | `tests/build/` | Build pipeline validation |
+| `module/unilang_build/tests/` | The generator's errors, discovery, and builds of scratch crates |

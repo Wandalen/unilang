@@ -193,6 +193,6 @@
 ### FT-31: build time and compile time reject the reserved name
 
 - **Given:** Build-time YAML manifests declaring an argument named `help` and an argument with alias `help`; `StaticArgumentDefinition::new( "help", … )` and `.with_aliases( &[ "help" ] )` in `const` items; a `#[command]` function with a parameter `help : bool`
-- **When:** The build script's validation runs on each manifest, and each Rust item is compiled
-- **Then:** Each manifest fails, naming the command and `help`; each `const` fails during constant evaluation; the macro fails with an error on the `help` parameter
+- **When:** `unilang_build`, the generator every crate's build script calls, runs on each manifest, and each Rust item is compiled
+- **Then:** Each manifest fails the build, naming the file and then, in registration's own words, the command and `help`; each `const` fails during constant evaluation; the macro fails with an error on the `help` parameter
 - **Maps to:** `tests/build/help_parameter_build_time.rs`, `tests/compile_fail/t62_static_argument_named_help.rs`, `tests/compile_fail/t63_static_argument_alias_help.rs`, and `module/unilang_meta/tests/ui/31_help_param_fails.rs`

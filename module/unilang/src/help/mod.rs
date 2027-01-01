@@ -451,11 +451,11 @@ impl< 'a > HelpGenerator< 'a >
       .filter( |( name, cmd )|
       {
         // Apply prefix filter if provided
-        let matches_prefix = prefix.map_or( true, |p| name.starts_with( p ) );
+        let matches_prefix = prefix.is_none_or( |p| name.starts_with( p ) );
 
         // Hide commands marked as hidden_from_list, and those not exposed on the surface
         let is_visible = !cmd.hidden_from_list()
-          && self.surface.as_deref().map_or( true, | surface | cmd.is_exposed_on( surface ) );
+          && self.surface.as_deref().is_none_or( | surface | cmd.is_exposed_on( surface ) );
 
         matches_prefix && is_visible
       })

@@ -1,8 +1,8 @@
 //! Optional-field setter methods for CommandDefinitionBuilder.
 
 use crate::data::argument_types::ArgumentDefinition;
-use crate::data::error_schema::ErrorSchema;
-use crate::data::command_semantics::Effect;
+use unilang_types::ErrorSchema;
+use unilang_types::Effect;
 use super::builder::CommandDefinitionBuilder;
 
 // Methods for optional fields - available on all states

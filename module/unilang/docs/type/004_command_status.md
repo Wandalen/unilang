@@ -54,7 +54,7 @@ Simple variants serialize as lowercase strings (`"active"`, `"experimental"`, `"
 
 | File | Relationship |
 |------|--------------|
-| `src/data/command_status.rs` | CommandStatus enum and impls |
+| `module/unilang_types/src/command_status.rs` | CommandStatus enum and impls |
 
 ### Tests
 

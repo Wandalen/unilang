@@ -21,7 +21,7 @@ Alias resolution maps alternative names to the canonical command at lookup time,
 
 The framework **must** provide a mechanism, via a `build.rs` script, to register commands at compile-time from a manifest file (e.g., `unilang.commands.yaml`).
 
-**Implementation status:** ✅ Implemented via `build.rs` parsing `unilang.commands.yaml` and generating `StaticCommandRegistry` with PHF maps. Two YAML formats supported. Phase 4 complete (M4.2, M4.3). All tests pass.
+**Implementation status:** ✅ Implemented by `unilang_build`: a crate's `build.rs` calls `generate_static_registry()`, which reads the crate's manifests (`unilang.commands.yaml`, `*.commands.yaml|yml|json`) and generates the PHF-backed `STATIC_COMMANDS` that `StaticCommandRegistry::from_commands()` takes, into the crate's own `OUT_DIR`. `tests/build/downstream_static_registry.rs` builds and runs it in a separate crate. Two YAML formats supported. Phase 4 complete (M4.2, M4.3). All tests pass.
 
 ### FR-REG-2 (Dynamic Registration)
 
@@ -43,13 +43,13 @@ The framework **must** provide functions (`load_from_yaml_str`, `load_from_json_
 
 The framework **must** support hierarchical command organization through dot-separated namespaces (e.g., `.math.add`).
 
-**Implementation status:** ✅ Dot-separated hierarchical namespaces supported throughout. Build-time `compute_full_name()` handles namespace construction. Semantic analyzer resolves fully-qualified names at runtime.
+**Implementation status:** ✅ Dot-separated hierarchical namespaces supported throughout. Manifests, at build time and at run time alike, are qualified by `unilang_types::CommandManifest` (`construct_full_command_name()`). Semantic analyzer resolves fully-qualified names at runtime.
 
 ### FR-REG-5 (Alias Resolution)
 
 The framework **must** support command aliases. When an alias is invoked, the framework **must** execute the corresponding canonical command.
 
-**Implementation status:** ✅ Aliases implemented in `CommandDefinition::aliases: Vec<String>`. Resolved during named argument binding via alias lookup. `From<StaticCommandRegistry> for CommandRegistry` preserves aliases through conversion.
+**Implementation status:** ✅ Aliases implemented in `CommandDefinition::aliases: Vec<String>`. Resolved during named argument binding via alias lookup. `TryFrom<StaticCommandRegistry> for CommandRegistry` preserves aliases through conversion.
 
 ### FR-REG-6 (Explicit Command Names)
 
@@ -61,14 +61,15 @@ The framework **must** enforce explicit command naming with the following rules:
 - Build-time YAML manifests **may** use two valid formats that both produce dot-prefixed command names:
   - **Format 1 (Compound Names — Recommended for Examples):** `name: ".session.list"`, `namespace: ""` → produces `.session.list`
   - **Format 2 (Separate Namespace — Valid for Production):** `name: "list"`, `namespace: ".session"` → produces `.session.list` (note: namespace field MUST include dot prefix)
-- The `build.rs` script applies the following transformations to YAML manifests:
-  - If `namespace` is empty and `name` starts with `.`: uses `name` as-is
-  - If `namespace` is empty and `name` lacks `.`: adds dot prefix to produce `.{name}`
-  - If `namespace` is not empty: concatenates to produce `{namespace}.{name}` (requires namespace to have dot prefix)
-- Runtime declarative loading (`CommandRegistryBuilder::load_from_yaml_str()` / `load_from_json_str()`, FR-REG-3) applies the same compact-form convenience independently of `build.rs`, via `CommandDefinition`'s `Deserialize` impl — but the two supported ways of expressing "no namespace" are not equivalent: an *omitted* `namespace` field triggers the compact-form split on a compound dotted `name`, while an *explicit* `namespace: ""` does not and is honored verbatim. See `invariant/005_command_naming.md` for the runtime concatenation algorithm this depends on.
+- Manifests are read by one reader, `unilang_types::CommandManifest`, at build time (`unilang_build`) and in runtime declarative loading (`CommandRegistryBuilder::load_from_yaml_str()` / `load_from_json_str()`, FR-REG-3, through `CommandDefinition`'s `Deserialize` impl) alike. It applies the following transformations:
+  - If `namespace` is omitted and `name` is compound (`.session.list`): the last segment is the name (`.list`), the rest the namespace (`.session`)
+  - Any other `name` starting with `.` (a single segment, or `namespace` given, an explicit `""` included): uses `name` as-is
+  - If `namespace` is not empty and `name` lacks `.`: concatenates to produce `{namespace}.{name}` (requires namespace to have dot prefix)
+  - If `namespace` is empty and `name` lacks `.`: rejects the command, naming it
+- The two supported ways of expressing "no namespace" are therefore not equivalent: an *omitted* `namespace` field triggers the compact-form split on a compound dotted `name`, while an *explicit* `namespace: ""` does not and is honored verbatim. See `invariant/005_command_naming.md` for the runtime concatenation algorithm this depends on.
 - Documentation and examples **should** use Format 1 to show users the exact command syntax they will type
 
-**Implementation status:** ✅ Implemented with runtime validation and build.rs transformations. Two YAML formats documented and tested. All tests passing including test data files using both formats. The runtime deserializer's explicit-vs-omitted empty-namespace distinction was fixed in BUG-103 (previously, an explicit `namespace: ""` was silently overridden by the omitted-namespace compact-form split).
+**Implementation status:** ✅ Implemented with runtime validation and the shared `CommandManifest` transformations. Two YAML formats documented and tested. All tests passing including test data files using both formats. The runtime deserializer's explicit-vs-omitted empty-namespace distinction was fixed in BUG-103 (previously, an explicit `namespace: ""` was silently overridden by the omitted-namespace compact-form split).
 
 ### FR-REG-7 (CLI Module Aggregation)
 
@@ -85,21 +86,19 @@ This enables organizations to consolidate multiple CLI tools while maintaining c
 
 **Implementation status:** ✅ Implemented via `CliBuilder` in the multi-YAML aggregation module. Comprehensive test coverage covering module registration, prefix application, conflict detection, namespace isolation, and build modes. Dynamic module aggregation's own auto-generated `.help` companion filtering was fixed in BUG-104 (previously, `register_dynamic_modules` re-registered a loaded module's already-auto-generated `.help` entries a second time, colliding with the real command's own auto-help registration).
 
-<!-- BUG-136 task/unilang/bug/136_from_static_silently_drops_rejected_commands.md — the conversion bridge drops commands the dynamic registry rejects instead of failing -->
-
 ### FR-REG-8 (Static Registry Feature Parity)
 
 The `StaticCommandRegistry` **must** have complete feature parity with `CommandRegistry`. Specifically:
 
-- **Validation:** `StaticCommandRegistry::register()` **must** validate command definitions using the same rules as `CommandRegistry::register()`
+- **Validation:** `StaticCommandRegistry::register()` and `register_with_routine()` **must** validate command definitions using the same rules as `CommandRegistry::register()`, and refuse a name already registered; `register_with_routine()` may bind a routine to a static command, once
 - **Auto-Help Generation:** Static commands **must** automatically generate `.command.help` counterparts, identical to `CommandRegistry::register_with_auto_help()`
 - **Global Help Registration:** When registering static commands, the framework **must** also register the global `.help` command if not already present
 - **Alias Resolution:** `StaticCommandRegistry::command()` **must** resolve aliases to canonical command names, not just exact matches
 - **Complete Field Set:** `StaticCommandDefinition` **must** include all fields from `CommandDefinition`, including `short_desc`, `hidden_from_list`, `priority`, and `group` (with defaults for backward compatibility)
-- **Conversion Bridge:** The framework **must** provide `From<StaticCommandRegistry> for CommandRegistry` conversion to enable `Pipeline::new(static_registry.into())` usage pattern
+- **Conversion Bridge:** The framework **must** provide a `TryFrom<StaticCommandRegistry> for CommandRegistry` conversion, the one `Pipeline::from_static()` performs, registering every command under `CommandRegistry`'s rules and failing, naming the command, on the first one they refuse, never dropping it. A declared help command the new registry already has — the global `.help`, or the `.x.help` it generates for `.x` — gives way to the registry's own when no routine is bound to it; one with a routine is registered like any other command
 - **Purpose:** This parity ensures the "define once, use everywhere" vision applies equally to static and dynamic command definitions, allowing seamless migration between approaches
 
-**Implementation status:** ✅ Implemented: `From<StaticCommandRegistry> for CommandRegistry` conversion bridge, validation in `CommandDefinition` builder, auto-help generated during conversion, aliases preserved through conversion.
+**Implementation status:** ✅ Implemented: `TryFrom<StaticCommandRegistry> for CommandRegistry` conversion bridge (`src/registry/bridge.rs`), failing on the first command it can't register; `StaticCommandRegistry::register()` and `register_with_routine()` call `validate_command_for_registration()` and refuse a registered name; auto-help generated during conversion, aliases preserved through conversion.
 
 ### FR-REG-9 (Build-Time Validation)
 
@@ -116,7 +115,7 @@ The `build.rs` script **must** validate all command definitions at compile time 
 - **Shared Validation:** Validation logic **should** be shared between build.rs and runtime to avoid duplication
 - **Compile-Time Guarantee:** If build.rs validates successfully, the `From<StaticCommandDefinition> for CommandDefinition` conversion **must not** panic at runtime
 
-**Implementation status:** ✅ Implemented with `validate_command()`, `validate_version()`, `compute_full_name()`, duplicate detection, parameter storage validation, shared validation logic, and build-time validation with actionable error messages.
+**Implementation status:** ✅ Implemented in `unilang_build`: every manifest is read by `unilang_types::CommandManifest` (names, namespaces, versions, required fields) and checked by registration's own rules from `unilang_types` (`storage_problem`, `reserved_parameter_problem`, `argument_kind_problem`, `output_schema_problem`, `enum_default_problem`); a name defined twice is rejected naming both files, and every error names the manifest holding the command. `tests/build/build_runtime_parity.rs` checks that the build and the runtime give each manifest the same verdict.
 
 ### FR-REG-10 (Opt-In Default Command)
 
@@ -143,13 +142,11 @@ The framework **must** provide a mechanism to remove a dynamically-registered co
 
 **Implementation status:** ✅ Implemented as `CommandRegistry::unregister()` (`src/registry/dynamic.rs`) and `StaticCommandRegistry::unregister()` (`src/registry/static_reg.rs`). `register_or_replace()`, the other alternative that error message names, is FR-REG-12.
 
-<!-- BUG-128 task/unilang/bug/128_static_registry_register_skips_validation.md — StaticCommandRegistry::register overwrites without validating, against FR-REG-8 -->
-
 ### FR-REG-12 (Explicit Replacement)
 
 The framework **must** provide an explicit way to overwrite a registered command, so replacing a command never requires a silent-overwrite code path.
 
-- **Scope:** `CommandRegistry::register_or_replace(command)` **must** register `command`, replacing any dynamic command with the same full name, and return the replaced `CommandDefinition`, or `None` if nothing was registered under that name. `StaticCommandRegistry` has no such method: its `register()` already overwrites an existing dynamic-tier entry without error.
+- **Scope:** `CommandRegistry::register_or_replace(command)` **must** register `command`, replacing any dynamic command with the same full name, and return the replaced `CommandDefinition`, or `None` if nothing was registered under that name. `StaticCommandRegistry` has no such method: its `register()` refuses a name already registered, and `unregister()` followed by `register()` replaces a dynamic command.
 - **Validate Before Remove:** The replacement **must** be validated with the same rules as `register()` before anything is removed. A replacement that fails validation **must** return `Err` and leave the existing command, its help companion, and its routine untouched.
 - **Help Companion:** The help companion **must** be regenerated from the replacement — removed if the replacement has `auto_help_enabled() == false`, recreated otherwise.
 - **Routine:** A successful replacement **must** drop the replaced command's routine, matching `unregister()`. Replacing a routine-bound command is `unregister()` followed by `register_with_routine()`.
@@ -209,7 +206,7 @@ The framework **must** give every schema a stable fingerprint, so a host can rec
 - **Use:** Grouping commands, or their output schemas, by fingerprint deduplicates them, so a projection can emit each shared schema once. A caller built against a command checks `registry.command( name ).filter( | command | command.schema_fingerprint() == expected )` before calling, which catches the skew `command_matching()` (FR-REG-15) can't see when nobody bumped the version.
 - **Design Decision:** The registry doesn't intern schemas itself. Deduplication needs an identity, not shared storage; a host that wants shared storage keys it by fingerprint.
 
-**Implementation status:** ✅ `src/data/schema_fingerprint.rs`; tested in `tests/data/schema_fingerprint.rs`, including one command built in Rust, loaded from YAML and compiled into a static PHF entry getting one fingerprint.
+**Implementation status:** ✅ `SchemaFingerprint` and its encoding in `unilang_types`, `CommandDefinition::schema_fingerprint()` in `src/data/schema_fingerprint.rs`; tested in `tests/data/schema_fingerprint.rs`, including one command built in Rust, loaded from YAML and compiled into a static PHF entry getting one fingerprint.
 
 ### Analyses
 
@@ -265,7 +262,8 @@ The framework **must** give every schema a stable fingerprint, so a host can rec
 | `src/registry/` | Registry module: static, dynamic, builder, bridge, shared (copy-on-write), version requirements |
 | `src/data/command_definition/` | CommandDefinition type and builder |
 | `src/data/command_definition/serde_impl.rs` | Runtime YAML/JSON `Deserialize` impl — compact-form namespace split |
-| `src/data/schema_fingerprint.rs` | FR-REG-17: `SchemaFingerprint` and its canonical encoding |
+| `module/unilang_types/src/schema_fingerprint.rs` | FR-REG-17: `SchemaFingerprint` and its canonical encoding (`SchemaEncoding`) |
+| `src/data/schema_fingerprint.rs` | FR-REG-17: `CommandDefinition::schema_fingerprint()`, a command's whole interface in that encoding |
 | `src/multi_yaml/builder/private/prefixes.rs` | `CliBuilder` dynamic module aggregation and prefix application |
 
 ### Tests

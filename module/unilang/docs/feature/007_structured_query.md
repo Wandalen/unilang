@@ -55,4 +55,4 @@ Query support **must** be opt-in per command, implemented entirely in a satellit
 
 | File | Relationship |
 |------|--------------|
-| `src/data/output_schema.rs` | `OutputSchema`, the typed result this feature's `apply_query` operates on |
+| `module/unilang_types/src/output_schema.rs` | `OutputSchema`, the typed result this feature's `apply_query` operates on |
