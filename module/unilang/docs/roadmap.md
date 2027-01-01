@@ -2,7 +2,7 @@
 
 ### Current Status (as of 2026_12_31)
 <!-- BUG-141 task/unilang/bug/141_docs_call_released_routing_unreleased.md — default-command routing shipped in the published 0.60.0 -->
-Phases 1–5, 7, and 9 are complete. Phase 6 (Performance Hardening) has 3 of 4 milestones done; the final benchmark audit (M6.4) is not started. Phase 8 (Web API, MCP & Query Modalities) is in progress: the modality design (M8.1), `OutputSchema` (M8.2a), and its mandatory, typed enforcement (M8.2c) are done, and the companion crates (M8.2b, M8.3–M8.8) are not started. `OutputSchema`, default-command routing, and the universal `help` parameter (invariant 009) are on `master` but not in the published `0.60.0` crate — see the Unreleased section of `changelog.md`.
+Phases 1–5, 7, and 9 are complete. Phase 6 (Performance Hardening) has 3 of 4 milestones done; the final benchmark audit (M6.4) is not started. Phase 8 (Web API, MCP & Query Modalities) is in progress: the modality design (M8.1), `OutputSchema` (M8.2a), its mandatory, typed enforcement (M8.2c), the JSON Schema crate `unilang_schema` (M8.2b), the MCP server `unilang_mcp` and its example (M8.5, M8.6), and the REST API `unilang_http` and its example (M8.4) are done; OpenAPI document generation (M8.3) is in progress, and the query crate (M8.7, M8.8) is not started. `OutputSchema`, default-command routing, and the universal `help` parameter (invariant 009) are on `master` but not in the published `0.60.0` crate — see the Unreleased section of `changelog.md`.
 
 **Legend:**
 *   ⚫ : Not Started
@@ -130,31 +130,36 @@ Phases 1–5, 7, and 9 are complete. Phase 6 (Performance Hardening) has 3 of 4 
 *   **Outcome:** A versatile, multi-modal framework that can serve its command registry as a RESTful API or an MCP server, and let callers query any command's output with SQL-comparable completeness — without `unilang` core gaining a single new dependency.
 
 *   [✅] **M8.1: modality_design_web_api:**
-    *   **Deliverable:** A design covering: target crate layout (`unilang_schema_export`, `unilang_openapi`, `unilang_mcp`, `unilang_query`, each small and single-purpose); the `OutputSchema` type; the `Kind` description-language invariant (grammar + the serialize/deserialize asymmetry hazard); the JMESPath-based query language; and how the dormant `http_method_hint`/`idempotent`/`permissions` fields map onto REST and MCP.
+    *   **Deliverable:** A design covering: target crate layout (`unilang_schema_export`, built as `unilang_schema`; `unilang_openapi`; `unilang_mcp`; `unilang_query` — each small and single-purpose); the `OutputSchema` type; the `Kind` description-language invariant (grammar + the serialize/deserialize asymmetry hazard); the JMESPath-based query language; and how the dormant `http_method_hint`/`idempotent`/`permissions` fields map onto REST and MCP.
     *   **Completed:** 2026_12_12. Design captured in `docs/feature/006_web_api_modality.md`, `docs/feature/007_structured_query.md`, and `docs/invariant/007_kind_description_language.md`. Supersedes an earlier draft that placed all generator code inside `unilang` itself and omitted the query language entirely.
 *   [✅] **M8.2a: type_implement_output_schema:**
     *   **Prerequisites:** M8.1
     *   **Deliverable:** `OutputSchema`/`OutputFieldDefinition`, landing in `unilang` core, with full plumbing across the builder, serde, static-data, codegen, and proc-macro authoring paths (FR-SCHEMA-1).
-    *   **Completed:** 2026_12_12. Lands in `src/data/output_schema.rs` + full plumbing (builder/accessors/serde/static-data/`conversions.rs`/both YAML codegen paths/`#[command]` macro scalar inference). Covered by `tests/data/output_schema_field_*.rs`, `tests/data/kind_serde_asymmetry.rs`, and `module/unilang_meta/tests/smoke_test.rs`'s output_schema-inference tests. **Follow-up (same day):** documented and tested the third `kind`/`fields` interpretation — a list of records (`Kind::List(Box::new(Kind::Object), _)`) — and fixed two `generate_kind_string()` codegen bugs it exposed (List/Map silently discarded their item/key/value `Kind`; `Object` mismapped to `StaticKind::JsonString`). See `docs/feature/006_web_api_modality.md` FR-SCHEMA-1. **Superseded in part by M8.2c:** the field is no longer an `Option`, and `#[command]` no longer infers the schema from scalar type names.
-*   [⚫] **M8.2b: crate_create_schema_export:**
+    *   **Completed:** 2026_12_12. Lands in `src/data/output_schema.rs` + full plumbing (builder/accessors/serde/static-data/`conversions.rs`/both YAML codegen paths/`#[command]` macro scalar inference). Covered by `tests/data/output_schema_field_*.rs`, `tests/data/kind_text_round_trip.rs` (then `kind_serde_asymmetry.rs`), and `module/unilang_meta/tests/smoke_test.rs`'s output_schema-inference tests. **Follow-up (same day):** documented and tested the third `kind`/`fields` interpretation — a list of records (`Kind::List(Box::new(Kind::Object), _)`) — and fixed two `generate_kind_string()` codegen bugs it exposed (List/Map silently discarded their item/key/value `Kind`; `Object` mismapped to `StaticKind::JsonString`). See `docs/feature/006_web_api_modality.md` FR-SCHEMA-1. **Superseded in part by M8.2c:** the field is no longer an `Option`, and `#[command]` no longer infers the schema from scalar type names. **Later:** a record's fields moved into `Kind::Record` (`FieldDefinition`), so `OutputFieldDefinition` is gone and records nest at any depth.
+*   [✅] **M8.2b: crate_create_schema_export:**
     *   **Prerequisites:** M8.1
-    *   **Deliverable:** New `unilang_schema_export` crate — the shared `Kind`/`ArgumentDefinition`/`OutputSchema` → JSON Schema translation core (FR-SCHEMA-2..4).
+    *   **Deliverable:** New `unilang_schema` crate (planned as `unilang_schema_export`) — the shared `Kind`/`ArgumentDefinition`/`OutputSchema`/`ErrorSchema` → JSON Schema translation core (FR-SCHEMA-2..4).
+    *   **Completed:** 2026_12_31. `kind_schema`, `input_schema`, `output_schema` and `error_schema`, each read back without loss by its `*_from_schema` counterpart through `x-unilang-*` keywords; `strip_extensions` for standard-only consumers; `CommandContract` for one command's whole contract. Its tests check every schema against the draft 2020-12 meta-schema.
 *   [✅] **M8.2c: type_enforce_output_schema:**
     *   **Prerequisites:** M8.2a
     *   **Deliverable:** Make an undeclared or false output schema impossible: a non-`Option` field rejected at the earliest point on every authoring path (FR-SCHEMA-1), well-formedness (FR-SCHEMA-5), typed output through `CommandOutput` and `register_typed` (FR-SCHEMA-6, FR-REG-14), and a debug-build conformance check for untyped routines (FR-SCHEMA-7).
     *   **Completed:** 2026_12_31 (task 121). `#[command]` takes the schema from its return type's `CommandOutput` impl, and `#[derive( CommandOutput )]` covers records. `CommandDefinition::new()` was removed. See `docs/invariant/008_mandatory_output_schema.md`.
-*   [⚫] **M8.3: crate_create_openapi:**
+*   [⏳] **M8.3: crate_create_openapi:**
     *   **Prerequisites:** M8.1, M8.2b
     *   **Deliverable:** New `unilang_openapi` crate — OpenAPI v3+ document generation (FR-WEBAPI-1..4) and HTTP-request-to-command mapping (FR-WEBAPI-5..6), bundled in one crate.
-*   [⚫] **M8.4: example_create_web_api:**
-    *   **Prerequisites:** M8.3
-    *   **Deliverable:** A standalone example application (own `Cargo.toml`, empty `[workspace]`) that serves a `unilang` registry as a REST API (FR-WEBAPI-7).
-*   [⚫] **M8.5: crate_create_mcp:**
+    *   **Progress:** 2026_12_31. The request mapping (FR-WEBAPI-2, -5, -6) landed in its own crate, `unilang_http`, rather than bundled with the generator: serving requests needs axum and tokio, writing a document doesn't. Document generation (FR-WEBAPI-1, -3, -4) is not started.
+*   [✅] **M8.4: example_create_web_api:**
+    *   **Prerequisites:** M8.3's request mapping (`unilang_http`)
+    *   **Deliverable:** An example that serves a `unilang` registry as a REST API, keeping the HTTP stack out of `unilang`'s own dependency tree (FR-WEBAPI-7).
+    *   **Completed:** 2026_12_31. `module/unilang_http/examples/notes_api.rs`; the adapter crate gives the isolation the planned standalone application (own `Cargo.toml`, empty `[workspace]`) was for.
+*   [✅] **M8.5: crate_create_mcp:**
     *   **Prerequisites:** M8.1, M8.2b
     *   **Deliverable:** New `unilang_mcp` crate — MCP tool-list generation (FR-MCP-1..2) and `tools/call` mapping (FR-MCP-3..4), bundled in one crate.
-*   [⚫] **M8.6: example_create_mcp_server:**
+    *   **Completed:** 2026_12_31. Tools, annotations from `effect` and `idempotent`, `structuredContent`, errors as `isError` envelopes, over stdio and (feature `http`) Streamable HTTP, which runs calls through `unilang_http`.
+*   [✅] **M8.6: example_create_mcp_server:**
     *   **Prerequisites:** M8.5
-    *   **Deliverable:** A standalone example application, same isolation as M8.4, that serves a `unilang` registry as an MCP server (FR-MCP-5).
+    *   **Deliverable:** An example, with the same isolation as M8.4, that serves a `unilang` registry as an MCP server (FR-MCP-5).
+    *   **Completed:** 2026_12_31. `module/unilang_mcp/examples/text_tools.rs`.
 *   [⚫] **M8.7: crate_create_query:**
     *   **Prerequisites:** M8.1
     *   **Deliverable:** New `unilang_query` crate — JMESPath-based `query::` argument support (FR-QUERY-1..4). Independent of M8.2b/M8.3/M8.5; needs no JSON Schema translation.

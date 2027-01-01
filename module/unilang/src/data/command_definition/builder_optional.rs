@@ -1,6 +1,8 @@
 //! Optional-field setter methods for CommandDefinitionBuilder.
 
 use crate::data::argument_types::ArgumentDefinition;
+use crate::data::error_schema::ErrorSchema;
+use crate::data::command_semantics::Effect;
 use super::builder::CommandDefinitionBuilder;
 
 // Methods for optional fields - available on all states
@@ -119,6 +121,34 @@ impl< Name, Desc, Ns, Hint, Status, Version, Schema >
   pub fn show_version_in_help( mut self, show : bool ) -> Self
   {
     self.show_version_in_help = show;
+    self
+  }
+
+  /// Sets the failures the command declares (optional field, defaults to none).
+  pub fn error_schema( mut self, error_schema : ErrorSchema ) -> Self
+  {
+    self.error_schema = error_schema;
+    self
+  }
+
+  /// Sets what running the command does to state (optional field, defaults to undeclared).
+  pub fn effect( mut self, effect : Effect ) -> Self
+  {
+    self.effect = Some( effect );
+    self
+  }
+
+  /// Sets the surfaces the command is exposed on (optional field, defaults to all surfaces).
+  pub fn surfaces( mut self, surfaces : Vec< String > ) -> Self
+  {
+    self.surfaces = surfaces;
+    self
+  }
+
+  /// Adds one annotation, replacing an earlier value for the same key.
+  pub fn annotation( mut self, key : impl Into< String >, value : impl Into< String > ) -> Self
+  {
+    self.annotations.insert( key.into(), value.into() );
     self
   }
 }

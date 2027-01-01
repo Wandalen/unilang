@@ -6,7 +6,7 @@ use super::metrics::PerformanceMetrics;
 use super::traits::RegistryMode;
 
 /// Optimized dynamic command storage with intelligent caching
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct DynamicCommandMap
 {
   /// Registry operation mode

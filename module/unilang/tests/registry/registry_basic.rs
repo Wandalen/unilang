@@ -34,7 +34,15 @@ const TEST_STATIC_COMMANDS_INTERNAL: phf::Map<&'static str, &'static StaticComma
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema::new(StaticKind::String),
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   },
 };
 
@@ -57,6 +65,50 @@ fn test_command_registry_from_static_commands_basic() {
   let cmd = registry.command(".test_static").expect("Test static command should exist");
   assert_eq!(cmd.name().to_string(), ".test_static", "Command name should match");
   assert_eq!(cmd.description().to_string(), "Test static command", "Command description should match");
+}
+
+/// Code that only reads commands takes either registry through `CommandRegistryTrait` — what
+/// the trait's doc now claims, and all it claims.
+///
+/// ## Root Cause
+///
+/// The trait's doc said Pipeline, SemanticAnalyzer and Interpreter work with any registry
+/// through it; that genericity was planned and never built — all three take the concrete
+/// `CommandRegistry`.
+///
+/// ## Why Not Caught
+///
+/// No test or doc example used the trait generically; the only check cast one registry to
+/// `&dyn CommandRegistryTrait`, which says nothing about its consumers.
+///
+/// ## Fix Applied
+///
+/// `src/registry/traits.rs` documents the trait as the read interface both registries
+/// implement, names the concrete type the three components take, and shows generic use in a
+/// compiled doc example.
+///
+/// ## Prevention
+///
+/// This test reads both registries through one generic function, so the claim the doc makes
+/// is compiled.
+///
+/// ## Pitfall
+///
+/// An interface doc listing its consumers goes stale when they aren't migrated; compile the
+/// claimed use instead of naming it.
+// test_kind: bug_reproducer(BUG-144)
+#[test]
+fn registry_trait_serves_generic_readers() {
+  fn lookup<R: CommandRegistryTrait>(registry: &R, name: &str) -> Option<String> {
+    registry.command(name).map(|command| command.description().to_string())
+  }
+
+  let dynamic = CommandRegistry::new();
+  let static_registry = unilang::registry::StaticCommandRegistry::from_commands(&TEST_STATIC_COMMANDS);
+
+  assert!(lookup(&dynamic, ".help").is_some());
+  assert_eq!(lookup(&static_registry, ".test_static").as_deref(), Some("Test static command"));
+  assert!(lookup(&dynamic, ".test_static").is_none());
 }
 
 #[test]

@@ -184,7 +184,7 @@ fn static_registry_binds_matching_and_rejects_contradicting_routines()
   assert_mismatch( registry.register_typed( drift, report_routine ), ".stat_drift", "'String'" );
   assert!( registry.routine( ".stat_drift" ).is_none(), "a rejected routine must not be bound" );
 
-  let pipeline = Pipeline::new( registry.into() );
+  let pipeline = Pipeline::from_static( registry );
   let result = pipeline.process_command_simple( ".stat_report" );
   assert!( result.is_success(), "{:?}", result.error );
   assert_eq!( result.outputs[ 0 ].format, "json" );

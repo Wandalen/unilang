@@ -45,10 +45,20 @@ use super::*;
         auto_help_enabled,
         category,
         show_version_in_help,
+        short_desc,
+        hidden_from_list,
+        priority,
+        group,
         output_schema,
+        error_schema,
+        effect,
+        surfaces,
+        annotations,
       } = static_cmd;
 
       let output_schema : OutputSchema = ( &output_schema ).into();
+      let error_schema = crate::data::ErrorSchema::new( error_schema.iter().map( core::convert::Into::into ).collect() )
+        .expect( "static error codes are distinct; the code generators check it at build time" );
 
       let cmd_status = if deprecation_message.is_empty()
       {
@@ -86,12 +96,15 @@ use super::*;
       .with_examples( examples.iter().map( | &s | s.to_string() ).collect() )
       .with_auto_help( auto_help_enabled )
       .with_category( category )
-      // BUG-143 task/unilang/bug/143_static_commands_drop_listing_fields.md — constants stand in for the manifest's values
-      .with_short_desc( "" )
-      .with_hidden_from_list( false )
-      .with_priority( 0 )
-      .with_group( "" )
+      .with_short_desc( short_desc )
+      .with_hidden_from_list( hidden_from_list )
+      .with_priority( priority )
+      .with_group( group )
       .with_show_version_in_help( show_version_in_help )
+      .with_error_schema( error_schema )
+      .with_effect( effect )
+      .with_surfaces( surfaces.iter().map( | &s | s.to_string() ).collect() )
+      .with_annotations( annotations.iter().map( | &( key, value ) | ( key.to_string(), value.to_string() ) ).collect() )
     }
   }
 
@@ -173,6 +186,21 @@ use super::*;
         kind : kind.into(),
         description : description.to_string(),
         sensitive : *sensitive,
+      }
+    }
+  }
+
+  impl From< &StaticErrorDefinition > for crate::data::ErrorDefinition
+  {
+    fn from( static_error : &StaticErrorDefinition ) -> Self
+    {
+      // Destructure by reference so the compiler errors if StaticErrorDefinition gains a new field.
+      let StaticErrorDefinition { code, description, details } = static_error;
+      crate::data::ErrorDefinition
+      {
+        code : code.parse().expect( "static error codes are valid; the code generators check them at build time" ),
+        description : description.to_string(),
+        details : details.as_ref().map( core::convert::Into::into ),
       }
     }
   }

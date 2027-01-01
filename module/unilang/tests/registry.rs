@@ -30,4 +30,6 @@ mod registry {
   mod register_or_replace;
   mod register_typed;
   mod concurrency;
+  mod shared_registry;
+  mod scoped_lookup;
 }

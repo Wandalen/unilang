@@ -9,29 +9,28 @@
 
 ### Abstract
 
-This instance is a full-surface companion to [001_public_types.md](001_public_types.md): where that document curates the headline public types and operations integrators actually touch, this one mechanically enumerates **every** public item in `src/` — 477 items total (53 structs, 16 enums, 3 traits, 405 functions, including inherent-impl methods) across 55 of the crate's 73 source files (~17,304 lines). Four files' descriptions below are sourced directly from their own module-level `//!` doc comment rather than their directory's `readme.md` Responsibility Table, because that table is missing a row for them — flagged inline at each occurrence; this is a pre-existing documentation gap in those four files' own directories, not introduced by this instance.
+This instance is a full-surface companion to [001_public_types.md](001_public_types.md): where that document curates the headline public types and operations integrators actually touch, this one mechanically enumerates **every** public item in `src/` — 577 items total (63 structs, 17 enums, 4 traits, 493 functions, including inherent-impl methods) across 66 of the crate's 85 source files (~20,900 lines). Two files' descriptions below are sourced directly from their own module-level `//!` doc comment rather than their directory's `readme.md` Responsibility Table, because that table is missing a row for them — flagged inline at each occurrence; this is a pre-existing documentation gap in those two files' own directories, not introduced by this instance.
 
 ### Snapshot
 
 | | |
 |---|---|
-| **As of** | 2026-12-31 (`master` with task 121's mandatory output schema; first cataloged 2026-12-21 at commit `9f775cec`) |
+| **As of** | 2026-12-31 (`master` with the execution context, async routines, JSON calls, declared errors and semantics, and the recursive `Kind`; first cataloged 2026-12-21 at commit `9f775cec`) |
 | **GitHub** | https://github.com/Wandalen/unilang |
-| **Role in workspace** | Core execution engine of a 5-member Cargo workspace (`unilang`, `unilang_parser`, `unilang_help`, `unilang_meta`, `cargo_unilang`); `unilang` itself is the large majority of the workspace's total source — this instance covers only this one crate |
-| **Source size** | 73 `.rs` files, ~17,304 lines, under `src/` |
-| **Public structs** | 53 |
-| **Public enums** | 16 |
-| **Public traits** | 3 |
-| **Public functions** | 405 (free functions and inherent-impl methods; trait-impl methods are excluded — Rust does not permit re-declaring `pub` on them, visibility comes from the trait) |
-| **Total public items** | 477 |
-| **Recent work reflected here** | Task 121, the mandatory output schema: `src/data/command_output.rs` (`CommandOutput`, `OutputValue`), `src/data/output_conformance.rs` (`check_output`), `register_typed` on both registries, and the removal of `CommandDefinition::new` and `StaticCommandDefinition::with_output_schema`; see [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md). The universal `help` parameter: `src/data/reserved_parameter.rs` (`is_reserved_parameter`), `validate_reserved_parameters`, and the removal of `with_help_detection` from `Pipeline` and `SemanticAnalyzer`; see [009_universal_help_parameter.md](../invariant/009_universal_help_parameter.md) |
+| **Role in workspace** | Core execution engine of an 8-member Cargo workspace (`unilang`, `unilang_parser`, `unilang_help`, `unilang_meta`, `cargo_unilang`, `unilang_schema`, `unilang_mcp`, `unilang_http`); `unilang` itself is the large majority of the workspace's total source — this instance covers only this one crate |
+| **Source size** | 85 `.rs` files, ~20,900 lines, under `src/` |
+| **Public structs** | 63 |
+| **Public enums** | 17 |
+| **Public traits** | 4 |
+| **Public functions** | 493 (free functions and inherent-impl methods; trait-impl methods are excluded — Rust does not permit re-declaring `pub` on them, visibility comes from the trait) |
+| **Total public items** | 577 |
+| **Recent work reflected here** | Task 121, the mandatory output schema: `src/data/command_output.rs` (`CommandOutput`, `OutputValue`), `src/data/output_conformance.rs` (`check_output`), `register_typed` on both registries, and the removal of `CommandDefinition::new` and `StaticCommandDefinition::with_output_schema`; see [008_mandatory_output_schema.md](../invariant/008_mandatory_output_schema.md). The universal `help` parameter: `src/data/reserved_parameter.rs` (`is_reserved_parameter`), `validate_reserved_parameters`, and the removal of `with_help_detection` from `Pipeline` and `SemanticAnalyzer`; see [009_universal_help_parameter.md](../invariant/009_universal_help_parameter.md). The recursive `Kind` (`Bytes`, `Nullable`, `Union`, `Record` with `FieldDefinition`) and its round-tripping text form. Declared semantics and errors: `src/data/command_semantics.rs` (`Effect`), `src/data/error_code.rs` (`CustomCode`), `src/data/error_schema.rs`, `src/data/value_conformance.rs`. Running commands: `src/interpreter/` (`ExecutionContext`, `CancellationToken`, `OutputSink`), `run_async`, `register_async`, `process_command_async`, and JSON calls (`src/semantic/json_call.rs`, `process_json_command`). `src/registry/shared.rs` (`SharedCommandRegistry`), `src/registry/version_requirement.rs` (`VersionRequirement`) and `src/data/schema_fingerprint.rs` (`SchemaFingerprint`) |
 
 ### Method
 
-Generated by walking every `.rs` file under `src/` for lines matching `pub struct`/`pub enum`/`pub trait`/`pub fn` (excluding `pub(crate)`, `pub(super)`, `pub(self)`, and `pub(in ...)` restricted-visibility forms, which are not part of the external public API), pairing each with the first line of its own `///` doc comment. Every one of the 477 items found has a doc comment — none were undocumented at extraction time. Items are listed in source order within each file; files are grouped by module following `src/readme.md`'s own Responsibility Table order.
+Generated by walking every `.rs` file under `src/` for lines matching `pub struct`/`pub enum`/`pub trait`/`pub fn` (`pub const fn` and `pub async fn` included; excluding `pub(crate)`, `pub(super)`, `pub(self)`, and `pub(in ...)` restricted-visibility forms, which are not part of the external public API), pairing each with the first sentence of its own `///` doc comment (its first paragraph up to the first period outside inline code), which may sit above attributes and plain `//` comments. Every one of the 577 items found has a doc comment — none were undocumented at extraction time. Items are listed in source order within each file; files are grouped by module following `src/readme.md`'s own Responsibility Table order.
 
 ### Public Item Catalog
-
 ### data/
 
 Core domain types for command definitions, arguments, namespaces, and validated values.
@@ -54,10 +53,11 @@ Full definition and construction of `CommandDefinition` (split from the former `
 - `has_auto_help` — Returns true if this command should automatically generate a help counterpart.
 - `full_name` — Constructs the full command name from namespace and name components.
 - `generate_help_command` — Generates a corresponding help command definition for this command.
+- `is_exposed_on` — `true` when the command is exposed on `surface` — it lists no surfaces at all (exposed everywhere), or it lists this one.
 
 ##### `src/data/command_definition/builder.rs`
 
-`CommandDefinitionBuilder` struct, type-state markers, setter methods
+`CommandDefinitionBuilder` struct, type-state markers, required-field setters
 
 **Structs:**
 
@@ -87,7 +87,7 @@ Full definition and construction of `CommandDefinition` (split from the former `
 
 ##### `src/data/command_definition/builder_optional.rs`
 
-Optional-field setter methods for `CommandDefinitionBuilder` (not in command_definition/readme.md's table — sourced from its own module doc comment)
+Setters for the builder's optional fields
 
 **Functions:**
 
@@ -107,6 +107,10 @@ Optional-field setter methods for `CommandDefinitionBuilder` (not in command_def
 - `priority` — Sets the command priority (optional field, defaults to 0).
 - `group` — Sets the command group (optional field, defaults to empty string).
 - `show_version_in_help` — Sets whether version is displayed in help output (optional field, defaults to true).
+- `error_schema` — Sets the failures the command declares (optional field, defaults to none).
+- `effect` — Sets what running the command does to state (optional field, defaults to undeclared).
+- `surfaces` — Sets the surfaces the command is exposed on (optional field, defaults to all surfaces).
+- `annotation` — Adds one annotation, replacing an earlier value for the same key.
 
 ##### `src/data/command_definition/accessors.rs`
 
@@ -136,7 +140,12 @@ Additional accessor methods for command metadata
 - `priority` — Returns the command priority
 - `group` — Returns the command group
 - `show_version_in_help` — Returns whether version should be displayed in help output
-- `output_schema` — Returns the output schema. Every command has one (FR-SCHEMA-1).
+- `output_schema` — Returns the output schema.
+- `error_schema` — Returns the failures this command declares it can report.
+- `effect` — Returns what running the command does to state, if declared.
+- `surfaces` — Returns the surfaces the command is exposed on; empty means all (see `is_exposed_on`).
+- `annotations` — Returns the command's annotations, ordered by key.
+- `annotation` — Returns one annotation's value.
 - `with_name` — Sets the command name (validated)
 - `with_description` — Sets the command description
 - `with_arguments` — Sets the command arguments
@@ -160,19 +169,19 @@ Additional accessor methods for command metadata
 - `with_group` — Sets the command group
 - `with_show_version_in_help` — Sets whether version is displayed in help output
 - `with_output_schema` — Replaces the output schema
+- `with_error_schema` — Replaces the declared failures
+- `with_effect` — Sets or clears the declared effect
+- `with_surfaces` — Replaces the surfaces the command is exposed on
+- `with_annotations` — Replaces the annotations
 
 #### `src/data/argument_types.rs`
 
-`ArgumentDefinition`, `ArgumentAttributes`, `ValidationRule`
+`ArgumentDefinition`, `ArgumentAttributes`
 
 **Structs:**
 
 - `ArgumentAttributes` — Holds attributes and configuration for a specific argument within a command.
 - `ArgumentDefinition` — Defines an argument within a command, including its name, type, and constraints.
-
-**Enums:**
-
-- `ValidationRule` — Validation rule for argument values.
 
 **Functions:**
 
@@ -182,6 +191,18 @@ Additional accessor methods for command metadata
 - `with_validation_rules` — Adds validation rules to the argument (fluent API).
 - `with_sensitive` — Marks the argument as sensitive (fluent API).
 - `with_interactive` — Marks the argument as interactive (fluent API).
+
+#### `src/data/validation_rule.rs`
+
+`ValidationRule` and its text form (also compiled by the build script)
+
+**Enums:**
+
+- `ValidationRule` — Validation rule for argument values.
+
+**Functions:**
+
+- `static_expr` — This rule as a constant `StaticValidationRule` expression for generated code, with an absolute path, e.g.
 
 #### `src/data/reserved_parameter.rs`
 
@@ -193,21 +214,17 @@ The `help` parameter name every command accepts
 
 #### `src/data/output_schema.rs`
 
-`OutputSchema`, `OutputFieldDefinition` — declared result shape
+`OutputSchema` — declared result shape, with its `fields:` form
 
 **Structs:**
 
 - `OutputSchema` — Describes the shape of a command's successful result.
-- `OutputFieldDefinition` — Describes one named field of a record-shaped `OutputSchema`.
 
 **Functions:**
 
-- `new` — Creates a bare scalar output schema (empty `fields`, empty `description`).
+- `new` — Creates a schema for `kind` with an empty description, not sensitive.
 - `with_description` — Sets the description (fluent API).
-- `with_fields` — Sets the fields, implying a record-shaped result — a single record when
-- `new` — Creates a new, required output field with an empty description.
-- `with_description` — Sets the description (fluent API).
-- `with_optional` — Marks the field optional (fluent API).
+- `with_sensitive` — Marks the whole result sensitive (fluent API).
 
 #### `src/data/output_conformance.rs`
 
@@ -216,6 +233,7 @@ The `help` parameter name every command accepts
 **Functions:**
 
 - `check_output` — Checks `output` against this schema (FR-SCHEMA-7).
+- `output_json` — `output` as the JSON value its kind describes (feature `json_parser`) — what a JSON projection returns, such as an MCP tool's `structuredContent` or an HTTP body.
 
 #### `src/data/command_output.rs`
 
@@ -228,16 +246,26 @@ The `help` parameter name every command accepts
 
 #### `src/data/kind.rs`
 
-`Kind` enum and its parse/conversion/format impls
+`Kind`, `FieldDefinition`, and the kind text form's reader and writer
+
+**Structs:**
+
+- `FieldDefinition` — One named, typed field of a `Kind::Record`.
 
 **Enums:**
 
-- `Kind` — Represents the data type and structure of an argument or value.
+- `Kind` — The data type and structure of an argument, an output, or an error's details.
 
 **Functions:**
 
-- `is_record` — `true` when an output schema of this kind describes records: `Object` itself, or a
-- `output_fields_error` — Checks an output schema's field names against this kind (FR-SCHEMA-5): a record kind
+- `new` — Creates a required, non-sensitive field with an empty description.
+- `with_description` — Sets the description (fluent API).
+- `with_optional` — Marks the field optional (fluent API).
+- `with_sensitive` — Marks the field sensitive (fluent API).
+- `structure_error` — Checks the structure every use of a kind needs: each `Enum` has a choice, each `Union` at least two members, each `Record` at least one field, with non-empty, unique names.
+- `output_kind_error` — Checks this kind as a description of a command's output (FR-SCHEMA-5): the rules of `structure_error`, and the result can't be undescribed records — `Object` at the top, or as the items of a top-level `List`/`Nullable`, must name its fields as a `Record`.
+- `has_same_shape` — `true` when `other` promises consumers the same data: the same kinds throughout, with records matching field for field by name, kind, optionality and sensitivity.
+- `static_expr` — This kind as a constant `StaticKind` expression for generated code, with absolute paths (`::unilang::static_data::StaticKind::List( &::unilang::static_data::StaticKind::Integer, None )`) so it needs no import.
 
 #### `src/data/command_status.rs`
 
@@ -257,23 +285,102 @@ The `help` parameter name every command accepts
 - `deprecation_info` — Gets deprecation metadata if this command is deprecated.
 - `construct_full_command_name` — Helper function to construct a full command name from namespace and name components.
 
+#### `src/data/command_semantics.rs`
+
+`Effect`, surfaces, and annotations — a command's declared behavior
+
+**Enums:**
+
+- `Effect` — What running a command does to the state it touches.
+
+**Functions:**
+
+- `as_str` — The text form: `read_only`, `mutating`, `destructive`.
+- `static_expr` — This effect as a constant expression for generated code, with an absolute path.
+- `surface_problem` — `None` when `surface` is a valid surface name (`cli`, `mcp`, `http`, `my-gui`), otherwise what's wrong with it.
+- `annotation_key_problem` — `None` when `key` is a valid annotation key — lowercase identifiers joined by `.`, such as `docs.url` or `audit` — otherwise what's wrong with it.
+- `check_exposure` — Checks a command's surfaces and annotation keys together, naming the first problem.
+
 #### `src/data/error_types.rs`
 
-Domain-specific error variants for data operations
+`ErrorData` — a failure's code, message, details, and cause
 
 **Structs:**
 
 - `ErrorData` — Represents an error that occurred during command execution
 
+**Functions:**
+
+- `new` — Creates a new `ErrorData` with no source error
+- `with_source` — Creates a new `ErrorData` with a source error for chaining
+- `with_details` — Attaches structured details, replacing any already attached.
+- `to_json` — This error as JSON, `{ "code", "message", "details" }` with `details` only when present (feature `json_parser`): the envelope JSON projections such as MCP and HTTP report.
+
+#### `src/data/error_code.rs`
+
+`ErrorCode` and the namespaced `CustomCode`
+
+**Structs:**
+
+- `CustomCodeError` — Why a text isn't a valid error code.
+- `CustomCode` — An integrator-defined error code: `namespace.NAME`.
+
 **Enums:**
 
-- `ErrorCode` — Standard error codes for command execution failures
+- `ErrorCode` — The machine-readable identity of a failure.
 
 **Functions:**
 
-- `as_str` — Returns the canonical string representation of the error code.
-- `new` — Creates a new `ErrorData` with no source error
-- `with_source` — Creates a new `ErrorData` with a source error for chaining
+- `new` — Checks `code` and wraps it.
+- `as_str` — The code as written: `billing.CARD_DECLINED`.
+- `namespace` — Everything before the last `.`: `billing`.
+- `name` — Everything after the last `.`: `CARD_DECLINED`.
+- `custom` — A `Custom` code, checked by `CustomCode::new`.
+- `as_str` — The code's text: `UNILANG_COMMAND_NOT_FOUND`, or a custom code as written.
+- `is_builtin` — `true` for the framework's own codes, `false` for `Custom`.
+
+#### `src/data/error_schema.rs`
+
+`ErrorSchema`, `ErrorDefinition` — the failures a command declares
+
+**Structs:**
+
+- `ErrorDefinition` — One failure a command may report.
+- `ErrorSchema` — The failures a command declares, at most one declaration per code.
+
+**Functions:**
+
+- `new` — A declaration without details.
+- `with_details` — Declares the shape of this failure's details.
+- `new` — Collects `errors`, in the order given.
+- `errors` — The declarations, in declaration order.
+- `get` — The declaration for `code`, if there is one.
+- `is_empty` — `true` when nothing is declared.
+- `static_expr` — This schema as a `&'static [ StaticErrorDefinition ]` expression for generated code, with absolute paths.
+
+#### `src/data/schema_fingerprint.rs`
+
+`SchemaFingerprint` — stable identity of a schema's shape
+
+**Structs:**
+
+- `SchemaFingerprint` — A stable 64-bit identity of a schema's shape: equal for schemas that promise consumers the same data, different (barring a one-in-2⁶⁴ collision) for schemas that don't.
+
+**Functions:**
+
+- `fingerprint` — This kind's `SchemaFingerprint`: equal exactly for kinds `has_same_shape` calls the same — descriptions and record field order don't count.
+- `fingerprint` — This schema's `SchemaFingerprint`: its kind, compared as `Kind::fingerprint` compares kinds, and whether the whole result is sensitive.
+- `fingerprint` — This schema's `SchemaFingerprint`: the declared codes, each with the shape of its details.
+- `schema_fingerprint` — The `SchemaFingerprint` of what a caller sends this command and gets back: the arguments in declaration order (positional binding depends on it), each with its name, kind, attributes, validation rules and aliases; the output schema; the declared errors.
+
+#### `src/data/value_conformance.rs`
+
+`Kind::check_value()` and `ErrorSchema::check_error()`
+
+**Functions:**
+
+- `check_value` — Checks that `value` is a value of this kind, all the way down.
+- `check_error` — Checks a routine's error against this schema.
 
 #### `src/data/namespace.rs`
 
@@ -282,7 +389,7 @@ Domain-specific error variants for data operations
 **Structs:**
 
 - `Namespace` — Represents a namespace within the command system.
-- `OutputData` — Represents the output of a successfully executed command. (declared in this file alongside `Namespace` — a pre-existing file/content naming mismatch, reported as-is)
+- `OutputData` — Represents the output of a successfully executed command.
 
 **Functions:**
 
@@ -464,7 +571,7 @@ Mode detection and prefix application for module aggregation
 
 ###### `src/multi_yaml/builder/private/types.rs`
 
-Domain type definitions for `CliBuilder` API
+Domain type definitions for CliBuilder API
 
 **Structs:**
 
@@ -536,7 +643,7 @@ Manages command registration, lookup, and routing (split from the former `regist
 
 #### `src/registry/traits.rs`
 
-`CommandRoutine`, `RegistryMode`, `CommandRegistryTrait`, help formatting
+`CommandRoutine`, `AsyncCommandRoutine`, `RegistryMode`, `CommandRegistryTrait`, help formatting
 
 **Enums:**
 
@@ -544,7 +651,7 @@ Manages command registration, lookup, and routing (split from the former `regist
 
 **Traits:**
 
-- `CommandRegistryTrait` — Common trait for command registries to enable interoperability.
+- `CommandRegistryTrait` — The read interface both registry types implement: `CommandRegistry` and `StaticCommandRegistry`.
 
 #### `src/registry/metrics.rs`
 
@@ -608,7 +715,7 @@ Manages command registration, lookup, and routing (split from the former `regist
 
 **Structs:**
 
-- `CommandRegistry` — A registry for commands, responsible for storing and managing all
+- `CommandRegistry` — A registry for commands, responsible for storing and managing all available command definitions.
 
 **Functions:**
 
@@ -616,11 +723,16 @@ Manages command registration, lookup, and routing (split from the former `regist
 - `command` — Retrieves a command definition by name using hybrid lookup.
 - `command_optimized` — Retrieves a command definition by name using optimized hybrid lookup with metrics.
 - `register` — Registers a command, adding it to the dynamic registry.
-- `register_or_replace` — Registers a command, replacing any dynamic command already registered under the same
+- `register_or_replace` — Registers a command, replacing any dynamic command already registered under the same full name — the explicit-overwrite alternative `register()`'s duplicate error points to.
 - `register_with_routine` — Registers a command with its executable routine at runtime.
 - `register_typed` — Registers a command with a typed routine (FR-REG-14).
+- `register_async` — Registers a command with an async routine (feature `async`); otherwise identical to `register()` plus a routine.
 - `unregister` — Removes a dynamically-registered command, returning its definition if it existed.
 - `routine` — Retrieves the routine for a given command name.
+- `async_routine` — Retrieves the async routine for a given command name (feature `async`).
+- `command_matching` — The command registered under `name`, if its version satisfies `requirement` — the guard against version skew between a caller and the commands it calls.
+- `commands_in` — Every command whose full name lies under `namespace` (`.video` holds `.video.play` and `.video.cut.fast`, not `.videos.list` or `.video` itself), with the help companions of those commands, sorted by name.
+- `unregister_namespace` — Removes every command under `namespace` (see `commands_in`) with its routine — what a plugin owning that namespace registered — and returns the removed definitions; a help companion removed along with its command isn't listed separately.
 - `commands` — Returns a collection of all command definitions (both static and dynamic).
 - `builder` — Returns a builder for creating a `CommandRegistry` with a fluent API.
 - `set_mode` — Set the registry mode for optimized command lookup.
@@ -667,7 +779,7 @@ Manages command registration, lookup, and routing (split from the former `regist
 
 #### `src/registry/help.rs`
 
-Help, listing, and validation methods for `CommandRegistry` (not in registry/readme.md's table — sourced from its own module doc comment)
+Auto-help companions and the mandatory global `.help` command
 
 **Functions:**
 
@@ -676,6 +788,32 @@ Help, listing, and validation methods for `CommandRegistry` (not in registry/rea
 - `register_with_auto_help` — Registers a command with automatic help command generation.
 - `help_for_command` — Retrieves formatted help text for any registered command.
 - `from_static_commands` — Creates a new `CommandRegistry` from static commands.
+
+#### `src/registry/shared.rs`
+
+`SharedCommandRegistry` — copy-on-write snapshots for concurrent updates
+
+**Structs:**
+
+- `SharedCommandRegistry` — A registry some threads update while others run commands from it — a plugin host, a server registering tools at runtime.
+
+**Functions:**
+
+- `new` — Shares `registry`.
+- `load` — The registry as of now; later updates don't change it.
+- `update` — Applies `change` to a copy of the registry and publishes the copy if `change` returns `Ok`.
+
+#### `src/registry/version_requirement.rs`
+
+`VersionRequirement` — which command versions a caller accepts
+
+**Structs:**
+
+- `VersionRequirement` — Which versions of a command a caller accepts — what `CommandRegistry::command_matching` checks, so a caller built against one version of a command doesn't silently run an incompatible one.
+
+**Functions:**
+
+- `matches` — Whether `version` satisfies this requirement.
 
 ### pipeline/
 
@@ -691,12 +829,15 @@ Orchestrates parse → semantic analysis → execution flow (split from the form
 
 **Functions:**
 
-- `new` — Creates a new pipeline with the given command registry.
+- `new` — Creates a new pipeline with the given command registry — owned, or a shared snapshot such as `SharedCommandRegistry::load()`.
 - `from_static` — Creates a new pipeline from a static command registry.
 - `with_parser_options` — Creates a new pipeline with custom parser options.
 - `registry` — Gets a reference to the command registry.
 - `registry_mut` — Gets a mutable reference to the command registry.
 - `process_command` — Processes a single command string through the complete pipeline.
+- `process_command_async` — Processes a single command string like `process_command`, awaiting async routines on the caller's executor (feature `async`).
+- `process_json_command` — Runs `command` with JSON arguments instead of command text (feature `json_parser`): the entry point for adapters receiving structured calls, such as MCP `tools/call` or an HTTP request body.
+- `process_json_command_async` — `process_json_command` awaiting async routines on the caller's executor (features `json_parser` and `async`).
 - `process_command_simple` — Processes a single command string with a default execution context.
 - `validate_command` — Validates a command string without executing it.
 - `validate_batch` — Validates multiple command strings without executing them.
@@ -743,6 +884,8 @@ Structured result and error types for the pipeline (not in pipeline/readme.md's 
 
 **Functions:**
 
+- `succeeded` — A successful result carrying `outputs`.
+- `failed` — A failed result: `message` for people, `error_data` for programs.
 - `is_success` — Returns true if command executed successfully.
 - `is_error` — Returns true if command failed.
 - `error_message` — Returns error message if any.
@@ -785,7 +928,16 @@ Validates parsed instructions against the command registry (split from the forme
 - `has_argument` — Returns true if the argument exists (regardless of type).
 - `get_value` — Gets a raw Value reference for an argument, returning None if not found.
 - `new` — Creates a new `SemanticAnalyzer`.
+- `with_surface` — Resolves only the commands exposed on `surface` (`CommandDefinition::is_exposed_on`): any other command is reported as not found and left out of help listings.
 - `analyze` — Analyzes the program and returns a list of verified commands or an error.
+
+#### `src/semantic/json_call.rs`
+
+Verifying calls given as a command name and JSON arguments
+
+**Functions:**
+
+- `verify_json_call` — Verifies a call given as a command name and JSON arguments (feature `json_parser`) — what an adapter receiving structured calls (an MCP `tools/call`, an HTTP body) runs instead of building command text.
 
 ### `src/interpreter.rs`
 
@@ -793,15 +945,64 @@ Command execution engine
 
 **Structs:**
 
-- `ExecutionContext` — The execution context for a command.
 - `Interpreter` — The interpreter for Unilang commands.
 
 **Functions:**
 
-- `is_deadline_exceeded` — Returns `true` if a `deadline` is set and has already passed.
-- `is_cancelled` — Returns `true` if cancellation has been requested via the shared `cancelled` flag.
 - `new` — Creates a new `Interpreter`.
 - `run` — Runs the commands and returns a list of outputs or an error.
+- `run_async` — Runs the commands like `run`, awaiting async routines (feature `async`) on the caller's executor — any executor: unilang depends on none.
+
+### interpreter/
+
+Execution context and cancellation for running commands
+
+#### `src/interpreter/execution_context.rs`
+
+`ExecutionContext` and the `OutputSink` streaming trait
+
+**Structs:**
+
+- `ExecutionContext` — The execution context for a command.
+
+**Traits:**
+
+- `OutputSink` — Receives output a routine streams while it runs — progress lines, partial results.
+
+**Functions:**
+
+- `new` — A context with no trace id, deadline, cancellation token, surface, extensions or sink.
+- `with_trace_id` — Sets the correlation id for tracing and logs.
+- `trace_id` — The correlation id, if one is set.
+- `with_deadline` — Sets the wall-clock deadline: no command starts after it, and a routine checking `check_interrupted()` stops at it.
+- `deadline` — The deadline, if one is set.
+- `is_deadline_exceeded` — Whether a deadline is set and has passed.
+- `with_cancellation` — Sets the cancellation token; keep a clone to cancel through.
+- `cancellation` — The cancellation token, if one is set.
+- `is_cancelled` — Whether a cancellation token is set and has been cancelled.
+- `check_interrupted` — `Err` with `ErrorCode::Cancelled` once the token is cancelled, or with `ErrorCode::DeadlineExceeded` once the deadline has passed; `Ok` otherwise.
+- `with_surface` — Sets the surface the invocation came through — `SURFACE_CLI`, `SURFACE_MCP` or any other name.
+- `surface` — The surface the invocation came through, if one is set.
+- `with_extension` — Adds a value routines can read by its type — a database handle, the caller's identity, a tenant.
+- `extension` — The extension of type `T`, if one was added.
+- `with_output_sink` — Sets the sink that receives output streamed with `emit()`.
+- `emit` — Streams one chunk of output to the sink; `false` when there is no sink, so a routine can fall back to returning everything at the end.
+
+#### `src/interpreter/cancellation.rs`
+
+`CancellationToken` and its `Cancelled` future
+
+**Structs:**
+
+- `CancellationToken` — A cancellation signal a caller keeps and the commands it runs observe.
+- `Cancelled` — The future `CancellationToken::cancelled` returns.
+
+**Functions:**
+
+- `new` — A token that isn't cancelled yet.
+- `cancel` — Cancels this token and every clone of it, waking every pending `cancelled()` future.
+- `is_cancelled` — Whether this token, or any clone of it, has been cancelled.
+- `cancelled` — A future that completes once this token is cancelled — immediately, if it already is.
 
 ### help/
 
@@ -819,12 +1020,13 @@ Thin adapter over the `unilang_help` crate: maps `CommandDefinition` into the re
 
 - `help_command_data` — Maps a command definition into the renderer-agnostic `unilang_help` model.
 - `help_param_data` — Maps one argument definition into the `unilang_help` parameter model.
-- `command_help_text` — Renders the standard help page for a command definition, honoring
-- `parameter_help_text` — Renders the parameter detail page for one parameter, honoring display-option
-- `parameter_help_or_listing` — Like `parameter_help_text`, but a request for an unknown parameter yields a
+- `command_help_text` — Renders the standard help page for a command definition, honoring `UNILANG_HELP_VERBOSITY` and display-option environment overrides.
+- `parameter_help_text` — Renders the parameter detail page for one parameter, honoring display-option environment overrides.
+- `parameter_help_or_listing` — Like `parameter_help_text`, but a request for an unknown parameter yields a listing of the command's valid parameters instead of `None` — a mistyped `param::??` is never a dead end.
 - `new` — Creates a new `HelpGenerator` with default verbosity (Level 2: Standard).
 - `from_env` — Creates a new `HelpGenerator` reading verbosity from UNILANG_HELP_VERBOSITY environment variable.
 - `with_verbosity` — Creates a new `HelpGenerator` with specified verbosity level.
+- `with_surface` — Lists only the commands exposed on `surface` (`CommandDefinition::is_exposed_on`).
 - `with_display_options` — Sets explicit display options, overriding the environment-derived defaults.
 - `set_verbosity` — Sets the verbosity level for help output.
 - `verbosity` — Gets the current verbosity level.
@@ -856,12 +1058,10 @@ String interning for zero-copy command name lookups
 
 **Functions:**
 
-- `new` — Creates a new string interner with default size limits.
-- `with_capacity` — Creates a new string interner with specified cache capacity.
 - `intern` — Interns a string, returning a 'static reference for zero-copy usage.
 - `intern_command_name` — Optimized command name construction and caching.
 - `stats` — Returns current cache statistics for monitoring and debugging.
-- `clear` — Clears all cached strings. Useful for testing and memory management.
+- `clear` — Clears all cached strings.
 - `global_interner` — Returns a reference to the global string interner instance.
 - `intern` — Convenience function to intern a string using the global interner.
 - `intern_command_name` — Convenience function to intern command names using the global interner.
@@ -877,6 +1077,8 @@ Module entry point, `Static*` struct definitions, `StaticCommandMap`
 **Structs:**
 
 - `StaticCommandDefinition` — Static, const-compatible version of `CommandDefinition`.
+- `StaticErrorDefinition` — Static, const-compatible version of `ErrorDefinition`.
+- `StaticFieldDefinition` — Static, const-compatible version of `FieldDefinition`: one field of a `StaticKind::Record`.
 
 **Enums:**
 
@@ -901,6 +1103,18 @@ Module entry point, `Static*` struct definitions, `StaticCommandMap`
 - `with_auto_help_enabled` — Sets whether to automatically generate a `.command.help` variant.
 - `with_category` — Sets the category for the command.
 - `with_show_version_in_help` — Sets whether version is displayed in help output.
+- `with_short_desc` — Sets the short one-line description for brief listings.
+- `with_hidden_from_list` — Sets whether the command is hidden from brief listings.
+- `with_priority` — Sets the sort priority within the category.
+- `with_group` — Sets the group.
+- `with_error_schema` — Sets the declared failures.
+- `with_effect` — Declares what running the command does to state.
+- `with_surfaces` — Sets the surfaces the command is exposed on.
+- `with_annotations` — Sets the annotations.
+- `new` — Creates a required, non-sensitive field with an empty description.
+- `with_description` — Sets the description for the field.
+- `with_optional` — Marks the field optional.
+- `with_sensitive` — Marks the field sensitive.
 
 #### private/
 
@@ -932,21 +1146,17 @@ Internal implementation of static command data structures and conversions.
 
 ##### `src/static_data/private/output_schema.rs`
 
-`StaticOutputSchema` and `StaticOutputFieldDefinition` structs
+`StaticOutputSchema` struct
 
 **Structs:**
 
 - `StaticOutputSchema` — Static, const-compatible version of `OutputSchema`.
-- `StaticOutputFieldDefinition` — Static, const-compatible version of `OutputFieldDefinition`.
 
 **Functions:**
 
-- `new` — Creates a bare scalar static output schema (empty `fields`, empty `description`).
+- `new` — Creates a static output schema for `kind`, with an empty description, not sensitive.
 - `with_description` — Sets the description for the result.
-- `with_fields` — Sets the fields, implying a record-shaped result.
-- `new` — Creates a new, required static output field with an empty description.
-- `with_description` — Sets the description for the field.
-- `with_optional` — Marks the field optional.
+- `with_sensitive` — Marks the whole result sensitive.
 
 ##### `src/static_data/private/command_map.rs`
 
@@ -975,6 +1185,10 @@ Error types for the crate
 
 - `Error` — The main error type for the Unilang framework.
 
+**Functions:**
+
+- `to_error_data` — This error as structured data: an execution error's own `ErrorData`, a parse error as `ErrorCode::ParseError`, anything else as `ErrorCode::InternalError` — each carrying this error's message.
+
 ### `src/types.rs`
 
 Shared type aliases
@@ -992,6 +1206,8 @@ Shared type aliases
 - `as_integer` — Returns a reference to the inner `i64` if the value is `Integer`, otherwise `None`.
 - `as_path` — Returns a reference to the inner `PathBuf` if the value is `Path`, `File`, or `Directory`, otherwise `None`.
 - `parse_value` — Parses a raw string input into a `Value` based on the specified `Kind`.
+- `json_to_value` — Converts a parsed JSON value to the `Value` of `kind` — `parse_value`'s counterpart for structured input — recursing through lists, maps, records, nullables and unions.
+- `value_to_json` — Converts a `Value` to JSON — `json_to_value`'s counterpart: converting the result back with the value's kind gives the same value.
 
 ### `src/config_extraction.rs`
 
@@ -1008,7 +1224,7 @@ Extract configuration values from command arguments
 - `extract_f64` — Extract `f64` value from config.
 - `extract_bool` — Extract `bool` value from config.
 - `extract_string` — Extract `String` value from config.
-- `extract_string_array` — Extract array of strings from config. Non-string elements are filtered out.
+- `extract_string_array` — Extract array of strings from config.
 
 ### `src/command_validation.rs`
 
@@ -1020,6 +1236,7 @@ Command validation logic
 - `validate_namespace` — Validates namespace follows dot-prefix naming convention.
 - `validate_parameter_storage_types` — Validates parameter storage types match their multiple attribute.
 - `validate_reserved_parameters` — Rejects an argument named `help`, or with the alias `help` (FR-HELP-14).
+- `validate_argument_kinds` — Validates that every argument's kind is well formed (`Kind::structure_error`): each `Enum` has a choice, each `Union` two members, each `Record` named, unique fields.
 - `validate_output_schema` — Validates that the output schema is well-formed (FR-SCHEMA-5).
 - `validate_help_conventions` — Lints help-affecting parameter conventions.
 - `validate_command_for_registration` — Validates entire command definition for registration.
@@ -1046,7 +1263,7 @@ SIMD-accelerated JSON parsing
 **Structs:**
 
 - `SIMDJsonParser` — High-performance JSON parser using SIMD optimizations.
-- `FastJsonValue` — Performance-optimized JSON value for applications that need
+- `FastJsonValue` — Performance-optimized JSON value for applications that need maximum parsing speed with minimal allocations.
 - `FastJsonValue` — Fallback implementation when SIMD is not available.
 
 **Functions:**
@@ -1055,13 +1272,9 @@ SIMD-accelerated JSON parsing
 - `parse_to_serde_value` — Fallback implementation when SIMD-JSON is not enabled.
 - `parse_to_owned` — Parse JSON to owned value with SIMD optimizations.
 - `parse_owned` — Parse JSON to owned value with SIMD optimizations.
-- `is_simd_supported` — Checks if SIMD JSON features are available on this CPU.
 - `is_simd_supported` — Fallback for when SIMD is not enabled.
-- `simd_info` — Gets information about the SIMD capabilities being used.
 - `simd_info` — Get information about SIMD acceleration status.
 - `parse_owned` — Parse JSON with SIMD optimization to owned value.
-- `to_serde_value` — Convert to `serde_json::Value` for compatibility.
-- `as_simd_value` — Get a reference to the underlying SIMD value.
 - `parse_owned` — Parse JSON string to owned value using standard serde parsing.
 - `to_serde_value` — Convert this `FastJsonValue` to a standard `serde_json::Value`.
 - `as_simd_value` — Get a reference to the underlying serde value.

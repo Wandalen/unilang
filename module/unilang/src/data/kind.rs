@@ -20,7 +20,7 @@ use crate::error::Error;
   /// `Kind` is deliberately exhaustive (no `#[ non_exhaustive ]`): a new variant is a breaking
   /// change, and every `match` on it — the code generators, the schema exporter — stops
   /// compiling until it handles the variant, instead of silently falling back.
-  #[ derive( Debug, Clone, PartialEq, Eq ) ]
+  #[ derive( Debug, Clone, PartialEq, Eq, Hash ) ]
   pub enum Kind
   {
     /// A simple text string.
@@ -80,7 +80,7 @@ use crate::error::Error;
   ///     - name: login
   ///       kind: String
   /// ```
-  #[ derive( Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize ) ]
+  #[ derive( Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize ) ]
   #[ serde( try_from = "DescribedField", into = "DescribedField" ) ]
   pub struct FieldDefinition
   {
@@ -273,7 +273,6 @@ use crate::error::Error;
       }
     }
 
-    // BUG-145 task/unilang/bug/145_aggregated_registry_source_does_not_compile.md — absolute paths, so generated files need no import list
     /// This kind as a constant `StaticKind` expression for generated code, with absolute paths
     /// (`::unilang::static_data::StaticKind::List( &::unilang::static_data::StaticKind::Integer, None )`)
     /// so it needs no import.

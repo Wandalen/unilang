@@ -1,6 +1,6 @@
 //! Structured result and error types for the pipeline.
 
-use crate::data::OutputData;
+use crate::data::{ ErrorData, OutputData };
 use super::error_parsing::{
   extract_interactive_argument,
   extract_command_from_error,
@@ -92,10 +92,28 @@ pub struct CommandResult
   pub success : bool,
   /// Error message if the command failed.
   pub error : Option< String >,
+  /// The failure as structured data — code, message, details — when the command failed.
+  /// Surfaces that map failures onto their own protocol (an MCP error result, an HTTP
+  /// status) read this rather than parsing `error`.
+  pub error_data : Option< ErrorData >,
 }
 
 impl CommandResult
 {
+  /// A successful result carrying `outputs`.
+  #[ must_use ]
+  pub fn succeeded( command : String, outputs : Vec< OutputData > ) -> Self
+  {
+    Self { command, outputs, success : true, error : None, error_data : None }
+  }
+
+  /// A failed result: `message` for people, `error_data` for programs.
+  #[ must_use ]
+  pub fn failed( command : String, message : String, error_data : ErrorData ) -> Self
+  {
+    Self { command, outputs : vec![], success : false, error : Some( message ), error_data : Some( error_data ) }
+  }
+
   /// Returns true if command executed successfully.
   ///
   /// This method provides a clear, single source of truth for success detection,

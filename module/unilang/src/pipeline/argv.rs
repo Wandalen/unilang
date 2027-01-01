@@ -1,5 +1,4 @@
-use crate::interpreter::{ ExecutionContext, Interpreter };
-use crate::semantic::SemanticAnalyzer;
+use crate::interpreter::ExecutionContext;
 use super::core::Pipeline;
 use super::result::CommandResult;
 
@@ -77,82 +76,8 @@ impl Pipeline
   #[ must_use ]
   pub fn process_command_from_argv( &self, argv : &[String], mut context : ExecutionContext ) -> CommandResult
   {
-    // Build a command string representation for error reporting
-    let command = argv.join( " " );
-
-    // Step 1: Parse argv using the argv-aware parser
-    let instruction = match self.parser.parse_from_argv( argv )
-    {
-      Ok( instruction ) => instruction,
-      Err( error ) =>
-      {
-        return CommandResult
-        {
-          command,
-          outputs : vec![],
-          success : false,
-          error : Some( format!( "Parse error: {error}" ) ),
-        };
-      }
-    };
-
-    // Step 2: Semantic Analysis
-    let instructions = [ instruction ];
-    let analyzer = SemanticAnalyzer::new( &instructions, &self.registry );
-    let verified_commands = match analyzer.analyze()
-    {
-      Ok( commands ) => commands,
-      Err( error ) =>
-      {
-        // Check if this is a help request - if so, treat it as successful output
-        if let crate::error::Error::Execution( error_data ) = &error
-        {
-          if error_data.code == crate::data::ErrorCode::HelpRequested
-          {
-            return CommandResult
-            {
-              command,
-              outputs : vec![ crate::data::OutputData
-              {
-                content : error_data.message.clone(),
-                format : "text".to_string(),
-                execution_time_ms : None,
-              }],
-              success : true,
-              error : None,
-            };
-          }
-        }
-
-        return CommandResult
-        {
-          command,
-          outputs : vec![],
-          success : false,
-          error : Some( format!( "Semantic analysis error: {error}" ) ),
-        };
-      }
-    };
-
-    // Step 3: Execution
-    let interpreter = Interpreter::new( &verified_commands, &self.registry );
-    match interpreter.run( &mut context )
-    {
-      Ok( outputs ) => CommandResult
-      {
-        command,
-        outputs,
-        success : true,
-        error : None,
-      },
-      Err( error ) => CommandResult
-      {
-        command,
-        outputs : vec![],
-        success : false,
-        error : Some( format!( "Execution error: {error}" ) ),
-      },
-    }
+    // A command string representation for error reporting
+    super::core::execute_parsed( argv.join( " " ), self.parser.parse_from_argv( argv ), &self.registry, &mut context )
   }
 
   ///

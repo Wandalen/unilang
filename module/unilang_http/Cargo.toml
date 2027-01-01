@@ -1,0 +1,42 @@
+[package]
+name = "unilang_http"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+readme = "readme.md"
+authors = [ "Kostiantyn Mysnyk <wandalen@obox.systems>" ]
+categories = [ "command-line-interface", "web-programming::http-server" ]
+keywords = [ "rest", "http", "axum", "unilang", "api" ]
+description = """
+REST API for any unilang command registry, on axum: each command at its own path and method, its arguments from the query or a JSON body, its errors as HTTP statuses.
+"""
+documentation = "https://docs.rs/unilang_http"
+repository = "https://github.com/Wandalen/unilang/tree/master/module/unilang_http"
+homepage = "https://github.com/Wandalen/unilang/tree/master/module/unilang_http/readme.md"
+
+[features]
+default = [
+  "enabled",
+]
+# Master switch: the REST router, plus the call runner and origin check other HTTP adapters
+# share. Async routines run on the server's tokio runtime, sync ones on its blocking pool.
+# axum and tokio set the MSRV.
+enabled = [ "dep:unilang", "dep:serde_json", "dep:axum", "dep:tokio", "dep:percent-encoding", "dep:form_urlencoded" ]
+full = [
+  "enabled",
+]
+
+[dependencies]
+unilang = { workspace = true, optional = true, features = [ "enabled", "json_parser", "async" ] }
+serde_json = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = [ "rt" ] }
+percent-encoding = { workspace = true, optional = true }
+form_urlencoded = { workspace = true, optional = true }
+
+[dev-dependencies]
+# Examples serve on a socket; tests send requests to the router directly.
+axum = { workspace = true, features = [ "tokio", "http1" ] }
+tokio = { workspace = true, features = [ "rt", "rt-multi-thread", "macros", "net", "time" ] }
+tower = { workspace = true, features = [ "util" ] }

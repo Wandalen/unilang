@@ -57,7 +57,15 @@ fn test_auto_help_enabled_conversion_preserves_true()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : StaticOutputSchema::new( StaticKind::String ),
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   let dynamic_cmd : unilang::data::CommandDefinition = ( &STATIC_CMD_WITH_HELP ).into();
@@ -106,7 +114,15 @@ fn test_auto_help_enabled_conversion_preserves_false()
     auto_help_enabled : false,
     category : "",
     show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : StaticOutputSchema::new( StaticKind::String ),
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   let dynamic_cmd : unilang::data::CommandDefinition = ( &STATIC_HELP_CMD ).into();

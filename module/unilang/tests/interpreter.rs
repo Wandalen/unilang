@@ -6,4 +6,6 @@
 mod interpreter {
   mod command_execution;
   mod execution_context;
+  #[ cfg( feature = "async" ) ]
+  mod async_routines;
 }

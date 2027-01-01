@@ -19,6 +19,6 @@ System properties and constraints that must always hold, regardless of code path
 | 004 | [Workspace Dependency Standards](004_workspace_dependency_standards.md) | Dep version format, workspace centralization, and optional-dep pattern compliance | ✅ |
 | 005 | [Command Naming](005_command_naming.md) | Dot-prefix requirement and explicit naming conventions for all registered commands | ✅ |
 | 006 | [Build-Runtime Separation](006_build_runtime_separation.md) | Compile-time-only YAML/JSON processing guarantee | ✅ |
-| 007 | [Kind Description Language](007_kind_description_language.md) | `Kind` grammar, YAML/Rust parity, and the serialize/deserialize asymmetry hazard | ✅ |
+| 007 | [Kind Description Language](007_kind_description_language.md) | `Kind` grammar, YAML/Rust parity, and the text round-trip contract | ✅ |
 | 008 | [Mandatory Output Schema](008_mandatory_output_schema.md) | Every command declares a well-formed output schema; no path can omit it | ✅ |
 | 009 | [Universal Help Parameter](009_universal_help_parameter.md) | Every command accepts `help::1`, with `?` as shorthand; no command can declare `help` | ✅ |

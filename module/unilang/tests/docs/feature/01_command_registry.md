@@ -4,7 +4,7 @@
 
 - **Purpose:** Verify all FR-REG behavioral requirements for the command registry feature
 - **Responsibility:** Test cases covering static registration, dynamic registration, namespace resolution, alias resolution, explicit naming enforcement, and feature parity
-- **In Scope:** FR-REG-1 (static PHF registration), FR-REG-2 (dynamic runtime registration), FR-REG-3 (declarative YAML/JSON loading), FR-REG-4 (namespace support), FR-REG-5 (alias resolution), FR-REG-6 (explicit naming enforcement), FR-REG-7 (CLI module aggregation), FR-REG-8 (static/dynamic parity), FR-REG-9 (build-time validation), FR-REG-10 (opt-in default-command routing), FR-REG-11 (command unregistration), FR-REG-12 (explicit replacement), FR-REG-13 (concurrency contract), FR-REG-14 (typed routine registration)
+- **In Scope:** FR-REG-1 (static PHF registration), FR-REG-2 (dynamic runtime registration), FR-REG-3 (declarative YAML/JSON loading), FR-REG-4 (namespace support), FR-REG-5 (alias resolution), FR-REG-6 (explicit naming enforcement), FR-REG-7 (CLI module aggregation), FR-REG-8 (static/dynamic parity), FR-REG-9 (build-time validation), FR-REG-10 (opt-in default-command routing), FR-REG-11 (command unregistration), FR-REG-12 (explicit replacement), FR-REG-13 (concurrency contract), FR-REG-14 (typed routine registration), FR-REG-15 (versioned lookup), FR-REG-16 (namespace scope), FR-REG-17 (schema fingerprints)
 - **Out of Scope:** Argument binding (FR-ARG); pipeline orchestration (FR-PIPE); help output formatting (FR-HELP)
 
 ### FT-1: Static PHF registry lookup returns registered command
@@ -186,3 +186,21 @@
 - **Given:** A `CommandRegistry`, and a `StaticCommandRegistry` built from a `StaticCommandMap`; a record type `Report { name: String, count: i64 }` implementing `CommandOutput` and `OutputValue` by hand, the way `#[derive( CommandOutput )]` would; definitions `.report` declaring `Report::output_schema()`, `.drift` declaring `Kind::String`, and `.renamed` declaring an `Object` whose fields are `title`/`count`
 - **When:** `register_typed()` is called on each registry with a routine returning `Report` for `.report`, `.drift` and `.renamed`, and with a routine returning `String` for a definition declaring `Kind::String`; the bound commands are then executed through a `Pipeline`
 - **Then:** `.report` and the `String` command register; `.drift` and `.renamed` return `Error::Registration` naming the command and both schemas, and stay unregistered; executing `.report` yields format `"json"` content `{"name":…,"count":…}`; a declared schema differing only in descriptions or field order registers; the `.report.help` companion exists, matching `register_with_routine()`
+
+### FT-31: `command_matching()` returns a command only to a caller whose version requirement it satisfies
+
+- **Given:** A `CommandRegistry` holding `.deploy` at version `2.1.0`, and `VersionRequirement`s parsed from Cargo's forms
+- **When:** `command_matching( ".deploy", &requirement )` is called with `^2` and with `^1.4`, and `command_matching( ".missing", &"*" )`; separately, caret, bare, `*` and `=` requirements are matched against sets of versions, and malformed requirement texts are parsed
+- **Then:** `^2` gets `.deploy` at `2.1.0`, while `^1.4` and the unknown name get `None`; carets follow Cargo (`^0.4.2` stops before `0.5.0`, `^0.0.2` accepts only `0.0.2`); `=` compares text exactly and a version with a suffix matches only `*` and `=`; each requirement's text round-trips through `Display`, and malformed text fails with "invalid version requirement"
+
+### FT-32: `commands_in()` and `unregister_namespace()` work segment-wise on what a plugin owns
+
+- **Given:** A `CommandRegistry` holding `.video.play`, `.video.cut.fast`, `.videos.list` and `.video`; separately, `.plugin.a` and `.plugin.b` with routines beside `.host`
+- **When:** `commands_in( ".video" )` and `commands_in( ".video." )` are called; then `unregister_namespace( ".plugin" )`
+- **Then:** Both listings hold exactly `.video.cut.fast`, `.video.play` and their help companions, sorted — not `.videos.list`, `.video` or `.video.help`; `unregister_namespace` returns `.plugin.a` and `.plugin.b`, and their help companions and routines are gone while `.host` and `.help` remain
+
+### FT-33: Schema fingerprints identify a shape across commands, definition sources and processes
+
+- **Given:** Kinds differing in every way `has_same_shape` distinguishes, plus pairs differing only in descriptions or record field order; output and error schemas; `.resize( width : Integer ) -> String` and variants changing one part of its interface each; one command defined three ways — with the builder, in YAML, and as a `StaticCommandDefinition`
+- **When:** `fingerprint()` and `schema_fingerprint()` are computed, compared, and written as text
+- **Then:** Fingerprint equality agrees with `has_same_shape` for every pair of kinds; descriptions, field order, declared-error order, rule and alias order, and the command's name, version and semantics don't change a fingerprint, while each change to an argument (name, kind, each attribute, rules, aliases), to argument order, or to the output or errors gives a new one; the values for `Kind::String`, `Record(id:Integer,note?:String)`, `OutputSchema::new( Kind::String )` and `.resize` match ones derived from the documented encoding; the text is 16 hex digits that read back in either case, and other text is refused; the three definitions of one command share a fingerprint, and grouping commands by output fingerprint puts those returning one shape together

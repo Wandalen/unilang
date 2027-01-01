@@ -34,6 +34,8 @@
 mod core;
 mod argument_binding;
 mod validation;
+#[ cfg( feature = "json_parser" ) ]
+mod json_call;
 
 /// Internal namespace (placeholder for mod_interface compatibility).
 mod private {}

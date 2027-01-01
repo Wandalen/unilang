@@ -91,7 +91,10 @@ use super::super::version_type::VersionType;
 use super::super::command_status::{ CommandStatus, construct_full_command_name };
 use super::super::argument_types::ArgumentDefinition;
 use super::super::output_schema::OutputSchema;
+use super::super::error_schema::ErrorSchema;
+use super::super::command_semantics::Effect;
 use super::builder::{ CommandDefinitionBuilder, NotSet };
+use std::collections::BTreeMap;
 
 ///
 /// Type-safe command definition with validated newtypes and private fields.
@@ -154,6 +157,14 @@ pub struct CommandDefinition
   /// Describes the shape of this command's successful result. Mandatory: every command
   /// declares one (FR-SCHEMA-1, `docs/invariant/008_mandatory_output_schema.md`).
   pub(in super) output_schema : OutputSchema,
+  /// The failures this command declares it can report, with the shape of their details.
+  pub(in super) error_schema : ErrorSchema,
+  /// What running the command does to state; `None` claims nothing.
+  pub(in super) effect : Option< Effect >,
+  /// The surfaces the command is exposed on (`cli`, `mcp`, `http`, …); empty means all.
+  pub(in super) surfaces : Vec< String >,
+  /// Open, domain-neutral key/value metadata for integrations (`docs.url`, `audit.category`).
+  pub(in super) annotations : BTreeMap< String, String >,
 }
 
 impl CommandDefinition
@@ -317,6 +328,29 @@ impl CommandDefinition
       group : String::new(),
       show_version_in_help : true, // Inherit default behavior
       output_schema : OutputSchema::new( crate::data::Kind::String ), // Help output is plain text
+      error_schema : ErrorSchema::default(),
+      effect : Some( Effect::ReadOnly ), // Showing help changes nothing
+      surfaces : self.surfaces.clone(), // Help is available wherever the command is
+      annotations : BTreeMap::new(),
     }
+  }
+
+  ///
+  /// `true` when the command is exposed on `surface` — it lists no surfaces at all (exposed
+  /// everywhere), or it lists this one.
+  ///
+  /// # Examples
+  /// ```rust
+  /// use unilang::data::{ CommandDefinition, Kind, SURFACE_CLI, SURFACE_MCP };
+  ///
+  /// let everywhere = CommandDefinition::former().name( ".a" ).description( "A" ).output_schema( Kind::String ).end();
+  /// assert!( everywhere.is_exposed_on( SURFACE_MCP ) );
+  /// let cli_only = everywhere.with_surfaces( vec![ SURFACE_CLI.to_string() ] );
+  /// assert!( !cli_only.is_exposed_on( SURFACE_MCP ) );
+  /// ```
+  #[ must_use ]
+  pub fn is_exposed_on( &self, surface : &str ) -> bool
+  {
+    self.surfaces.is_empty() || self.surfaces.iter().any( | exposed | exposed == surface )
   }
 }

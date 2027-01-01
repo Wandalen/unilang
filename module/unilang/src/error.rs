@@ -82,6 +82,23 @@ mod private
     }
   }
 
+  impl Error
+  {
+    /// This error as structured data: an execution error's own `ErrorData`, a parse error as
+    /// `ErrorCode::ParseError`, anything else as `ErrorCode::InternalError` — each carrying
+    /// this error's message.
+    #[ must_use ]
+    pub fn to_error_data( &self ) -> ErrorData
+    {
+      match self
+      {
+        Error::Execution( data ) => data.clone(),
+        Error::Parse( error ) => ErrorData::new( crate::data::ErrorCode::ParseError, error.to_string() ),
+        other => ErrorData::new( crate::data::ErrorCode::InternalError, other.to_string() ),
+      }
+    }
+  }
+
   impl From< ErrorData > for Error
   {
     /// Converts an `ErrorData` into an `Error`.

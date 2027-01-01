@@ -56,6 +56,10 @@ impl< Namespace, Hint, Status, Version > CommandDefinitionBuilder< Set, Set, Nam
       group : self.group,
       show_version_in_help : self.show_version_in_help,
       output_schema : self.output_schema.expect( "type-state guarantees the output schema is set" ),
+      error_schema : self.error_schema,
+      effect : self.effect,
+      surfaces : self.surfaces,
+      annotations : self.annotations,
     }
   }
 }
@@ -135,6 +139,10 @@ impl CommandDefinitionBuilder< Set, Set, Set, Set, Set, Set, Set >
       group : self.group,
       show_version_in_help : self.show_version_in_help,
       output_schema : self.output_schema.expect( "type-state guarantees the output schema is set" ),
+      error_schema : self.error_schema,
+      effect : self.effect,
+      surfaces : self.surfaces,
+      annotations : self.annotations,
     }
   }
 }

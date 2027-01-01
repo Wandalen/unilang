@@ -1,4 +1,4 @@
-use crate::data::{ ErrorData, ErrorCode, HELP_PARAMETER };
+use crate::data::{ CommandDefinition, ErrorData, ErrorCode, HELP_PARAMETER };
 use crate::error::Error;
 use crate::registry::CommandRegistry;
 use crate::types::Value;
@@ -264,6 +264,8 @@ pub struct SemanticAnalyzer< 'a >
 {
   pub( in super ) instructions : & 'a [ GenericInstruction ],
   pub( in super ) registry : & 'a CommandRegistry,
+  /// Resolves only commands exposed on this surface, when set.
+  pub( in super ) surface : Option< & 'a str >,
 }
 
 impl< 'a > SemanticAnalyzer< 'a >
@@ -274,7 +276,18 @@ impl< 'a > SemanticAnalyzer< 'a >
   #[ must_use ]
   pub fn new( instructions : & 'a [ GenericInstruction ], registry : & 'a CommandRegistry ) -> Self
   {
-    Self { instructions, registry }
+    Self { instructions, registry, surface : None }
+  }
+
+  ///
+  /// Resolves only the commands exposed on `surface` (`CommandDefinition::is_exposed_on`):
+  /// any other command is reported as not found and left out of help listings.
+  ///
+  #[ must_use ]
+  pub fn with_surface( mut self, surface : & 'a str ) -> Self
+  {
+    self.surface = Some( surface );
+    self
   }
 
   ///
@@ -374,10 +387,7 @@ impl< 'a > SemanticAnalyzer< 'a >
       let command_path_refs : Vec< &str > = effective_path_slices.iter().map( std::string::String::as_str ).collect();
       let command_name = crate::interner::intern_command_name( &command_path_refs );
 
-      let command_def = self.registry.command( command_name ).ok_or_else( || ErrorData::new(
-        ErrorCode::CommandNotFound,
-        format!( "Command Error: The command '{command_name}' was not found. Use '.' to see all available commands or check for typos." ),
-      ))?;
+      let command_def = self.resolve( command_name )?;
 
       // Help is answered before binding, so a broken or missing sibling argument never
       // masks it and routines never observe it: a named `param::??` first (that
@@ -417,6 +427,20 @@ impl< 'a > SemanticAnalyzer< 'a >
       });
     }
     Ok( verified_commands )
+  }
+
+  ///
+  /// The command registered as `command_name`, if it is exposed on the analyzer's surface —
+  /// a hidden command is reported exactly like a missing one.
+  ///
+  pub( in super ) fn resolve( &self, command_name : &str ) -> Result< CommandDefinition, ErrorData >
+  {
+    self.registry.command( command_name )
+      .filter( | definition | self.surface.map_or( true, | surface | definition.is_exposed_on( surface ) ) )
+      .ok_or_else( || ErrorData::new(
+        ErrorCode::CommandNotFound,
+        format!( "Command Error: The command '{command_name}' was not found. Use '.' to see all available commands or check for typos." ),
+      ))
   }
 
   ///
@@ -552,7 +576,11 @@ impl< 'a > SemanticAnalyzer< 'a >
   pub( in super ) fn generate_help_listing( &self ) -> Result< Vec< VerifiedCommand >, Error >
   {
     // Use the new HelpGenerator for categorized, filtered output
-    let help_gen = crate::help::HelpGenerator::new( self.registry );
+    let mut help_gen = crate::help::HelpGenerator::new( self.registry );
+    if let Some( surface ) = self.surface
+    {
+      help_gen = help_gen.with_surface( surface );
+    }
     let help_content = help_gen.list_commands_filtered( None );
 
     // Return a special error that can be handled by the CLI to display help

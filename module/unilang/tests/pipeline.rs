@@ -6,4 +6,6 @@
 mod pipeline
 {
   mod pipeline_core;
+  #[ cfg( feature = "json_parser" ) ]
+  mod json_command;
 }

@@ -37,6 +37,8 @@ mod dynamic;
 mod help;
 mod typed;
 mod trait_impl;
+mod shared;
+mod version_requirement;
 #[ cfg( feature = "static_registry" ) ]
 mod static_reg;
 #[ cfg( feature = "static_registry" ) ]
@@ -48,11 +50,15 @@ mod private {}
 mod_interface::mod_interface!
 {
   exposed use traits::CommandRoutine;
+  #[ cfg( feature = "async" ) ]
+  exposed use traits::{ AsyncCommandRoutine, CommandFuture };
   exposed use traits::CommandRegistryTrait;
   exposed use traits::RegistryMode;
   exposed use map::DynamicCommandMap;
   exposed use builder::CommandRegistryBuilder;
   exposed use dynamic::CommandRegistry;
+  exposed use shared::SharedCommandRegistry;
+  exposed use version_requirement::VersionRequirement;
   exposed use metrics::PerformanceMetrics;
   #[ cfg( feature = "static_registry" ) ]
   exposed use static_reg::StaticCommandRegistry;
@@ -66,4 +72,5 @@ mod_interface::mod_interface!
   #[ doc = "Runtime command registration. Consider compile-time alternatives for better performance." ]
   prelude use dynamic::CommandRegistry;
   prelude use builder::CommandRegistryBuilder;
+  prelude use shared::SharedCommandRegistry;
 }

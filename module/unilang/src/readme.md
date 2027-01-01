@@ -15,6 +15,7 @@ Library source code for the `unilang` crate.
 | `pipeline/` | Command pipeline: batch and single-command processing |
 | `semantic/` | Semantic analysis: argument binding and validation |
 | `interpreter.rs` | Command execution engine |
+| `interpreter/` | Execution context and cancellation for running commands |
 | `help/` | Help text generation and formatting |
 | `loader.rs` | Load command definitions from YAML/JSON strings |
 | `interner.rs` | String interning for zero-copy command name lookups |

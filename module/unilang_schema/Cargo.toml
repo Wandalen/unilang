@@ -1,0 +1,36 @@
+[package]
+name = "unilang_schema"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+license = "MIT"
+readme = "readme.md"
+authors = [ "Kostiantyn Mysnyk <wandalen@obox.systems>" ]
+categories = [ "command-line-interface", "encoding" ]
+keywords = [ "json-schema", "contract", "unilang", "mcp", "openapi" ]
+description = """
+JSON Schema (draft 2020-12) and YAML contracts for unilang commands: inputs, outputs and errors, readable back without loss.
+"""
+documentation = "https://docs.rs/unilang_schema"
+repository = "https://github.com/Wandalen/unilang/tree/master/module/unilang_schema"
+homepage = "https://github.com/Wandalen/unilang/tree/master/module/unilang_schema/readme.md"
+
+[features]
+default = [
+  "enabled",
+]
+# Master switch: without it the crate is empty.
+enabled = [ "dep:unilang", "dep:serde", "dep:serde_json" ]
+full = [
+  "enabled",
+]
+
+[dependencies]
+unilang = { workspace = true, optional = true, features = [ "enabled", "json_parser" ] }
+serde = { workspace = true, optional = true, features = [ "derive" ] }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_yaml_ng = { workspace = true }
+# Checks emitted schemas against the draft 2020-12 meta-schema and runtime values against them.
+jsonschema = { workspace = true }

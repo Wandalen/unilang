@@ -74,6 +74,21 @@ mod output_schema;
 #[cfg(feature = "static_registry")]
 #[path = "../src/data/validation_rule.rs"]
 mod validation_rule;
+// The runtime's error codes, error schema and command semantics, so a manifest's
+// `error_schema`, `effect`, `surfaces` and `annotations` are read and checked as the runtime
+// loader reads them.
+#[cfg(feature = "static_registry")]
+#[allow(dead_code)] // Accessors and constructors the build script doesn't call
+#[path = "../src/data/error_code.rs"]
+mod error_code;
+#[cfg(feature = "static_registry")]
+#[allow(dead_code)] // Builder-style helpers the build script doesn't call
+#[path = "../src/data/error_schema.rs"]
+mod error_schema;
+#[cfg(feature = "static_registry")]
+#[allow(dead_code)] // Surface-name constants the build script doesn't use
+#[path = "../src/data/command_semantics.rs"]
+mod command_semantics;
 // The runtime's reserved parameter name, so the build rejects exactly what registration
 // rejects (FR-HELP-14).
 #[cfg(feature = "static_registry")]

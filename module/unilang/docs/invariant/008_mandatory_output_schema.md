@@ -13,7 +13,7 @@ Every `CommandDefinition` that exists at runtime carries a well-formed `OutputSc
 
 Two strengths of guarantee sit behind that statement:
 
-- **Declared**, on every path: the schema exists (FR-SCHEMA-1) and its `fields` agree with its `kind` (FR-SCHEMA-5).
+- **Declared**, on every path: the schema exists (FR-SCHEMA-1) and its `kind` is one a result can honestly have (FR-SCHEMA-5).
 - **Correct by construction**, on the typed paths: when a `CommandOutput` type produces the output — a `#[command]` function, or a routine registered with `register_typed` — the schema is derived from that same type, or compared with it at registration, so declaration and output can't disagree (FR-SCHEMA-6, FR-REG-14).
 
 Untyped routines (`register_with_routine`, `command_with_routine`) return `OutputData`, which carries no schema. The interpreter compares their output with their declaration in debug and test builds (FR-SCHEMA-7); in release builds a host can call `OutputSchema::check_output()` itself.
@@ -22,11 +22,11 @@ Untyped routines (`register_with_routine`, `command_with_routine`) return `Outpu
 
 The type carries most of the weight. Because the field isn't an `Option`, every construction path has to supply a value, and each path turns that into an error at its earliest point — compile time for Rust code, build time for build-time YAML/JSON, load time for runtime YAML/JSON. FR-SCHEMA-1's table lists the mechanism per path. Commands the framework itself creates (the global `.help`, `.command.help` companions, the `aggregate_cli_*` demo commands) declare `Kind::String`, which is truthful for their plain-text output.
 
-The build script parses each `output_schema` into the runtime's own `OutputSchema` by compiling `src/data/kind.rs` and `src/data/output_schema.rs` into itself (`#[path]` modules: shared source, not shared linkage, the same pattern [006_build_runtime_separation.md](006_build_runtime_separation.md) describes). So a build-time schema, its defaults, and every `kind` in it mean exactly what they would mean at runtime, and a kind the runtime couldn't parse fails the build rather than becoming `String`. The well-formedness rule, `Kind::output_fields_error()`, lives in the same file, so registration and the build script can't drift apart on it.
+The build script parses each `output_schema` into the runtime's own `OutputSchema` by compiling `src/data/kind.rs` and `src/data/output_schema.rs` into itself (`#[path]` modules: shared source, not shared linkage, the same pattern [006_build_runtime_separation.md](006_build_runtime_separation.md) describes). So a build-time schema, its defaults, and every `kind` in it mean exactly what they would mean at runtime, and a kind the runtime couldn't parse fails the build rather than becoming `String`. The well-formedness rule, `Kind::output_kind_error()`, lives in the same file, so registration and the build script can't drift apart on it.
 
 ### Violation Consequences
 
-If any path could produce a command without a schema, every consumer of `output_schema()` would have to handle absence, and REST/MCP generation would have to either omit the response schema, publishing an untyped endpoint, or invent one, publishing a contract nobody declared. A build-time kind that silently becomes `String` fails the same way one level down: the declaration exists, but it says something its author didn't write. And a malformed schema (an `Object` with no fields, a scalar with fields) is a declaration no consumer can interpret consistently.
+If any path could produce a command without a schema, every consumer of `output_schema()` would have to handle absence, and REST/MCP generation would have to either omit the response schema, publishing an untyped endpoint, or invent one, publishing a contract nobody declared. A build-time kind that silently becomes `String` fails the same way one level down: the declaration exists, but it says something its author didn't write. And a malformed schema (a record with no fields, an undescribed `Object` where the result's own record belongs) is a declaration no consumer can interpret consistently.
 
 ### Features
 
@@ -55,7 +55,7 @@ If any path could produce a command without a schema, every consumer of `output_
 |------|--------------|
 | `src/data/command_definition/` | Non-`Option` field, accessor, builder typestate, serde rejection |
 | `src/static_data/mod.rs` | Non-`Option` `StaticCommandDefinition::output_schema` and its constructor parameter |
-| `src/data/kind.rs` | `Kind::output_fields_error()`, the well-formedness rule shared with the build script |
+| `src/data/kind.rs` | `Kind::output_kind_error()`, the well-formedness rule shared with the build script |
 | `src/data/output_schema.rs` | `OutputSchema` and its serde defaults, compiled into the build script unchanged |
 | `src/data/command_output.rs` | `CommandOutput`/`OutputValue`: the typed paths' single source of schema and output |
 | `src/data/output_conformance.rs` | `check_output()`, the conformance check for untyped routines |

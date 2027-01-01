@@ -116,7 +116,13 @@
 //! - `ArgumentDefinition`: Why public fields are acceptable here
 
 // Extracted modules for code organization (per codebase_hygiene.rulebook.md)
+mod error_code;
 mod error_types;
+mod error_schema;
+mod schema_fingerprint;
+mod value_conformance;
+// Crate-visible for registration's checks; the build script compiles it too.
+pub( crate ) mod command_semantics;
 mod command_name;
 mod namespace_type;
 mod version_type;
@@ -151,7 +157,11 @@ mod_interface::mod_interface!
   exposed use command_output::{ CommandOutput, OutputValue };
   exposed use command_definition::{ CommandDefinition, CommandDefinitionBuilder, Set, NotSet };
   exposed use namespace::{ Namespace, OutputData };
-  exposed use error_types::{ ErrorData, ErrorCode };
+  exposed use error_code::{ ErrorCode, CustomCode, CustomCodeError, RESERVED_NAMESPACE };
+  exposed use error_types::ErrorData;
+  exposed use error_schema::{ ErrorSchema, ErrorDefinition };
+  exposed use schema_fingerprint::SchemaFingerprint;
+  exposed use command_semantics::{ Effect, SURFACE_CLI, SURFACE_REPL, SURFACE_MCP, SURFACE_HTTP };
   exposed use reserved_parameter::{ HELP_PARAMETER, is_reserved_parameter };
 
   prelude use command_name::CommandName;
@@ -164,5 +174,8 @@ mod_interface::mod_interface!
   prelude use output_schema::OutputSchema;
   prelude use command_output::CommandOutput;
   prelude use namespace::OutputData;
-  prelude use error_types::{ ErrorData, ErrorCode };
+  prelude use error_code::ErrorCode;
+  prelude use error_types::ErrorData;
+  prelude use error_schema::{ ErrorSchema, ErrorDefinition };
+  prelude use command_semantics::Effect;
 }

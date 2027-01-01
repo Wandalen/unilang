@@ -1,8 +1,10 @@
-use crate::data::OutputData;
+use crate::data::{ ErrorCode, ErrorData, OutputData };
 use crate::error::Error;
 use crate::interpreter::{ ExecutionContext, Interpreter };
 use crate::registry::CommandRegistry;
-use crate::semantic::SemanticAnalyzer;
+use crate::semantic::{ SemanticAnalyzer, VerifiedCommand };
+use core::ops::ControlFlow;
+use std::sync::Arc;
 use unilang_parser::{ Parser, UnilangParserOptions };
 use super::result::CommandResult;
 
@@ -16,21 +18,23 @@ use super::result::CommandResult;
 pub struct Pipeline
 {
   pub( in super ) parser : Parser,
-  pub( in super ) registry : CommandRegistry,
+  /// Shared, so a pipeline can run commands from a `SharedCommandRegistry` snapshot.
+  pub( in super ) registry : Arc< CommandRegistry >,
 }
 
 impl Pipeline
 {
   ///
-  /// Creates a new pipeline with the given command registry.
+  /// Creates a new pipeline with the given command registry — owned, or a shared snapshot
+  /// such as `SharedCommandRegistry::load()`.
   ///
   #[ must_use ]
-  pub fn new( registry : CommandRegistry ) -> Self
+  pub fn new( registry : impl Into< Arc< CommandRegistry > > ) -> Self
   {
     Self
     {
       parser : Parser::new( UnilangParserOptions::default() ),
-      registry,
+      registry : registry.into(),
     }
   }
 
@@ -77,12 +81,12 @@ impl Pipeline
   /// Creates a new pipeline with custom parser options.
   ///
   #[ must_use ]
-  pub fn with_parser_options( registry : CommandRegistry, parser_options : UnilangParserOptions ) -> Self
+  pub fn with_parser_options( registry : impl Into< Arc< CommandRegistry > >, parser_options : UnilangParserOptions ) -> Self
   {
     Self
     {
       parser : Parser::new( parser_options ),
-      registry,
+      registry : registry.into(),
     }
   }
 
@@ -96,11 +100,13 @@ impl Pipeline
   }
 
   ///
-  /// Gets a mutable reference to the command registry.
+  /// Gets a mutable reference to the command registry. A pipeline made from a shared
+  /// snapshot first takes its own copy, so the change never reaches the snapshot's other
+  /// holders.
   ///
   pub fn registry_mut( &mut self ) -> &mut CommandRegistry
   {
-    &mut self.registry
+    Arc::make_mut( &mut self.registry )
   }
 
   ///
@@ -130,80 +136,114 @@ impl Pipeline
   #[ must_use ]
   pub fn process_command( &self, command_str : &str, mut context : ExecutionContext ) -> CommandResult
   {
-    let command = command_str.to_string();
+    execute_parsed( command_str.to_string(), self.parser.parse_repl_input( command_str ), &self.registry, &mut context )
+  }
 
-    // Step 1: Parsing
-    let instruction = match self.parser.parse_repl_input( command_str )
+  ///
+  /// Processes a single command string like `process_command`, awaiting async routines on the
+  /// caller's executor (feature `async`). See `Interpreter::run_async` for how cancellation
+  /// and the deadline interrupt a running command. The returned future is `Send`.
+  ///
+  /// # Examples
+  ///
+  /// ```rust
+  /// use unilang::data::{ CommandDefinition, Kind, OutputData };
+  /// use unilang::interpreter::ExecutionContext;
+  /// use unilang::pipeline::Pipeline;
+  /// use unilang::registry::CommandRegistry;
+  ///
+  /// let mut registry = CommandRegistry::new();
+  /// let fetch = CommandDefinition::former().name( ".fetch" ).description( "Fetches" ).output_schema( Kind::String ).end();
+  /// registry.register_async( &fetch, Box::new( | _cmd, _ctx | Box::pin( async { Ok( OutputData::new( "fetched", "text" ) ) } ) ) ).unwrap();
+  /// let pipeline = Pipeline::new( registry );
+  ///
+  /// // Any executor drives it: tokio, async-std, smol, or a hand-rolled one.
+  /// let future = pipeline.process_command_async( ".fetch", ExecutionContext::default() );
+  /// # use std::future::Future;
+  /// # struct Unpark( std::thread::Thread );
+  /// # impl std::task::Wake for Unpark { fn wake( self : std::sync::Arc< Self > ) { self.0.unpark(); } }
+  /// # let waker = std::task::Waker::from( std::sync::Arc::new( Unpark( std::thread::current() ) ) );
+  /// # let mut future = std::pin::pin!( future );
+  /// # let result = loop { match future.as_mut().poll( &mut std::task::Context::from_waker( &waker ) ) { std::task::Poll::Ready( result ) => break result, std::task::Poll::Pending => std::thread::park() } };
+  /// # assert_eq!( result.outputs[ 0 ].content, "fetched" );
+  /// ```
+  #[ cfg( feature = "async" ) ]
+  pub async fn process_command_async( &self, command_str : &str, mut context : ExecutionContext ) -> CommandResult
+  {
+    let parsed = self.parser.parse_repl_input( command_str );
+    let analyzed = analyze_parsed( command_str, parsed, &self.registry, &context );
+    match analyzed
     {
-      Ok( instruction ) => instruction,
-      Err( error ) =>
+      ControlFlow::Continue( verified_commands ) =>
       {
-        return CommandResult
-        {
-          command,
-          outputs : vec![],
-          success : false,
-          error : Some( format!( "Parse error: {error}" ) ),
-        };
-      }
-    };
-
-    // Step 2: Semantic Analysis
-    let instructions = [ instruction ];
-    let analyzer = SemanticAnalyzer::new( &instructions, &self.registry );
-    let verified_commands = match analyzer.analyze()
-    {
-      Ok( commands ) => commands,
-      Err( error ) =>
-      {
-        // Check if this is a help request - if so, treat it as successful output
-        if let crate::error::Error::Execution( error_data ) = &error
-        {
-          if error_data.code == crate::data::ErrorCode::HelpRequested
-          {
-            return CommandResult
-            {
-              command,
-              outputs : vec![ crate::data::OutputData
-              {
-                content : error_data.message.clone(),
-                format : "text".to_string(),
-                execution_time_ms : None,
-              }],
-              success : true,
-              error : None,
-            };
-          }
-        }
-
-        return CommandResult
-        {
-          command,
-          outputs : vec![],
-          success : false,
-          error : Some( format!( "Semantic analysis error: {error}" ) ),
-        };
-      }
-    };
-
-    // Step 3: Execution
-    let interpreter = Interpreter::new( &verified_commands, &self.registry );
-    match interpreter.run( &mut context )
-    {
-      Ok( outputs ) => CommandResult
-      {
-        command,
-        outputs,
-        success : true,
-        error : None,
+        let outcome = Interpreter::new( &verified_commands, &self.registry ).run_async( &mut context ).await;
+        executed( command_str.to_string(), outcome )
       },
-      Err( error ) => CommandResult
+      ControlFlow::Break( result ) => result,
+    }
+  }
+
+  ///
+  /// Runs `command` with JSON arguments instead of command text (feature `json_parser`): the
+  /// entry point for adapters receiving structured calls, such as MCP `tools/call` or an HTTP
+  /// request body. Arguments are checked as `SemanticAnalyzer::verify_json_call` describes,
+  /// against the context's surface; the result's `command` field holds `command`.
+  ///
+  /// # Examples
+  ///
+  /// ```rust
+  /// use unilang::data::{ ArgumentDefinition, CommandDefinition, Kind, OutputData };
+  /// use unilang::interpreter::ExecutionContext;
+  /// use unilang::pipeline::Pipeline;
+  /// use unilang::registry::CommandRegistry;
+  ///
+  /// let mut registry = CommandRegistry::new();
+  /// let greet = CommandDefinition::former()
+  ///   .name( ".greet" )
+  ///   .description( "Greets" )
+  ///   .arguments( vec![ ArgumentDefinition::former().name( "name" ).kind( Kind::String ).end() ] )
+  ///   .output_schema( Kind::String )
+  ///   .end();
+  /// registry.register_with_routine( &greet, Box::new( | command, _ |
+  /// {
+  ///   Ok( OutputData::new( format!( "hello, {}", command.get_string( "name" ).unwrap_or_default() ), "text" ) )
+  /// })).unwrap();
+  ///
+  /// let arguments = serde_json::json!( { "name" : "Ada" } );
+  /// let result = Pipeline::new( registry ).process_json_command( ".greet", arguments.as_object().unwrap(), ExecutionContext::default() );
+  /// assert_eq!( result.outputs[ 0 ].content, "hello, Ada" );
+  /// ```
+  #[ cfg( feature = "json_parser" ) ]
+  #[ must_use ]
+  pub fn process_json_command( &self, command : &str, arguments : &serde_json::Map< String, serde_json::Value >, mut context : ExecutionContext ) -> CommandResult
+  {
+    match verify_json_call( command, arguments, &self.registry, &context )
+    {
+      ControlFlow::Continue( verified ) =>
       {
-        command,
-        outputs : vec![],
-        success : false,
-        error : Some( format!( "Execution error: {error}" ) ),
+        let outcome = Interpreter::new( core::slice::from_ref( &verified ), &self.registry ).run( &mut context );
+        executed( command.to_string(), outcome )
       },
+      ControlFlow::Break( result ) => result,
+    }
+  }
+
+  ///
+  /// `process_json_command` awaiting async routines on the caller's executor (features
+  /// `json_parser` and `async`). The returned future is `Send`.
+  ///
+  #[ cfg( all( feature = "json_parser", feature = "async" ) ) ]
+  pub async fn process_json_command_async( &self, command : &str, arguments : &serde_json::Map< String, serde_json::Value >, mut context : ExecutionContext ) -> CommandResult
+  {
+    let verified = verify_json_call( command, arguments, &self.registry, &context );
+    match verified
+    {
+      ControlFlow::Continue( verified ) =>
+      {
+        let outcome = Interpreter::new( core::slice::from_ref( &verified ), &self.registry ).run_async( &mut context ).await;
+        executed( command.to_string(), outcome )
+      },
+      ControlFlow::Break( result ) => result,
     }
   }
 
@@ -329,83 +369,119 @@ pub fn process_single_command
 ->
 CommandResult
 {
-  // Create parser and process command directly without Pipeline
   let parser = Parser::new( UnilangParserOptions::default() );
-  let command = command_str.to_string();
+  let mut context = context;
+  execute_parsed( command_str.to_string(), parser.parse_repl_input( command_str ), registry, &mut context )
+}
 
-  // Step 1: Parsing
-  let instruction = match parser.parse_repl_input( command_str )
+/// Runs one parsed instruction through semantic analysis and execution — the steps every
+/// text entry point (`process_command`, `process_command_from_argv`, `process_single_command`)
+/// shares once its own parser has run. A help request becomes successful output; every
+/// failure keeps its structured `ErrorData` next to the message.
+pub( super ) fn execute_parsed
+(
+  command : String,
+  parsed : Result< unilang_parser::GenericInstruction, unilang_parser::error::ParseError >,
+  registry : &CommandRegistry,
+  context : &mut ExecutionContext,
+)
+->
+CommandResult
+{
+  match analyze_parsed( &command, parsed, registry, context )
+  {
+    ControlFlow::Continue( verified_commands ) =>
+    {
+      let outcome = Interpreter::new( &verified_commands, registry ).run( context );
+      executed( command, outcome )
+    },
+    ControlFlow::Break( result ) => result,
+  }
+}
+
+/// The commands a parsed instruction verifies to, or — breaking — the finished result when
+/// there is nothing to run: a parse or semantic error, or a help request.
+fn analyze_parsed
+(
+  command : &str,
+  parsed : Result< unilang_parser::GenericInstruction, unilang_parser::error::ParseError >,
+  registry : &CommandRegistry,
+  context : &ExecutionContext,
+)
+->
+ControlFlow< CommandResult, Vec< VerifiedCommand > >
+{
+  let instruction = match parsed
   {
     Ok( instruction ) => instruction,
     Err( error ) =>
     {
-      return CommandResult
-      {
-        command,
-        outputs : vec![],
-        success : false,
-        error : Some( format!( "Parse error: {error}" ) ),
-      };
+      let message = format!( "Parse error: {error}" );
+      return ControlFlow::Break( CommandResult::failed( command.to_string(), message, ErrorData::new( ErrorCode::ParseError, error.to_string() ) ) );
     }
   };
 
-  // Step 2: Semantic Analysis
   let instructions = [ instruction ];
-  let analyzer = SemanticAnalyzer::new( &instructions, registry );
-  let verified_commands = match analyzer.analyze()
+  let mut analyzer = SemanticAnalyzer::new( &instructions, registry );
+  if let Some( surface ) = context.surface()
   {
-    Ok( commands ) => commands,
+    analyzer = analyzer.with_surface( surface );
+  }
+  match analyzer.analyze()
+  {
+    Ok( commands ) => ControlFlow::Continue( commands ),
+    // Help requests are detected by ErrorCode, not message text, and become successful output.
+    Err( Error::Execution( error_data ) ) if error_data.code == ErrorCode::HelpRequested =>
+    {
+      ControlFlow::Break( CommandResult::succeeded( command.to_string(), vec![ OutputData
+      {
+        content : error_data.message,
+        format : "text".to_string(),
+        execution_time_ms : None,
+      }]))
+    },
     Err( error ) =>
     {
-      // Help requests are detected by ErrorCode, not message text, and become
-      // successful output — same contract as `Pipeline::process_command`.
-      if let crate::error::Error::Execution( error_data ) = &error
-      {
-        if error_data.code == crate::data::ErrorCode::HelpRequested
-        {
-          return CommandResult
-          {
-            command,
-            outputs : vec![ crate::data::OutputData
-            {
-              content : error_data.message.clone(),
-              format : "text".to_string(),
-              execution_time_ms : None,
-            }],
-            success : true,
-            error : None,
-          };
-        }
-      }
-
-      return CommandResult
-      {
-        command,
-        outputs : vec![],
-        success : false,
-        error : Some( format!( "Semantic analysis error: {error}" ) ),
-      };
+      let message = format!( "Semantic analysis error: {error}" );
+      ControlFlow::Break( CommandResult::failed( command.to_string(), message, error.to_error_data() ) )
     }
-  };
+  }
+}
 
-  // Step 3: Execution
-  let interpreter = Interpreter::new( &verified_commands, registry );
-  let mut exec_context = context;
-  match interpreter.run( &mut exec_context )
+/// The command a JSON call verifies to, or — breaking — the failed result.
+#[ cfg( feature = "json_parser" ) ]
+fn verify_json_call
+(
+  command : &str,
+  arguments : &serde_json::Map< String, serde_json::Value >,
+  registry : &CommandRegistry,
+  context : &ExecutionContext,
+)
+->
+ControlFlow< CommandResult, VerifiedCommand >
+{
+  let mut analyzer = SemanticAnalyzer::new( &[], registry );
+  if let Some( surface ) = context.surface()
   {
-    Ok( outputs ) => CommandResult
+    analyzer = analyzer.with_surface( surface );
+  }
+  match analyzer.verify_json_call( command, arguments )
+  {
+    Ok( verified ) => ControlFlow::Continue( verified ),
+    Err( error ) => ControlFlow::Break( CommandResult::failed( command.to_string(), format!( "Semantic analysis error: {error}" ), error.to_error_data() ) ),
+  }
+}
+
+/// The result of running a command's verified instructions.
+fn executed( command : String, outcome : Result< Vec< OutputData >, Error > ) -> CommandResult
+{
+  match outcome
+  {
+    Ok( outputs ) => CommandResult::succeeded( command, outputs ),
+    Err( error ) =>
     {
-      command,
-      outputs,
-      success : true,
-      error : None,
-    },
-    Err( error ) => CommandResult
-    {
-      command,
-      outputs : vec![],
-      success : false,
-      error : Some( format!( "Execution error: {error}" ) ),
+      let message = format!( "Execution error: {error}" );
+      CommandResult::failed( command, message, error.to_error_data() )
     },
   }
 }

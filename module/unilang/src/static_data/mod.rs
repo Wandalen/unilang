@@ -110,7 +110,6 @@
 /// Internal namespace.
 mod private
 {
-  // BUG-143 task/unilang/bug/143_static_commands_drop_listing_fields.md — lacks short_desc, hidden_from_list, priority and group, so build-time commands lose them
   ///
   /// Static, const-compatible version of `CommandDefinition`.
   ///
@@ -160,6 +159,20 @@ mod private
     /// Commands with the same category are displayed together in help text.
     /// Empty string means no specific category (will be shown in default section).
     pub category : &'static str,
+    // Fix(BUG-143): the struct carries `short_desc`, `hidden_from_list`, `priority` and
+    // `group`, so both generators write a manifest's values and the conversion keeps them.
+    // Root cause: the struct lacked the four fields, so the conversion substituted defaults
+    // and every build-time command lost them while a runtime-loaded one kept them.
+    // Pitfall: a field added to `CommandDefinition` needs the struct, both generators and the
+    // conversion — `tests/build/generated_source_round_trip.rs` compares every field.
+    /// Short one-line description for brief help listings.
+    pub short_desc : &'static str,
+    /// Hide this command from brief help listings.
+    pub hidden_from_list : bool,
+    /// Sort priority within category (lower numbers first).
+    pub priority : i32,
+    /// Explicit group membership for related commands.
+    pub group : &'static str,
     /// Control whether version is displayed in help output.
     ///
     /// When `true` (default), version is shown in help text.
@@ -168,6 +181,14 @@ mod private
     /// Describes the shape of this command's successful result. Mandatory: every command
     /// declares one (FR-SCHEMA-1), so it's a constructor parameter rather than a setter.
     pub output_schema : StaticOutputSchema,
+    /// The failures the command declares it can report.
+    pub error_schema : &'static [ StaticErrorDefinition ],
+    /// What running the command does to state; `None` claims nothing.
+    pub effect : Option< crate::data::Effect >,
+    /// The surfaces the command is exposed on; empty means all.
+    pub surfaces : &'static [ &'static str ],
+    /// Open key/value annotations, as `( key, value )` pairs.
+    pub annotations : &'static [ ( &'static str, &'static str ) ],
   }
 
   impl StaticCommandDefinition
@@ -215,7 +236,15 @@ mod private
         auto_help_enabled : true, // Default: enable automatic .command.help generation
         category : "", // Default: no specific category
         show_version_in_help : true, // Default: show version in help output
+        short_desc : "",
+        hidden_from_list : false,
+        priority : 0,
+        group : "",
         output_schema,
+        error_schema : &[],
+        effect : None,
+        surfaces : &[],
+        annotations : &[],
       }
     }
 
@@ -345,6 +374,86 @@ mod private
       self.show_version_in_help = show;
       self
     }
+
+    /// Sets the short one-line description for brief listings.
+    #[ must_use ]
+    pub const fn with_short_desc( mut self, short_desc : &'static str ) -> Self
+    {
+      self.short_desc = short_desc;
+      self
+    }
+
+    /// Sets whether the command is hidden from brief listings.
+    #[ must_use ]
+    pub const fn with_hidden_from_list( mut self, hidden : bool ) -> Self
+    {
+      self.hidden_from_list = hidden;
+      self
+    }
+
+    /// Sets the sort priority within the category.
+    #[ must_use ]
+    pub const fn with_priority( mut self, priority : i32 ) -> Self
+    {
+      self.priority = priority;
+      self
+    }
+
+    /// Sets the group.
+    #[ must_use ]
+    pub const fn with_group( mut self, group : &'static str ) -> Self
+    {
+      self.group = group;
+      self
+    }
+
+    /// Sets the declared failures.
+    #[ must_use ]
+    pub const fn with_error_schema( mut self, error_schema : &'static [ StaticErrorDefinition ] ) -> Self
+    {
+      self.error_schema = error_schema;
+      self
+    }
+
+    /// Declares what running the command does to state.
+    #[ must_use ]
+    pub const fn with_effect( mut self, effect : crate::data::Effect ) -> Self
+    {
+      self.effect = Some( effect );
+      self
+    }
+
+    /// Sets the surfaces the command is exposed on.
+    #[ must_use ]
+    pub const fn with_surfaces( mut self, surfaces : &'static [ &'static str ] ) -> Self
+    {
+      self.surfaces = surfaces;
+      self
+    }
+
+    /// Sets the annotations.
+    #[ must_use ]
+    pub const fn with_annotations( mut self, annotations : &'static [ ( &'static str, &'static str ) ] ) -> Self
+    {
+      self.annotations = annotations;
+      self
+    }
+  }
+
+  ///
+  /// Static, const-compatible version of `ErrorDefinition`.
+  ///
+  /// `code` is the code's text (`billing.CARD_DECLINED`); converting to `ErrorDefinition`
+  /// parses it, and the code generators check it at build time.
+  #[ derive( Debug, Clone, Copy ) ]
+  pub struct StaticErrorDefinition
+  {
+    /// The code's text.
+    pub code : &'static str,
+    /// When and why the command reports it.
+    pub description : &'static str,
+    /// The shape of the failure's details, if it carries any.
+    pub details : Option< StaticKind >,
   }
 
 
@@ -492,6 +601,7 @@ mod_interface::mod_interface!
   exposed use private::StaticCommandMap;
   exposed use private::StaticOutputSchema;
   exposed use private::StaticFieldDefinition;
+  exposed use private::StaticErrorDefinition;
 
   prelude use private::StaticCommandDefinition;
   prelude use private::StaticArgumentDefinition;
@@ -501,4 +611,5 @@ mod_interface::mod_interface!
   prelude use private::StaticCommandMap;
   prelude use private::StaticOutputSchema;
   prelude use private::StaticFieldDefinition;
+  prelude use private::StaticErrorDefinition;
 }

@@ -97,7 +97,6 @@ use crate::error::Error;
 
   impl ValidationRule
   {
-    // BUG-146 task/unilang/bug/146_aggregator_drops_validation_rules.md — the renderer both generators use to write a rule
     /// This rule as a constant `StaticValidationRule` expression for generated code, with an
     /// absolute path, e.g. `::unilang::static_data::StaticValidationRule::MinItems( 1 )`.
     /// Both code generators use it, so a rule is rendered one way whichever path generates it.

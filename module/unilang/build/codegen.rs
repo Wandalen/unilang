@@ -215,7 +215,19 @@ pub fn generate_static_commands( dest_path : &Path, command_definitions : &[ ser
          ╚══════════════════════════════════════════════════════════════════════════════╝\n"
       ));
 
-    generate_command_const( &mut f, i, cmd_value, &arguments, &output_schema );
+    // Listing metadata, error schema and command semantics, read with the runtime's types and defaults
+    let fields = crate::validation::parse_command_fields( &full_name, cmd_value ).unwrap_or_else( | problem | panic!(
+      "\n╔══════════════════════════════════════════════════════════════════════════════╗\n\
+       ║ BUILD ERROR: Invalid command field                                            ║\n\
+       ╟──────────────────────────────────────────────────────────────────────────────╢\n\
+       ║ {problem:<76} ║\n\
+       ╟──────────────────────────────────────────────────────────────────────────────╢\n\
+       ║ Fix: e.g. `effect: read_only`, `surfaces: [ cli, mcp ]`, an annotation key    ║\n\
+       ║      like `docs.url`, and error codes namespaced like `billing.CARD_DECLINED`.║\n\
+       ╚══════════════════════════════════════════════════════════════════════════════╝\n"
+    ));
+
+    generate_command_const( &mut f, i, cmd_value, &arguments, &output_schema, &fields );
   }
 
   // Generate internal PHF map as const (not pub)
@@ -267,6 +279,7 @@ fn generate_command_const(
   cmd_value : &serde_yaml_ng::Value,
   parsed_arguments : &[ crate::validation::ParsedArgument ],
   output_schema : &crate::output_schema::OutputSchema,
+  fields : &crate::validation::ParsedCommandFields,
 )
 {
   let name = cmd_value[ "name" ].as_str().unwrap_or( "" );
@@ -361,8 +374,24 @@ fn generate_command_const(
   writeln!( f, "  category: \"{}\",", escape_string( category ) ).unwrap();
   // Include show_version_in_help field in generated PHF const
   writeln!( f, "  show_version_in_help: {show_version_in_help}," ).unwrap();
+  writeln!( f, "  short_desc: \"{}\",", escape_string( &fields.short_desc ) ).unwrap();
+  writeln!( f, "  hidden_from_list: {},", fields.hidden_from_list ).unwrap();
+  writeln!( f, "  priority: {},", fields.priority ).unwrap();
+  writeln!( f, "  group: \"{}\",", escape_string( &fields.group ) ).unwrap();
   // output_schema: describes the shape of this command's successful result (mandatory, FR-SCHEMA-1)
   writeln!( f, "  output_schema: CMD_{index}_OUTPUT_SCHEMA," ).unwrap();
+  writeln!( f, "  error_schema: {},", fields.error_schema.static_expr() ).unwrap();
+  match fields.effect
+  {
+    Some( effect ) => writeln!( f, "  effect: Some( {} ),", effect.static_expr() ).unwrap(),
+    None => writeln!( f, "  effect: None," ).unwrap(),
+  }
+  let surfaces : Vec< String > = fields.surfaces.iter().map( | surface | format!( "\"{}\"", escape_string( surface ) ) ).collect();
+  writeln!( f, "  surfaces: &[ {} ],", surfaces.join( ", " ) ).unwrap();
+  let annotations : Vec< String > = fields.annotations.iter()
+    .map( | ( key, value ) | format!( "( \"{}\", \"{}\" )", escape_string( key ), escape_string( value ) ) )
+    .collect();
+  writeln!( f, "  annotations: &[ {} ],", annotations.join( ", " ) ).unwrap();
   writeln!( f, "}};" ).unwrap();
   writeln!( f ).unwrap();
 }

@@ -206,8 +206,28 @@ impl MultiYamlAggregator
     // show_version_in_help: controls whether version is displayed in help output
     content.push_str( &format!( "  show_version_in_help: {},\n", cmd.show_version_in_help() ) );
 
+    // Listing metadata: how `.help` lists and orders the command
+    content.push_str( &format!( "  short_desc: \"{}\",\n", Self::escape_string( cmd.short_desc() ) ) );
+    content.push_str( &format!( "  hidden_from_list: {},\n", cmd.hidden_from_list() ) );
+    content.push_str( &format!( "  priority: {},\n", cmd.priority() ) );
+    content.push_str( &format!( "  group: \"{}\",\n", Self::escape_string( cmd.group() ) ) );
+
     // output_schema: describes the shape of this command's successful result (mandatory, FR-SCHEMA-1)
     content.push_str( &format!( "  output_schema: {},\n", output_schema_const_name ) );
+
+    // The command's declared failures and its semantics
+    content.push_str( &format!( "  error_schema: {},\n", cmd.error_schema().static_expr() ) );
+    match cmd.effect()
+    {
+      Some( effect ) => content.push_str( &format!( "  effect: Some( {} ),\n", effect.static_expr() ) ),
+      None => content.push_str( "  effect: None,\n" ),
+    }
+    let surfaces : Vec< String > = cmd.surfaces().iter().map( | surface | format!( "\"{}\"", Self::escape_string( surface ) ) ).collect();
+    content.push_str( &format!( "  surfaces: &[ {} ],\n", surfaces.join( ", " ) ) );
+    let annotations : Vec< String > = cmd.annotations().iter()
+      .map( | ( key, value ) | format!( "( \"{}\", \"{}\" )", Self::escape_string( key ), Self::escape_string( value ) ) )
+      .collect();
+    content.push_str( &format!( "  annotations: &[ {} ],\n", annotations.join( ", " ) ) );
 
     content
   }

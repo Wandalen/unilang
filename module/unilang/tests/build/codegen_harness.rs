@@ -4,7 +4,6 @@
 //! the real code path rather than a copy of its rules.
 
 // BUG-122 task/unilang/bug/122_build_and_runtime_disagree_on_manifests.md — add a build/runtime parity helper over shared manifest fixtures
-// BUG-123 task/unilang/bug/123_build_script_rewrites_unrepresentable_argument_data.md — add a codegen round-trip check for every kind, rule form and typed default
 // BUG-125 task/unilang/bug/125_build_script_hides_manifest_load_errors.md — add load-failure cases: unparseable, unreadable, JSON without json_parser
 // BUG-129 task/unilang/bug/129_build_errors_name_wrong_manifest_file.md — assert build errors name the manifest that holds the bad command
 

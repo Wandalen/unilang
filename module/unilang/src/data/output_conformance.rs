@@ -2,7 +2,8 @@
 //!
 //! A mandatory schema can still be wrong when an untyped routine returns `OutputData` that
 //! says something else. `OutputSchema::check_output()` compares the two; the interpreter runs
-//! it on every successful output in builds with `debug_assertions`.
+//! it on every successful output in builds with `debug_assertions`. `output_json()` reads a
+//! conforming output as the JSON value its kind describes.
 
 use super::kind::Kind;
 #[ cfg( feature = "json_parser" ) ]
@@ -32,7 +33,9 @@ use base64::Engine as _;
     ///
     /// # Errors
     ///
-    /// Returns a description of the first mismatch found.
+    /// Returns a description of the first mismatch found. For a `sensitive` schema it names
+    /// only the kind missed, never the content, which `sensitive` keeps out of logs and
+    /// displays.
     ///
     /// # Examples
     ///
@@ -45,22 +48,115 @@ use base64::Engine as _;
     /// ```
     pub fn check_output( &self, output : &OutputData ) -> Result< (), String >
     {
-      if output.format == "json"
-      {
-        check_json_top_level( &self.kind, &output.content )?;
-        #[ cfg( feature = "json_parser" ) ]
-        {
-          let value : serde_json::Value = serde_json::from_str( &output.content )
-            .map_err( | error | format!( "content is not valid JSON: {error}" ) )?;
-          check_json_value( &self.kind, &value, "output" )?;
-        }
-        Ok( () )
-      }
-      else
-      {
-        check_text( &self.kind, &output.content, &output.format )
-      }
+      self.withheld_if_sensitive( check_content( &self.kind, output ) )
     }
+
+    /// `output` as the JSON value its kind describes (feature `json_parser`) — what a JSON
+    /// projection returns, such as an MCP tool's `structuredContent` or an HTTP body. It's
+    /// read the way `check_output` checks it: `json` content parsed; text content as the
+    /// kind's text form — a number, a boolean, the trimmed choice or base64, the parsed JSON of
+    /// a `JsonString`, `null` for an empty or `null` `Nullable`, the first `Union` member that
+    /// fits — and any other text as a string, unchanged.
+    ///
+    /// # Errors
+    ///
+    /// `check_output`'s mismatch when `output` doesn't conform, or a note that a number has no
+    /// JSON form (NaN, an infinity); for a `sensitive` schema, as `check_output`, only the
+    /// kind missed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use unilang::data::{ Kind, OutputData, OutputSchema };
+    ///
+    /// let schema = OutputSchema::new( Kind::Integer );
+    /// assert_eq!( schema.output_json( &OutputData::new( "42\n", "text" ) ).unwrap(), serde_json::json!( 42 ) );
+    /// assert!( schema.output_json( &OutputData::new( "forty-two", "text" ) ).is_err() );
+    /// ```
+    #[ cfg( feature = "json_parser" ) ]
+    pub fn output_json( &self, output : &OutputData ) -> Result< serde_json::Value, String >
+    {
+      self.withheld_if_sensitive( check_content( &self.kind, output ).and_then( | () |
+      {
+        if output.format == "json"
+        {
+          return serde_json::from_str( &output.content ).map_err( | error | format!( "content is not valid JSON: {error}" ) );
+        }
+        text_json( &self.kind, &output.content, &output.format )
+      }))
+    }
+
+    /// A mismatch as this schema may report it: whole, or for a `sensitive` schema naming only
+    /// the kind, since the detail quotes the content.
+    fn withheld_if_sensitive< T >( &self, outcome : Result< T, String > ) -> Result< T, String >
+    {
+      outcome.map_err( | mismatch |
+      {
+        if self.sensitive
+        {
+          format!( "the content doesn't match kind '{}' (details withheld: the output is sensitive)", self.kind )
+        }
+        else
+        {
+          mismatch
+        }
+      })
+    }
+  }
+
+  /// `output` checked against `kind`: `check_output`'s rules, with the mismatch in full.
+  fn check_content( kind : &Kind, output : &OutputData ) -> Result< (), String >
+  {
+    if output.format == "json"
+    {
+      check_json_top_level( kind, &output.content )?;
+      #[ cfg( feature = "json_parser" ) ]
+      {
+        let value : serde_json::Value = serde_json::from_str( &output.content )
+          .map_err( | error | format!( "content is not valid JSON: {error}" ) )?;
+        check_json_value( kind, &value, "output" )?;
+      }
+      Ok( () )
+    }
+    else
+    {
+      check_text( kind, &output.content, &output.format )
+    }
+  }
+
+  /// Text content `check_text` accepted, as JSON.
+  #[ cfg( feature = "json_parser" ) ]
+  fn text_json( kind : &Kind, content : &str, format : &str ) -> Result< serde_json::Value, String >
+  {
+    use serde_json::Value as Json;
+
+    let trimmed = content.trim();
+    match kind
+    {
+      Kind::Nullable( _ ) if trimmed.is_empty() || trimmed == "null" => Ok( Json::Null ),
+      Kind::Nullable( inner ) => text_json( inner, content, format ),
+      Kind::Union( members ) => members.iter()
+        .find( | member | check_text( member, content, format ).is_ok() )
+        .map_or_else( || Err( format!( "'{trimmed}' matches no member of kind '{kind}'" ) ), | member | text_json( member, content, format ) ),
+      Kind::Integer => trimmed.parse::< i64 >().map( Json::from )
+        .or_else( | _ | trimmed.parse::< u64 >().map( Json::from ) )
+        .or_else( | _ | finite_number( trimmed ) ),
+      Kind::Float => finite_number( trimmed ),
+      Kind::Boolean => Ok( Json::Bool( trimmed == "true" ) ),
+      Kind::Enum( _ ) | Kind::Bytes => Ok( Json::String( trimmed.to_string() ) ),
+      Kind::JsonString => serde_json::from_str( content ).map_err( | error | format!( "kind 'JsonString' needs valid JSON: {error}" ) ),
+      _ => Ok( Json::String( content.to_string() ) ),
+    }
+  }
+
+  /// A number text as a JSON number, which can't be NaN or infinite.
+  #[ cfg( feature = "json_parser" ) ]
+  fn finite_number( text : &str ) -> Result< serde_json::Value, String >
+  {
+    text.parse::< f64 >().ok()
+      .and_then( serde_json::Number::from_f64 )
+      .map( serde_json::Value::Number )
+      .ok_or_else( || format!( "'{text}' has no JSON number form" ) )
   }
 
   /// Parses `content` as the scalar `kind` names, for the kinds that have one text form.

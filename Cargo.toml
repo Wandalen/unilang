@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 
-members = ["module/unilang", "module/unilang_parser", "module/unilang_help", "module/unilang_meta", "module/cargo_unilang"]
+members = ["module/unilang", "module/unilang_parser", "module/unilang_help", "module/unilang_meta", "module/cargo_unilang", "module/unilang_schema", "module/unilang_mcp", "module/unilang_http"]
 
 [workspace.metadata]
 repo_url = "https://github.com/Wandalen/unilang"
@@ -16,6 +16,9 @@ unilang_parser = { version = "=0.40.0", path = "module/unilang_parser", default-
 unilang_help = { version = "=0.2.0", path = "module/unilang_help", default-features = false }
 unilang_meta = { version = "=0.7.1", path = "module/unilang_meta", default-features = false }
 cargo_unilang = { version = "=0.7.1", path = "module/cargo_unilang", default-features = false }
+unilang_schema = { version = "=0.1.0", path = "module/unilang_schema", default-features = false }
+unilang_mcp = { version = "=0.1.0", path = "module/unilang_mcp", default-features = false }
+unilang_http = { version = "=0.1.0", path = "module/unilang_http", default-features = false }
 
 # ========================================
 # Core Dependencies
@@ -71,6 +74,16 @@ bytecount = { version = "^0.6" }
 rustyline = { version = "^18.0" }
 
 # ========================================
+# Network Transports
+# ========================================
+axum = { version = "^0.8", default-features = false }
+tokio = { version = "^1.0", default-features = false }
+tower = { version = "^0.5", default-features = false }
+# Request paths and query strings, as RFC 3986 and the URL standard encode them.
+percent-encoding = { version = "^2.3" }
+form_urlencoded = { version = "^1.2" }
+
+# ========================================
 # Build Dependencies
 # ========================================
 phf_codegen = { version = "^0.14", default-features = false }
@@ -83,6 +96,7 @@ predicates = { version = "^3.1" }
 assert_fs = { version = "^1.1" }
 tempfile = { version = "^3.27" }
 trybuild = { version = "^1.0" }
+jsonschema = { version = "^0.49", default-features = false }
 
 [profile.release]
 lto = true

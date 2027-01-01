@@ -11,3 +11,6 @@ Workspace crates for the unilang project.
 | `unilang_help/` | Reusable help-page domain model, verbosity levels, and renderers |
 | `unilang_meta/` | Procedural macros for compile-time command registration |
 | `cargo_unilang/` | Scaffolding and health check tool for unilang CLI projects |
+| `unilang_schema/` | JSON Schema and contracts for command inputs, outputs, errors |
+| `unilang_mcp/` | MCP server exposing a command registry as tools |
+| `unilang_http/` | REST API serving a command registry over HTTP |

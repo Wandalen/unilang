@@ -32,7 +32,15 @@ fn test_static_command_definition_creation()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema::new( StaticKind::String ),
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   };
 
   assert_eq!( static_cmd.name, "test_command" );
@@ -166,7 +174,15 @@ fn test_conversion_static_to_dynamic_command()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema::new( StaticKind::String ),
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   };
 
   let dynamic_cmd: CommandDefinition = ( &STATIC_CMD ).into();
@@ -383,7 +399,15 @@ fn test_phf_map_compatibility()
       auto_help_enabled: true,
       category: "",
       show_version_in_help: true,
+      short_desc: "",
+      hidden_from_list: false,
+      priority: 0,
+      group: "",
       output_schema: StaticOutputSchema::new( StaticKind::String ),
+      error_schema: &[],
+      effect: None,
+      surfaces: &[],
+      annotations: &[],
     },
   };
 
@@ -446,7 +470,15 @@ fn test_static_command_with_arguments()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema::new( StaticKind::String ),
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   };
 
   // Test the command structure
@@ -487,7 +519,15 @@ fn test_static_command_serialization_roundtrip()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema::new( StaticKind::String ),
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   };
 
   // Convert to dynamic and verify data integrity
@@ -536,7 +576,15 @@ fn test_static_command_map_wrapper()
       auto_help_enabled: true,
       category: "",
       show_version_in_help: true,
+      short_desc: "",
+      hidden_from_list: false,
+      priority: 0,
+      group: "",
       output_schema: StaticOutputSchema::new( StaticKind::String ),
+      error_schema: &[],
+      effect: None,
+      surfaces: &[],
+      annotations: &[],
     },
     "cmd2" => &StaticCommandDefinition
     {
@@ -558,7 +606,15 @@ fn test_static_command_map_wrapper()
       auto_help_enabled: true,
       category: "",
       show_version_in_help: true,
+      short_desc: "",
+      hidden_from_list: false,
+      priority: 0,
+      group: "",
       output_schema: StaticOutputSchema::new( StaticKind::String ),
+      error_schema: &[],
+      effect: None,
+      surfaces: &[],
+      annotations: &[],
     },
   };
 

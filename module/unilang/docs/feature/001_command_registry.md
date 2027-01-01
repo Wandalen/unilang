@@ -3,7 +3,7 @@
 ### Scope
 
 - **Purpose:** Define behavioral requirements for command registration and lookup
-- **Responsibility:** FR-REG-1 through FR-REG-14: registration, naming, validation, parity, opt-in default-command routing, unregistration, replacement, concurrency, typed routines
+- **Responsibility:** FR-REG-1 through FR-REG-17: registration, naming, validation, parity, opt-in default-command routing, unregistration, replacement, concurrency, typed routines, versioned lookup, namespace scope, schema fingerprints
 - **In Scope:** Static/runtime registration requirements, naming rules, validation behavior, feature parity
 - **Out of Scope:** Implementation details, data structure internals, performance benchmarks
 
@@ -162,10 +162,12 @@ The framework **must** support adding and removing commands at runtime while oth
 
 - **Auto Traits:** `CommandRegistry`, `StaticCommandRegistry`, `Pipeline`, and `ExecutionContext` **must** be `Send + Sync`.
 - **No Internal Locking:** Lookup and execution take `&self`; registration and removal take `&mut self`. The lookup path **must not** acquire locks, so the zero-overhead static path stays zero-overhead.
-- **Supported Pattern:** A host that mutates while serving wraps the pipeline in `Arc<RwLock<Pipeline>>` — executing under a read lock via `process_command(&self, …)` and mutating under a write lock via `Pipeline::registry_mut()`. Every execution observes a consistent registry: a command is either fully present (definition, routine, help companion) or fully absent.
-- **Design Decision:** External rather than internal locking. Rust's `&`/`&mut` split already makes unsynchronized mutation a compile error; internal locks would tax every lookup to protect a case the type system already guards. What needed guaranteeing was that the auto traits never silently regress (for example, via an `Rc` or `RefCell` cache).
+- **Shared Registry:** A host that mutates while serving holds a `SharedCommandRegistry`. Readers run commands from a snapshot (`Pipeline::new( shared.load() )`), which never changes; writers call `update( | registry | … )`, which applies the change to a copy and publishes the copy only if the change returns `Ok` (a panic publishes nothing). Every execution observes a consistent registry: a command is either fully present (definition, routine, help companion) or fully absent, and a batch of changes in one `update` appears together.
+- **No Waiting on Running Commands:** A running command keeps the snapshot it started with, so an update never waits for commands in flight, and readers wait only for the publishing pointer swap. Updates run one at a time.
+- **Cheap Copies:** `CommandRegistry` is `Clone`; routines are shared between copies, definitions are copied. `Pipeline::registry_mut()` on a pipeline made from a snapshot copies first, so its changes stay local.
+- **Design Decision:** Copy-on-write snapshots rather than a lock held during execution. With `Arc<RwLock<Pipeline>>` a long-running command holds the read lock and blocks every registration behind it; snapshots make the cost of an update proportional to the registry size, paid by the writer alone, and keep the lookup path lock-free. Single-threaded use keeps the plain `&`/`&mut` API with no synchronization at all.
 
-**Implementation status:** ✅ Holds without production code changes; pinned by compile-time `Send + Sync` assertions and a multi-threaded shared-pipeline test (`tests/registry/concurrency.rs`).
+**Implementation status:** ✅ `SharedCommandRegistry` (`src/registry/shared.rs`); pinned by compile-time `Send + Sync` assertions, the `Arc<RwLock<Pipeline>>` test (`tests/registry/concurrency.rs`), and snapshot, atomicity and no-waiting tests (`tests/registry/shared_registry.rs`).
 
 ### FR-REG-14 (Typed Routine Registration)
 
@@ -177,6 +179,37 @@ The framework **must** let a routine return a typed value instead of `OutputData
 - **Works for Every Definition Source:** The definition can come from the builder, from runtime YAML/JSON, or from a static PHF entry. For YAML and PHF commands, whose schema is written separately from the routine, this comparison is what keeps the two from drifting.
 
 **Implementation status:** ✅ Implemented (task 121) as `register_typed()` on `CommandRegistry` (`src/registry/dynamic.rs`) and `StaticCommandRegistry` (`src/registry/static_reg.rs`). Both share the comparison and routine wrapping in `src/registry/typed.rs`.
+
+### FR-REG-15 (Versioned Lookup)
+
+The framework **must** let a caller state which versions of a command it accepts, and **must not** hand it a command outside them.
+
+- **Requirement Forms:** `VersionRequirement` parses Cargo's forms — `*`, `=VERSION` (exact text), and `^MAJOR[.MINOR[.PATCH]]` or the bare equivalent (same leftmost non-zero part, at or above the given version). A version that isn't numeric `MAJOR[.MINOR[.PATCH]]` matches only `*` and `=` with its exact text.
+- **Lookup:** `CommandRegistry::command_matching( name, &requirement )` returns the command only if its version satisfies the requirement; otherwise `None`, so version skew between a caller (an out-of-process plugin, a remote client) and the registry surfaces as a missing command rather than a call into an incompatible one.
+
+**Implementation status:** ✅ `src/registry/version_requirement.rs`, `CommandRegistry::command_matching()`; tested in `tests/registry/scoped_lookup.rs`.
+
+### FR-REG-16 (Namespace Scope)
+
+The framework **must** let a host list and remove everything under a namespace, the unit a plugin owns.
+
+- **Listing:** `CommandRegistry::commands_in( namespace )` returns the commands whose full name lies under the namespace — segment-wise, so `.video` holds `.video.play` but not `.videos.list` or `.video` itself — with their help companions, sorted by name.
+- **Removal:** `CommandRegistry::unregister_namespace( namespace )` removes each of them with its routine and help companion, as `unregister()` does, and returns the removed definitions. Combined with `SharedCommandRegistry::update`, unloading a plugin is one atomic change.
+
+**Implementation status:** ✅ `src/registry/dynamic.rs`; tested in `tests/registry/scoped_lookup.rs`.
+
+### FR-REG-17 (Schema Fingerprints)
+
+The framework **must** give every schema a stable fingerprint, so a host can recognize identical schemas — and deduplicate them — across commands, registries and processes without comparing them field by field.
+
+- **Coverage:** `Kind::fingerprint()`, `OutputSchema::fingerprint()`, `ErrorSchema::fingerprint()` and `CommandDefinition::schema_fingerprint()` each return a `SchemaFingerprint`. A command's covers what a caller sends and gets back: its arguments in declaration order (positional binding depends on it), each with its name, kind, attributes, validation rules and aliases; its output schema; its declared errors.
+- **Same Shape, Same Fingerprint:** Two kinds share a fingerprint exactly when `Kind::has_same_shape` (FR-REG-14's comparison) calls them the same. Descriptions, hints, tags, examples, and the order of record fields, validation rules, aliases and declared errors don't count; neither do a command's name, version and semantics. Commands with one interface share a fingerprint, and a command whose interface changed without a version bump gets a new one.
+- **Stable:** The value depends on nothing but the schema — not the process, platform, Rust version or build — so one written down by a plugin, a client or a cache can be compared with one computed elsewhere. Its text form is 16 lowercase hex digits (`Display`, read back by `FromStr`). The encoding is part of the contract: changing it changes every fingerprint, so it's a breaking change.
+- **Identity, Not Authentication:** The hash (FNV-1a, 64-bit) isn't cryptographic, so a matching fingerprint doesn't prove that a schema an adversary supplied is the expected one.
+- **Use:** Grouping commands, or their output schemas, by fingerprint deduplicates them, so a projection can emit each shared schema once. A caller built against a command checks `registry.command( name ).filter( | command | command.schema_fingerprint() == expected )` before calling, which catches the skew `command_matching()` (FR-REG-15) can't see when nobody bumped the version.
+- **Design Decision:** The registry doesn't intern schemas itself. Deduplication needs an identity, not shared storage; a host that wants shared storage keys it by fingerprint.
+
+**Implementation status:** ✅ `src/data/schema_fingerprint.rs`; tested in `tests/data/schema_fingerprint.rs`, including one command built in Rust, loaded from YAML and compiled into a static PHF entry getting one fingerprint.
 
 ### Analyses
 
@@ -229,9 +262,10 @@ The framework **must** let a routine return a typed value instead of `OutputData
 
 | File | Relationship |
 |------|--------------|
-| `src/registry/` | Registry module: static, dynamic, builder, bridge |
+| `src/registry/` | Registry module: static, dynamic, builder, bridge, shared (copy-on-write), version requirements |
 | `src/data/command_definition/` | CommandDefinition type and builder |
 | `src/data/command_definition/serde_impl.rs` | Runtime YAML/JSON `Deserialize` impl — compact-form namespace split |
+| `src/data/schema_fingerprint.rs` | FR-REG-17: `SchemaFingerprint` and its canonical encoding |
 | `src/multi_yaml/builder/private/prefixes.rs` | `CliBuilder` dynamic module aggregation and prefix application |
 
 ### Tests
@@ -247,7 +281,10 @@ The framework **must** let a routine return a typed value instead of `OutputData
 | `tests/registry/unregister.rs` | FR-REG-11: command removal, help-companion cleanup, static-tier immutability |
 | `tests/registry/register_or_replace.rs` | FR-REG-12: explicit replacement, validate-before-remove atomicity |
 | `tests/registry/concurrency.rs` | FR-REG-13: Send + Sync guarantee, shared-pipeline runtime add/remove |
+| `tests/registry/shared_registry.rs` | FR-REG-13: `SharedCommandRegistry` snapshots, all-or-nothing updates, no waiting |
+| `tests/registry/scoped_lookup.rs` | FR-REG-15, FR-REG-16: version requirements, namespace scope, registry clones |
 | `tests/registry/register_typed.rs` | FR-REG-14: typed routines, bind-time schema comparison on both registries |
+| `tests/data/schema_fingerprint.rs` | FR-REG-17: pinned values, agreement with `has_same_shape`, parity across definition sources |
 
 ### Guides
 

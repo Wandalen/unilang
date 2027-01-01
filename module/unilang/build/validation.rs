@@ -122,6 +122,52 @@ pub fn parse_argument( full_name : &str, argument : &serde_yaml_ng::Value ) -> R
   Ok( ParsedArgument { kind, validation_rules, default } )
 }
 
+/// The command fields beyond name, arguments and output schema whose values the generated
+/// static command carries: listing metadata and the command's contract and semantics.
+pub struct ParsedCommandFields
+{
+  pub short_desc : String,
+  pub hidden_from_list : bool,
+  pub priority : i32,
+  pub group : String,
+  pub error_schema : crate::error_schema::ErrorSchema,
+  pub effect : Option< crate::command_semantics::Effect >,
+  pub surfaces : Vec< String >,
+  pub annotations : std::collections::BTreeMap< String, String >,
+}
+
+/// Reads `short_desc`, `hidden_from_list`, `priority`, `group`, `error_schema`, `effect`,
+/// `surfaces` and `annotations` with the types and defaults the runtime's deserializer uses —
+/// an absent or null field takes the default — and checks surfaces and annotation keys by the
+/// runtime's own rules (`src/data/command_semantics.rs`, compiled into the build script).
+/// `full_name` is used only in error messages.
+pub fn parse_command_fields( full_name : &str, command : &serde_yaml_ng::Value ) -> Result< ParsedCommandFields, String >
+{
+  fn field< T : serde::de::DeserializeOwned + Default >( full_name : &str, command : &serde_yaml_ng::Value, name : &str ) -> Result< T, String >
+  {
+    match &command[ name ]
+    {
+      serde_yaml_ng::Value::Null => Ok( T::default() ),
+      value => serde_yaml_ng::from_value( value.clone() ).map_err( | error | format!( "Command '{full_name}' has an invalid {name}: {error}" ) ),
+    }
+  }
+
+  let fields = ParsedCommandFields
+  {
+    short_desc : field( full_name, command, "short_desc" )?,
+    hidden_from_list : field( full_name, command, "hidden_from_list" )?,
+    priority : field( full_name, command, "priority" )?,
+    group : field( full_name, command, "group" )?,
+    error_schema : field( full_name, command, "error_schema" )?,
+    effect : field( full_name, command, "effect" )?,
+    surfaces : field( full_name, command, "surfaces" )?,
+    annotations : field( full_name, command, "annotations" )?,
+  };
+  crate::command_semantics::check_exposure( fields.surfaces.iter().map( String::as_str ), fields.annotations.keys().map( String::as_str ) )
+    .map_err( | problem | format!( "Command '{full_name}': {problem}" ) )?;
+  Ok( fields )
+}
+
 /// Rejects an argument named `help`, or with the alias `help` (FR-HELP-14).
 ///
 /// The rule is the runtime's own `reserved_parameter_problem` (`src/data/reserved_parameter.rs`,

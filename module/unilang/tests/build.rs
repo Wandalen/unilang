@@ -54,3 +54,15 @@ mod reserved_parameter;
 #[ allow( dead_code ) ]
 #[ path = "../src/data/validation_rule.rs" ]
 mod validation_rule;
+#[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+#[ allow( dead_code ) ]
+#[ path = "../src/data/error_code.rs" ]
+mod error_code;
+#[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+#[ allow( dead_code ) ]
+#[ path = "../src/data/error_schema.rs" ]
+mod error_schema;
+#[ cfg( all( feature = "static_registry", feature = "yaml_parser" ) ) ]
+#[ allow( dead_code ) ]
+#[ path = "../src/data/command_semantics.rs" ]
+mod command_semantics;

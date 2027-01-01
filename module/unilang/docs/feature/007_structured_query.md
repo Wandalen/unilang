@@ -49,7 +49,7 @@ Query support **must** be opt-in per command, implemented entirely in a satellit
 
 | File | Relationship |
 |------|--------------|
-| [001_public_types.md](../api/001_public_types.md) | `OutputSchema`/`OutputFieldDefinition` public type definitions |
+| [001_public_types.md](../api/001_public_types.md) | `OutputSchema`/`FieldDefinition` public type definitions |
 
 ### Sources
 

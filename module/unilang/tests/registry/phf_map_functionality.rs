@@ -56,7 +56,15 @@ fn create_test_static_command() -> &'static StaticCommandDefinition
     show_version_in_help: true,
     // A struct literal rather than `StaticOutputSchema::new()`: this value is returned by
     // reference, and only constant expressions without const fn calls get promoted to 'static
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema { kind: StaticKind::String, description: "", sensitive: false },
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   }
 }
 
@@ -83,7 +91,15 @@ const TEST_STATIC_MAP_INTERNAL: phf::Map<&'static str, &'static StaticCommandDef
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema::new( StaticKind::String ),
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   },
   "another_command" => &StaticCommandDefinition
   {
@@ -105,7 +121,15 @@ const TEST_STATIC_MAP_INTERNAL: phf::Map<&'static str, &'static StaticCommandDef
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema::new( StaticKind::String ),
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   },
 };
 
@@ -525,7 +549,15 @@ static COMPLEX_COMMAND: StaticCommandDefinition = StaticCommandDefinition
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema::new( StaticKind::String ),
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   };
 
 #[test]

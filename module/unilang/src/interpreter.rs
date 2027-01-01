@@ -2,60 +2,18 @@
 //! The interpreter for the Unilang framework.
 //!
 
+mod cancellation;
+mod execution_context;
+#[ cfg( feature = "async" ) ]
+mod async_execution;
+
 /// Internal namespace.
 mod private
 {
   use crate::data::{ ErrorData, ErrorCode, OutputData };
   use crate::error::Error;
   use crate::semantic::VerifiedCommand;
-
-///
-/// The execution context for a command.
-///
-/// This struct holds all the necessary information for a command to be
-/// executed, such as global arguments, configuration, and I/O streams.
-///
-/// `Interpreter::run` takes this by `&mut` and clones it once per command before
-/// handing the clone to that command's routine (`CommandRoutine` receives `ExecutionContext`
-/// by value, not by reference). `trace_id` and `deadline` are plain read-only data, so the
-/// per-call clone is exactly what a routine should see. `cancelled` is specifically
-/// `Option<Arc<AtomicBool>>` rather than a plain `bool` so that cloning still shares the
-/// same underlying flag — a caller holding the original `Arc` can request cancellation from
-/// another thread after routines have already received their cloned context, and a routine
-/// that polls `is_cancelled()` will observe it.
-#[ derive( Debug, Default, Clone ) ]
-pub struct ExecutionContext
-{
-  /// Optional correlation identifier for distributed tracing / log correlation across a command's execution.
-  pub trace_id : Option< String >,
-  /// Optional wall-clock deadline. A routine **may** check `is_deadline_exceeded()` to abort
-  /// long-running work before a caller-imposed timeout; the framework does not enforce this itself.
-  pub deadline : Option< std::time::Instant >,
-  /// Optional cooperative cancellation flag. A routine **may** poll `is_cancelled()` to detect
-  /// caller-requested cancellation; nothing interrupts a routine that never checks it.
-  pub cancelled : Option< std::sync::Arc< std::sync::atomic::AtomicBool > >,
-}
-
-impl ExecutionContext
-{
-  /// Returns `true` if a `deadline` is set and has already passed.
-  ///
-  /// Returns `false` when no deadline is set — a context with no deadline never "exceeds" one.
-  #[ must_use ]
-  pub fn is_deadline_exceeded( &self ) -> bool
-  {
-    self.deadline.is_some_and( | d | std::time::Instant::now() >= d )
-  }
-
-  /// Returns `true` if cancellation has been requested via the shared `cancelled` flag.
-  ///
-  /// Returns `false` when no cancellation flag is set.
-  #[ must_use ]
-  pub fn is_cancelled( &self ) -> bool
-  {
-    self.cancelled.as_ref().is_some_and( | flag | flag.load( std::sync::atomic::Ordering::Relaxed ) )
-  }
-}
+  use super::execution_context::ExecutionContext;
 
 ///
 /// The interpreter for Unilang commands.
@@ -89,8 +47,10 @@ impl< 'a > Interpreter< 'a >
   ///
   /// Runs the commands and returns a list of outputs or an error.
   ///
-  /// This method currently does not return errors directly from command execution,
-  /// but it is designed to propagate `Error` from command routines in future implementations.
+  /// No command starts once the caller has cancelled or its deadline has passed; a sync
+  /// routine already running checks for itself. A command registered with an async routine
+  /// (feature `async`) runs on the calling thread, which parks while the routine waits;
+  /// cancelling interrupts the wait at once, and the deadline once it passes.
   ///
   /// ## Performance Monitoring
   ///
@@ -108,89 +68,170 @@ impl< 'a > Interpreter< 'a >
     let mut results = Vec::new();
     for command in self.commands
     {
-      // For now, just print the command to simulate execution
-      // println!( "Executing: {command:?}" );
-
-      // EXPLICIT COMMAND NAMING (FR-REG-6): Use command names exactly as registered
-      // Following the governing principle: minimum implicit magic!
-      // Command names are now required to have dot prefixes and are used as-is
-      let full_command_name = command.definition.full_name();
-
-      // Special handling for .help - generate dynamic help using HelpGenerator
-      // instead of using the broken mandatory help routine with hardcoded text
-      if full_command_name == ".help"
+      context.check_interrupted().map_err( Error::Execution )?;
+      if let Some( listing ) = self.global_help( command, context )
       {
-        let help_gen = crate::help::HelpGenerator::new( self.registry );
-        let help_content = help_gen.list_commands_filtered( None );
-
-        return Ok( vec![ OutputData
-        {
-          content : help_content,
-          format : "text".to_string(),
-          execution_time_ms : Some( 0 ),
-        }]);
+        return Ok( vec![ listing ] );
       }
 
-      let routine = self.registry.routine( &full_command_name ).ok_or_else( ||
-      {
-        Error::Execution( ErrorData::new(
-          ErrorCode::InternalError,
-          format!( "Internal Error: No executable routine found for command '{}'. This is a system error, please report it.", command.definition.name().as_str() ),
-        ))
-      })?;
-
-      // Capture execution timing
       let start_time = std::time::Instant::now();
-      let output_or_error = std::panic::catch_unwind( std::panic::AssertUnwindSafe( ||
+      let outcome = self.call_blocking( command, context )?;
+      results.push( finish( command, outcome, start_time.elapsed() )? );
+    }
+    Ok( results )
+  }
+
+  ///
+  /// Runs the commands like `run`, awaiting async routines (feature `async`) on the caller's
+  /// executor — any executor: unilang depends on none.
+  ///
+  /// Cancelling the context's token interrupts a waiting async routine at once: its future is
+  /// dropped and the command fails with `Cancelled`. The deadline is checked before each
+  /// command and each time a routine's future is polled, but nothing wakes a waiting routine
+  /// when it passes; to interrupt one at the deadline, also bound the call with your runtime's
+  /// timeout. A sync routine runs inline, blocking the executor's thread, as in `run`.
+  ///
+  /// # Errors
+  ///
+  /// As `run`.
+  #[ cfg( feature = "async" ) ]
+  pub async fn run_async( &self, context : &mut ExecutionContext ) -> Result< Vec< OutputData >, Error >
+  {
+    let mut results = Vec::new();
+    for command in self.commands
+    {
+      context.check_interrupted().map_err( Error::Execution )?;
+      if let Some( listing ) = self.global_help( command, context )
+      {
+        return Ok( vec![ listing ] );
+      }
+
+      let start_time = std::time::Instant::now();
+      let outcome = match self.registry.async_routine( &command.definition.full_name() )
+      {
+        Some( routine ) => super::async_execution::call( routine, command, context ).await,
+        None => self.call_blocking( command, context )?,
+      };
+      results.push( finish( command, outcome, start_time.elapsed() )? );
+    }
+    Ok( results )
+  }
+
+  /// The global `.help` listing, generated from the registry (limited to the context's
+  /// surface) rather than by the mandatory help routine's fixed text; `None` for any other
+  /// command.
+  fn global_help( &self, command : &VerifiedCommand, context : &ExecutionContext ) -> Option< OutputData >
+  {
+    if command.definition.full_name() != ".help"
+    {
+      return None;
+    }
+    let mut help_gen = crate::help::HelpGenerator::new( self.registry );
+    if let Some( surface ) = context.surface()
+    {
+      help_gen = help_gen.with_surface( surface );
+    }
+    Some( OutputData
+    {
+      content : help_gen.list_commands_filtered( None ),
+      format : "text".to_string(),
+      execution_time_ms : Some( 0 ),
+    })
+  }
+
+  /// Calls the command's routine on this thread: a sync routine directly, an async one
+  /// (feature `async`) until its future finishes or the caller interrupts it.
+  fn call_blocking( &self, command : &VerifiedCommand, context : &ExecutionContext ) -> Result< Outcome, Error >
+  {
+    // EXPLICIT COMMAND NAMING (FR-REG-6): command names are used exactly as registered.
+    let full_command_name = command.definition.full_name();
+    if let Some( routine ) = self.registry.routine( &full_command_name )
+    {
+      return Ok( std::panic::catch_unwind( std::panic::AssertUnwindSafe( ||
       {
         routine( command.clone(), context.clone() )
-      }));
-      let execution_time_ms = start_time.elapsed().as_millis() as u64;
+      })));
+    }
+    #[ cfg( feature = "async" ) ]
+    if let Some( routine ) = self.registry.async_routine( &full_command_name )
+    {
+      return Ok( super::async_execution::block_on( super::async_execution::call( routine, command, context ), context.deadline() ) );
+    }
+    Err( Error::Execution( ErrorData::new(
+      ErrorCode::InternalError,
+      format!( "Internal Error: No executable routine found for command '{}'. This is a system error, please report it.", command.definition.name().as_str() ),
+    )))
+  }
+}
 
-      match output_or_error
+/// What a command's routine produced: its result, or the panic it raised.
+pub( crate ) type Outcome = std::thread::Result< Result< OutputData, ErrorData > >;
+
+/// Turns a routine's outcome into the command's output or error — the step sync and async
+/// routines share.
+fn finish( command : &VerifiedCommand, outcome : Outcome, elapsed : std::time::Duration ) -> Result< OutputData, Error >
+{
+  let full_command_name = command.definition.full_name();
+  match outcome
+  {
+    Ok( Ok( mut output ) ) =>
+    {
+      // FR-SCHEMA-7: a mandatory schema can still be wrong. Debug builds catch a routine
+      // whose output contradicts its own declaration before any consumer trusts it;
+      // release builds skip the cost (hosts can call `check_output()` themselves).
+      if cfg!( debug_assertions )
       {
-        Ok( Ok( mut output ) ) =>
-        {
-          // FR-SCHEMA-7: a mandatory schema can still be wrong. Debug builds catch a routine
-          // whose output contradicts its own declaration before any consumer trusts it;
-          // release builds skip the cost (hosts can call `check_output()` themselves).
-          if cfg!( debug_assertions )
-          {
-            if let Err( mismatch ) = command.definition.output_schema().check_output( &output )
-            {
-              return Err( Error::Execution( ErrorData::new(
-                ErrorCode::InternalError,
-                format!(
-                  "Internal Error: Command '{}' returned output that doesn't match its declared output_schema \
-                  (kind '{}', format '{}'): {}. This is a bug in the command implementation.",
-                  full_command_name,
-                  command.definition.output_schema().kind,
-                  output.format,
-                  mismatch
-                ),
-              )));
-            }
-          }
-
-          // Add execution timing to output
-          output.execution_time_ms = Some( execution_time_ms );
-          results.push( output );
-        },
-        Ok( Err( error_data ) ) => return Err( Error::Execution( error_data ) ),
-        Err( _panic_info ) =>
+        if let Err( mismatch ) = command.definition.output_schema().check_output( &output )
         {
           return Err( Error::Execution( ErrorData::new(
             ErrorCode::InternalError,
             format!(
-              "Internal Error: Command handler for '{}' panicked. \
-              This is a bug in the command implementation.",
-              command.definition.name().as_str()
+              "Internal Error: Command '{}' returned output that doesn't match its declared output_schema \
+              (kind '{}', format '{}'): {}. This is a bug in the command implementation.",
+              full_command_name,
+              command.definition.output_schema().kind,
+              output.format,
+              mismatch
             ),
           )));
         }
       }
+
+      // Add execution timing to output
+      output.execution_time_ms = Some( elapsed.as_millis() as u64 );
+      Ok( output )
+    },
+    Ok( Err( error_data ) ) =>
+    {
+      // The failure-side twin of FR-SCHEMA-7: debug builds catch a routine reporting a
+      // custom code its command doesn't declare, or details shaped other than declared.
+      if cfg!( debug_assertions )
+      {
+        if let Err( mismatch ) = command.definition.error_schema().check_error( &error_data )
+        {
+          return Err( Error::Execution( ErrorData::with_source(
+            ErrorCode::InternalError,
+            format!(
+              "Internal Error: Command '{full_command_name}' reported an error that doesn't match its declared \
+              error_schema: {mismatch}. This is a bug in the command implementation."
+            ),
+            error_data,
+          )));
+        }
+      }
+      Err( Error::Execution( error_data ) )
+    },
+    Err( _panic_info ) =>
+    {
+      Err( Error::Execution( ErrorData::new(
+        ErrorCode::InternalError,
+        format!(
+          "Internal Error: Command handler for '{}' panicked. \
+          This is a bug in the command implementation.",
+          command.definition.name().as_str()
+        ),
+      )))
     }
-    Ok( results )
   }
 }
 
@@ -198,9 +239,11 @@ impl< 'a > Interpreter< 'a >
 
 mod_interface::mod_interface!
 {
-  exposed use private::ExecutionContext;
+  exposed use execution_context::{ ExecutionContext, OutputSink };
+  exposed use cancellation::{ CancellationToken, Cancelled };
   exposed use private::Interpreter;
-  
-  prelude use private::ExecutionContext;
+
+  prelude use execution_context::ExecutionContext;
+  prelude use cancellation::CancellationToken;
   prelude use private::Interpreter;
 }

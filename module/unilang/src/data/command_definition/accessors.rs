@@ -5,7 +5,10 @@ use super::super::version_type::VersionType;
 use super::super::command_status::CommandStatus;
 use super::super::argument_types::ArgumentDefinition;
 use super::super::output_schema::OutputSchema;
+use super::super::error_schema::ErrorSchema;
+use super::super::command_semantics::Effect;
 use super::core::CommandDefinition;
+use std::collections::BTreeMap;
 
 impl CommandDefinition
 {
@@ -172,6 +175,41 @@ impl CommandDefinition
   pub fn output_schema( &self ) -> &OutputSchema
   {
     &self.output_schema
+  }
+
+  /// Returns the failures this command declares it can report.
+  #[ must_use ]
+  pub fn error_schema( &self ) -> &ErrorSchema
+  {
+    &self.error_schema
+  }
+
+  /// Returns what running the command does to state, if declared.
+  #[ must_use ]
+  pub fn effect( &self ) -> Option< Effect >
+  {
+    self.effect
+  }
+
+  /// Returns the surfaces the command is exposed on; empty means all (see `is_exposed_on`).
+  #[ must_use ]
+  pub fn surfaces( &self ) -> &[ String ]
+  {
+    &self.surfaces
+  }
+
+  /// Returns the command's annotations, ordered by key.
+  #[ must_use ]
+  pub fn annotations( &self ) -> &BTreeMap< String, String >
+  {
+    &self.annotations
+  }
+
+  /// Returns one annotation's value.
+  #[ must_use ]
+  pub fn annotation( &self, key : &str ) -> Option< &str >
+  {
+    self.annotations.get( key ).map( String::as_str )
   }
 
   // ===================================================================
@@ -359,6 +397,38 @@ impl CommandDefinition
   pub fn with_output_schema( mut self, schema : impl Into< OutputSchema > ) -> Self
   {
     self.output_schema = schema.into();
+    self
+  }
+
+  /// Replaces the declared failures
+  #[ must_use ]
+  pub fn with_error_schema( mut self, error_schema : ErrorSchema ) -> Self
+  {
+    self.error_schema = error_schema;
+    self
+  }
+
+  /// Sets or clears the declared effect
+  #[ must_use ]
+  pub fn with_effect( mut self, effect : Option< Effect > ) -> Self
+  {
+    self.effect = effect;
+    self
+  }
+
+  /// Replaces the surfaces the command is exposed on
+  #[ must_use ]
+  pub fn with_surfaces( mut self, surfaces : Vec< String > ) -> Self
+  {
+    self.surfaces = surfaces;
+    self
+  }
+
+  /// Replaces the annotations
+  #[ must_use ]
+  pub fn with_annotations( mut self, annotations : BTreeMap< String, String > ) -> Self
+  {
+    self.annotations = annotations;
     self
   }
 }

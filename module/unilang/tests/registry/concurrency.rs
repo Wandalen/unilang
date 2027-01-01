@@ -3,11 +3,12 @@
 //!
 //! Registries and `Pipeline` hold no interior mutability: lookups and execution take
 //! `&self`, registration and removal take `&mut self`, and every type is `Send + Sync`.
-//! Adding or removing commands while other threads execute therefore goes through
-//! external synchronization — `Arc<RwLock<Pipeline>>` — so the single-threaded CLI path
-//! pays no locking cost. These tests pin both halves: the auto-trait guarantee (an
-//! `Rc`/`RefCell` cache added later would break plugin hosts at compile time here, not in
-//! production) and the supported pattern holding up under real threads.
+//! Adding or removing commands while other threads execute goes through synchronization
+//! the host chooses — `SharedCommandRegistry`'s snapshots (`shared_registry.rs`), or the
+//! plain `Arc<RwLock<Pipeline>>` tested here — so the single-threaded CLI path pays no
+//! locking cost. These tests pin the auto-trait guarantee (an `Rc`/`RefCell` cache added
+//! later would break plugin hosts at compile time here, not in production) and the
+//! lock-based pattern holding up under real threads.
 //!
 //! All tests use real implementations without mocking.
 
@@ -16,7 +17,7 @@ use std::thread;
 use unilang::data::{ CommandDefinition, OutputData, Kind };
 use unilang::interpreter::ExecutionContext;
 use unilang::pipeline::Pipeline;
-use unilang::registry::{ CommandRegistry, StaticCommandRegistry };
+use unilang::registry::{ CommandRegistry, SharedCommandRegistry, StaticCommandRegistry };
 
 fn assert_send_sync< T : Send + Sync >() {}
 
@@ -45,6 +46,8 @@ fn test_registries_and_pipeline_are_send_and_sync()
   assert_send_sync::< StaticCommandRegistry >();
   assert_send_sync::< Pipeline >();
   assert_send_sync::< ExecutionContext >();
+  assert_send_sync::< SharedCommandRegistry >();
+  assert_send_sync::< unilang::interpreter::CancellationToken >();
 }
 
 /// Reader threads execute through a shared `Arc<RwLock<Pipeline>>` while a writer thread

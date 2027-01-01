@@ -441,6 +441,12 @@ pub fn validate_command_for_registration( cmd : &CommandDefinition ) -> Result< 
   validate_reserved_parameters( cmd )?;
   validate_argument_kinds( cmd )?;
   validate_output_schema( cmd )?;
+  crate::data::command_semantics::check_exposure
+  (
+    cmd.surfaces().iter().map( String::as_str ),
+    cmd.annotations().keys().map( String::as_str ),
+  )
+  .map_err( | problem | Error::Registration( format!( "Command '{full_name}': {problem}" ) ) )?;
   for warning in validate_help_conventions( cmd )?
   {
     if std::env::var_os( "UNILANG_NO_LINT_WARNINGS" ).is_none()

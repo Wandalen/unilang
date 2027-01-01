@@ -17,6 +17,7 @@ fn test_command_result_is_success()
     outputs: vec![ OutputData { content: "success".to_string(), format: "text".to_string(), execution_time_ms: None } ],
     success: true,
     error: None,
+    error_data: None,
   };
   
   assert!( success_result.is_success() );
@@ -29,6 +30,7 @@ fn test_command_result_is_success()
     outputs: vec![],
     success: false,
     error: Some( "Command failed".to_string() ),
+    error_data: None,
   };
   
   assert!( !error_result.is_success() );
@@ -41,6 +43,7 @@ fn test_command_result_is_success()
     outputs: vec![],
     success: true,
     error: Some( "Error present".to_string() ),
+    error_data: None,
   };
   
   assert!( !inconsistent_result.is_success() );
@@ -56,6 +59,7 @@ fn test_command_result_error_message()
     outputs: vec![],
     success: false,
     error: Some( "Test error message".to_string() ),
+    error_data: None,
   };
   
   assert_eq!( result_with_error.error_message(), Some( "Test error message" ) );
@@ -66,6 +70,7 @@ fn test_command_result_error_message()
     outputs: vec![],
     success: true,
     error: None,
+    error_data: None,
   };
   
   assert_eq!( result_no_error.error_message(), None );
@@ -83,6 +88,7 @@ fn test_command_result_outputs_or_empty()
     ],
     success: true,
     error: None,
+    error_data: None,
   };
   
   let outputs = success_result.outputs_or_empty();
@@ -96,6 +102,7 @@ fn test_command_result_outputs_or_empty()
     outputs: vec![ OutputData { content: "should_not_see".to_string(), format: "text".to_string(), execution_time_ms: None } ],
     success: false,
     error: Some( "Error occurred".to_string() ),
+    error_data: None,
   };
   
   let empty_outputs = error_result.outputs_or_empty();
@@ -111,6 +118,7 @@ fn test_interactive_argument_error_parsing()
     outputs: vec![],
     success: false,
     error: Some( "Execution Error: Interactive Argument Required: The argument 'password' is marked as interactive and must be provided interactively. The application should prompt the user for this value.".to_string() ),
+    error_data: None,
   };
   
   
@@ -131,6 +139,7 @@ fn test_help_request_error_parsing()
     outputs: vec![],
     success: false,
     error: Some( "Execution error: Available commands:\n  .test - Test command\n  .help - Help command".to_string() ),
+    error_data: None,
   };
   
   
@@ -154,6 +163,7 @@ fn test_static_command_error_parsing()
     outputs: vec![],
     success: false,
     error: Some( "The .version command is a static command without an executable routine".to_string() ),
+    error_data: None,
   };
   
   let error_type = static_error.error_type();
@@ -170,6 +180,7 @@ fn test_command_not_found_error_parsing()
     outputs: vec![],
     success: false,
     error: Some( "Command not found: .unknown. Did you mean: .test, .help".to_string() ),
+    error_data: None,
   };
   
   let error_type = not_found_error.error_type();
@@ -186,6 +197,7 @@ fn test_parse_error_parsing()
     outputs: vec![],
     success: false,
     error: Some( "Parse error: Invalid command syntax".to_string() ),
+    error_data: None,
   };
   
   let error_type = parse_error.error_type();
@@ -201,6 +213,7 @@ fn test_semantic_error_parsing()
     outputs: vec![],
     success: false,
     error: Some( "Semantic analysis error: Invalid argument type".to_string() ),
+    error_data: None,
   };
   
   let error_type = semantic_error.error_type();
@@ -216,6 +229,7 @@ fn test_execution_error_parsing()
     outputs: vec![],
     success: false,
     error: Some( "Execution error: Command execution failed".to_string() ),
+    error_data: None,
   };
   
   let error_type = execution_error.error_type();
@@ -231,6 +245,7 @@ fn test_other_error_parsing()
     outputs: vec![],
     success: false,
     error: Some( "Some unexpected error format".to_string() ),
+    error_data: None,
   };
   
   let error_type = unknown_error.error_type();
@@ -246,6 +261,7 @@ fn test_successful_command_has_no_error_type()
     outputs: vec![ OutputData { content: "success".to_string(), format: "text".to_string(), execution_time_ms: None } ],
     success: true,
     error: None,
+    error_data: None,
   };
   
   assert_eq!( success_result.error_type(), None );
@@ -290,6 +306,7 @@ fn test_api_consistency_example_usage()
     outputs: vec![],
     success: false,
     error: Some( "UNILANG_ARGUMENT_INTERACTIVE_REQUIRED: Interactive Argument Required: password for command .secure_login".to_string() ),
+    error_data: None,
   };
   
   // The new API allows clean, type-safe error handling

@@ -86,7 +86,15 @@ fn from_static_preserves_show_version_true()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : StaticOutputSchema::new( StaticKind::String ),
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -122,7 +130,15 @@ fn from_static_preserves_show_version_false()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : false,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : StaticOutputSchema::new( StaticKind::String ),
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();

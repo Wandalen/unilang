@@ -21,7 +21,7 @@
 //! command routine at execution time, not during semantic analysis.
 
 
-use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, ErrorCode, Kind, OutputData };
+use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, CustomCode, ErrorCode, Kind, OutputData };
 use unilang::data::ErrorData;
 use unilang::error::Error;
 use unilang::interpreter::{ ExecutionContext, Interpreter };
@@ -644,7 +644,10 @@ fn test_ap14_error_code_string_representations_match_catalog()
     ( ErrorCode::TypeMismatch, "UNILANG_TYPE_MISMATCH" ),
     ( ErrorCode::InternalError, "UNILANG_INTERNAL_ERROR" ),
     ( ErrorCode::HelpRequested, "HELP_REQUESTED" ),
-    ( ErrorCode::Custom( "MY_DOMAIN_CODE".to_string() ), "MY_DOMAIN_CODE" ),
+    ( ErrorCode::ParseError, "UNILANG_PARSE_ERROR" ),
+    ( ErrorCode::Cancelled, "UNILANG_CANCELLED" ),
+    ( ErrorCode::DeadlineExceeded, "UNILANG_DEADLINE_EXCEEDED" ),
+    ( ErrorCode::custom( "myapp.MY_DOMAIN_CODE" ).unwrap(), "myapp.MY_DOMAIN_CODE" ),
   ];
 
   for ( code, expected_str ) in &cases
@@ -687,9 +690,10 @@ fn test_ap15_error_code_derives_debug_for_diagnostic_formatting()
 ///
 /// # Implementation Note
 ///
-/// `ErrorCode` (`src/data/error_types.rs`) is `#[non_exhaustive]` with a 13th `Custom(String)`
-/// variant (added together with the attribute — UH8 from `task/_workspace/executed/
-/// 008_architecture_audit_hypothesis_validation.md`). Both changes land together because they
+/// `ErrorCode` (`src/data/error_code.rs`) is `#[non_exhaustive]` with a `Custom( CustomCode )`
+/// variant after its 15 built-in ones (`Custom` was added together with the attribute — UH8
+/// from `task/_workspace/executed/008_architecture_audit_hypothesis_validation.md`). Both
+/// changes land together because they
 /// serve the same forward-compatibility goal from two directions: `#[non_exhaustive]` means
 /// integrator code in a *different* crate is compiler-*required* to include a wildcard even
 /// before this test's intra-crate match does (the attribute has no effect on exhaustiveness
@@ -719,6 +723,9 @@ fn test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible()
       ErrorCode::TypeMismatch => ErrorCode::TypeMismatch,
       ErrorCode::InternalError => ErrorCode::InternalError,
       ErrorCode::HelpRequested => ErrorCode::HelpRequested,
+      ErrorCode::ParseError => ErrorCode::ParseError,
+      ErrorCode::Cancelled => ErrorCode::Cancelled,
+      ErrorCode::DeadlineExceeded => ErrorCode::DeadlineExceeded,
       _ => ErrorCode::InternalError,
     }
   }
@@ -737,9 +744,12 @@ fn test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible()
     ErrorCode::TypeMismatch,
     ErrorCode::InternalError,
     ErrorCode::HelpRequested,
+    ErrorCode::ParseError,
+    ErrorCode::Cancelled,
+    ErrorCode::DeadlineExceeded,
   ];
 
-  assert_eq!( documented_variants.len(), 12, "Spec documents exactly 12 named ErrorCode variants" );
+  assert_eq!( documented_variants, ErrorCode::BUILTIN, "Spec documents exactly the built-in codes, in order" );
 
   for variant in &documented_variants
   {
@@ -750,31 +760,90 @@ fn test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible()
     );
   }
 
-  let custom = ErrorCode::Custom( "SOME_INTEGRATOR_CODE".to_string() );
+  let custom = ErrorCode::custom( "integrator.SOME_CODE" ).unwrap();
   assert_eq!(
     classify( &custom ), ErrorCode::InternalError,
     "Custom carries runtime data no fixed arm can match, so it must route through the wildcard"
   );
 }
 
-// BUG-140 task/unilang/bug/140_custom_error_code_shadows_builtin.md — wraps only a code that collides with no built-in
-/// AP-17: `Custom` round-trips an arbitrary domain code, and `FromStr` never rejects an
-/// unrecognized string — it falls back to `Custom` instead of `Err(())`.
+/// AP-17: a namespaced `Custom` code round-trips through `as_str()`/`FromStr`, and `FromStr`
+/// rejects bare text that names no built-in code instead of guessing.
 // test_kind: ap_spec(AP-17)  [api/02_error_codes]
 #[ test ]
-fn test_ap17_custom_round_trips_and_from_str_never_rejects()
+fn test_ap17_custom_round_trips_and_from_str_rejects_bare_unknown_codes()
 {
-  let code = "MY_DOMAIN_CODE";
+  let custom = ErrorCode::custom( "myapp.MY_DOMAIN_CODE" ).unwrap();
+  assert_eq!( custom.as_str(), "myapp.MY_DOMAIN_CODE", "Custom::as_str() must echo the code" );
+  assert_eq!( custom.as_str().parse::< ErrorCode >(), Ok( custom ), "a custom code must parse back to itself" );
 
-  assert_eq!( ErrorCode::Custom( code.to_string() ).as_str(), code, "Custom::as_str() must echo the wrapped string" );
-
-  let parsed : Result< ErrorCode, () > = code.parse();
-  assert_eq!(
-    parsed, Ok( ErrorCode::Custom( code.to_string() ) ),
-    "An unrecognized string must parse into Custom, not Err(())"
-  );
-
-  // A documented code still parses to its named variant, not Custom — FromStr's existing
-  // 12-way mapping is unchanged; only the previously-rejecting fallback arm changed.
+  // A documented code still parses to its named variant.
   assert_eq!( "UNILANG_COMMAND_NOT_FOUND".parse(), Ok( ErrorCode::CommandNotFound ) );
+
+  let error = "MY_DOMAIN_CODE".parse::< ErrorCode >().expect_err( "bare text naming no built-in code must be rejected" );
+  assert_eq!( error.code, "MY_DOMAIN_CODE" );
+  assert!( error.reason.contains( "namespace" ), "the rejection must say a namespace is missing, got: {error}" );
+}
+
+/// Every code — built-in or custom — survives a print/parse round trip, and no custom code can
+/// be spelled like a built-in one.
+///
+/// ## Root Cause
+///
+/// Built-in and custom codes shared one string space: `Custom( String )` accepted any text,
+/// `as_str()` printed it verbatim, and `FromStr` matched the built-in spellings before falling
+/// back to `Custom`. `Custom( "HELP_REQUESTED" )` printed as `HELP_REQUESTED` and parsed back as
+/// `HelpRequested`.
+///
+/// ## Why Not Caught
+///
+/// AP-17 wrapped `MY_DOMAIN_CODE`, which collides with nothing; no test wrapped a built-in
+/// spelling.
+///
+/// ## Fix Applied
+///
+/// `Custom` carries a `CustomCode`, which requires a namespace (`billing.CARD_DECLINED`) and
+/// reserves `unilang`. No built-in code contains a `.`, so the two spaces are disjoint by
+/// construction, and `FromStr` rejects bare unknown text.
+///
+/// ## Prevention
+///
+/// This test checks the round trip for every built-in code and that each built-in spelling is
+/// rejected as a custom code, so a new built-in code is covered as soon as it's in
+/// `ErrorCode::BUILTIN`.
+///
+/// ## Pitfall
+///
+/// An open enum's catch-all variant needs its own namespace, or text naming a known variant
+/// can't be told apart from catch-all data spelled the same way.
+// test_kind: bug_reproducer(BUG-140)
+#[ test ]
+fn custom_codes_round_trip_and_never_shadow_builtins()
+{
+  for builtin in ErrorCode::BUILTIN
+  {
+    assert_eq!( builtin.as_str().parse::< ErrorCode >().as_ref(), Ok( builtin ), "{builtin} must parse back to itself" );
+    assert!( CustomCode::new( builtin.as_str() ).is_err(), "{builtin} must not be accepted as a custom code" );
+    assert!( !builtin.as_str().contains( '.' ), "built-in {builtin} must stay bare, or it could collide with a custom code" );
+  }
+  for code in [ "billing.CARD_DECLINED", "storage.v2.EtagMismatch", "a.B" ]
+  {
+    let custom = ErrorCode::custom( code ).unwrap();
+    assert_eq!( custom.as_str().parse::< ErrorCode >(), Ok( custom.clone() ), "{code} must parse back to itself" );
+    assert!( !custom.is_builtin() );
+  }
+  for ( code, problem ) in
+  [
+    ( "HELP_REQUESTED", "namespace" ),
+    ( "unilang.TIMEOUT", "reserved" ),
+    ( "Billing.CARD_DECLINED", "lowercase" ),
+    ( "billing.", "name" ),
+    ( "billing.1ST", "name" ),
+    ( ".CODE", "namespace segment" ),
+    ( "billing..CODE", "namespace segment" ),
+  ]
+  {
+    let error = CustomCode::new( code ).expect_err( code );
+    assert!( error.to_string().contains( problem ), "'{code}' must be rejected for its {problem}, got: {error}" );
+  }
 }

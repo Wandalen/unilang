@@ -29,4 +29,6 @@ Tests for command registration, lookup, static/dynamic modes, and validation.
 | `unregister.rs` | FR-REG-11: command removal, help-companion cleanup, static-tier immutability |
 | `register_or_replace.rs` | FR-REG-12: explicit replacement, validate-before-remove atomicity |
 | `concurrency.rs` | FR-REG-13: Send + Sync guarantee, shared-pipeline runtime add/remove |
+| `shared_registry.rs` | `SharedCommandRegistry`: snapshots, all-or-nothing updates, no blocking |
+| `scoped_lookup.rs` | Version-requirement lookup, namespace scope, registry clones |
 | `register_typed.rs` | FR-REG-14: typed routines, bind-time schema comparison on both registries |

@@ -1,8 +1,10 @@
 use crate::data::{ CommandDefinition, ErrorData, ErrorCode };
 use crate::error::Error;
 use std::collections::HashMap;
+use std::sync::Arc;
 use super::metrics::PerformanceMetrics;
 use super::traits::{ CommandRoutine, RegistryMode };
+use super::version_requirement::VersionRequirement;
 use super::map::DynamicCommandMap;
 use super::builder::CommandRegistryBuilder;
 
@@ -14,12 +16,19 @@ use super::builder::CommandRegistryBuilder;
 /// while dynamic commands are stored in an optimized `DynamicCommandMap` with
 /// intelligent caching for runtime flexibility and performance.
 ///
+/// Cloning is cheap enough for copy-on-write updates (`SharedCommandRegistry`): definitions
+/// are copied, routines are shared.
+///
+#[ derive( Clone ) ]
 pub struct CommandRegistry
 {
   /// Optimized dynamic command storage with intelligent caching
   pub( super ) dynamic_commands : DynamicCommandMap,
-  /// A map of command names to their executable routines.
-  pub( super ) routines : HashMap< String, CommandRoutine >,
+  /// A map of command names to their executable routines, shared between clones.
+  pub( super ) routines : HashMap< String, Arc< CommandRoutine > >,
+  /// Routines registered with `register_async`; a command has a routine here or in `routines`.
+  #[ cfg( feature = "async" ) ]
+  pub( super ) async_routines : HashMap< String, Arc< super::traits::AsyncCommandRoutine > >,
   /// Opt-in fallback command name for empty-path invocations that carry arguments (FR-REG-10).
   pub( super ) default_command : Option< String >,
   // NOTE: help_conventions_enabled field removed - help is now mandatory for all commands
@@ -29,11 +38,13 @@ impl std::fmt::Debug for CommandRegistry
 {
   fn fmt( &self, f : &mut std::fmt::Formatter< '_ > ) -> std::fmt::Result
   {
-    f.debug_struct( "CommandRegistry" )
+    let mut debug = f.debug_struct( "CommandRegistry" );
+    debug
       .field( "dynamic_commands", &self.dynamic_commands )
-      .field( "routines_count", &self.routines.len() ) // CommandRoutine is Box<dyn Fn>, which doesn't impl Debug
-      .field( "default_command", &self.default_command )
-      .finish()
+      .field( "routines_count", &self.routines.len() ); // CommandRoutine is Box<dyn Fn>, which doesn't impl Debug
+    #[ cfg( feature = "async" ) ]
+    debug.field( "async_routines_count", &self.async_routines.len() );
+    debug.field( "default_command", &self.default_command ).finish()
   }
 }
 
@@ -76,6 +87,8 @@ impl CommandRegistry
     {
       dynamic_commands : DynamicCommandMap::new(RegistryMode::default()),
       routines : HashMap::new(),
+      #[ cfg( feature = "async" ) ]
+      async_routines : HashMap::new(),
       default_command : None,
     };
 
@@ -211,7 +224,7 @@ impl CommandRegistry
       {
         self.dynamic_commands.insert( help_name.clone(), help_command );
         let help_routine = self.create_help_routine( &command );
-        self.routines.insert( help_name, help_routine );
+        self.routines.insert( help_name, Arc::new( help_routine ) );
       }
     }
   }
@@ -267,7 +280,7 @@ impl CommandRegistry
 
     // Register the main command
     self.dynamic_commands.insert( full_name.clone(), command_def.clone() );
-    self.routines.insert( full_name.clone(), routine );
+    self.routines.insert( full_name.clone(), Arc::new( routine ) );
 
     // AUTO HELP GENERATION - Respects auto_help_enabled field
     // Generate help command only if auto_help_enabled is true
@@ -281,7 +294,7 @@ impl CommandRegistry
       if !self.dynamic_commands.contains_key( &help_name )
       {
         self.dynamic_commands.insert( help_name.clone(), help_command );
-        self.routines.insert( help_name, help_routine );
+        self.routines.insert( help_name, Arc::new( help_routine ) );
       }
     }
 
@@ -333,6 +346,39 @@ impl CommandRegistry
   }
 
   ///
+  /// Registers a command with an async routine (feature `async`); otherwise identical to
+  /// `register()` plus a routine.
+  ///
+  /// `Pipeline::process_command_async` awaits the routine on the caller's executor, and the
+  /// sync entry points block on it, so one registration serves both. Cancellation reaches a
+  /// waiting routine through its `ExecutionContext` (`Interpreter::run_async`).
+  ///
+  /// # Errors
+  ///
+  /// Everything `register()` returns.
+  ///
+  /// # Examples
+  ///
+  /// ```rust
+  /// use unilang::data::{ CommandDefinition, Kind, OutputData };
+  /// use unilang::registry::CommandRegistry;
+  ///
+  /// let mut registry = CommandRegistry::new();
+  /// let fetch = CommandDefinition::former().name( ".fetch" ).description( "Fetches" ).output_schema( Kind::String ).end();
+  /// registry.register_async( &fetch, Box::new( | _cmd, _ctx | Box::pin( async { Ok( OutputData::new( "fetched", "text" ) ) } ) ) ).unwrap();
+  ///
+  /// let result = unilang::pipeline::Pipeline::new( registry ).process_command_simple( ".fetch" );
+  /// assert_eq!( result.outputs[ 0 ].content, "fetched" );
+  /// ```
+  #[ cfg( feature = "async" ) ]
+  pub fn register_async( &mut self, command_def : &CommandDefinition, routine : super::traits::AsyncCommandRoutine ) -> Result< (), Error >
+  {
+    self.register( command_def.clone() )?;
+    self.async_routines.insert( command_def.full_name(), Arc::new( routine ) );
+    Ok( () )
+  }
+
+  ///
   /// Removes a dynamically-registered command, returning its definition if it existed.
   ///
   /// This is the method `register()` and `register_with_routine()` already point users at
@@ -354,6 +400,8 @@ impl CommandRegistry
   {
     let removed = self.dynamic_commands.remove( name )?;
     self.routines.remove( name );
+    #[ cfg( feature = "async" ) ]
+    self.async_routines.remove( name );
 
     if removed.auto_help_enabled()
     {
@@ -371,7 +419,78 @@ impl CommandRegistry
   #[ must_use ]
   pub fn routine( &self, command_name : &str ) -> Option< &CommandRoutine >
   {
-    self.routines.get( command_name )
+    self.routines.get( command_name ).map( | routine | &**routine )
+  }
+
+  ///
+  /// Retrieves the async routine for a given command name (feature `async`).
+  ///
+  #[ cfg( feature = "async" ) ]
+  #[ must_use ]
+  pub fn async_routine( &self, command_name : &str ) -> Option< &super::traits::AsyncCommandRoutine >
+  {
+    self.async_routines.get( command_name ).map( | routine | &**routine )
+  }
+
+  ///
+  /// The command registered under `name`, if its version satisfies `requirement` — the
+  /// guard against version skew between a caller and the commands it calls.
+  ///
+  /// # Examples
+  ///
+  /// ```rust
+  /// use unilang::data::{ CommandDefinition, Kind };
+  /// use unilang::registry::{ CommandRegistry, VersionRequirement };
+  ///
+  /// let mut registry = CommandRegistry::new();
+  /// let deploy = CommandDefinition::former().name( ".deploy" ).description( "Deploys" ).output_schema( Kind::String ).end();
+  /// registry.register( deploy.with_version( unilang::data::VersionType::new( "2.1.0" ).unwrap() ) ).unwrap();
+  ///
+  /// let v2 : VersionRequirement = "^2.0".parse().unwrap();
+  /// let v1 : VersionRequirement = "^1.4".parse().unwrap();
+  /// assert!( registry.command_matching( ".deploy", &v2 ).is_some() );
+  /// assert!( registry.command_matching( ".deploy", &v1 ).is_none() );
+  /// ```
+  #[ must_use ]
+  pub fn command_matching( &self, name : &str, requirement : &VersionRequirement ) -> Option< CommandDefinition >
+  {
+    self.command( name ).filter( | command | requirement.matches( command.version().as_str() ) )
+  }
+
+  ///
+  /// Every command whose full name lies under `namespace` (`.video` holds `.video.play` and
+  /// `.video.cut.fast`, not `.videos.list` or `.video` itself), with the help companions of
+  /// those commands, sorted by name.
+  ///
+  #[ must_use ]
+  pub fn commands_in( &self, namespace : &str ) -> Vec< CommandDefinition >
+  {
+    let prefix = format!( "{}.", namespace.trim_end_matches( '.' ) );
+    // A help companion belongs where its command does: `.video.help` is `.video`'s, outside.
+    let mut commands : Vec< ( &String, &CommandDefinition ) > = self.dynamic_commands.iter()
+      .filter( | ( name, _ ) | name.strip_suffix( ".help" ).unwrap_or( name ).starts_with( &prefix ) )
+      .collect();
+    commands.sort_by( | left, right | left.0.cmp( right.0 ) );
+    commands.into_iter().map( | ( _, command ) | command.clone() ).collect()
+  }
+
+  ///
+  /// Removes every command under `namespace` (see `commands_in`) with its routine — what a
+  /// plugin owning that namespace registered — and returns the removed definitions; a help
+  /// companion removed along with its command isn't listed separately.
+  ///
+  pub fn unregister_namespace( &mut self, namespace : &str ) -> Vec< CommandDefinition >
+  {
+    let mut removed = Vec::new();
+    for command in self.commands_in( namespace )
+    {
+      // A help companion may already have gone with its command.
+      if let Some( definition ) = self.unregister( &command.full_name() )
+      {
+        removed.push( definition );
+      }
+    }
+    removed
   }
 
   ///

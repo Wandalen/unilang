@@ -155,7 +155,15 @@ pub mod cmd1_cli_static {
   auto_help_enabled: true,
   category: "",
   show_version_in_help: true,
+  short_desc: "",
+  hidden_from_list: false,
+  priority: 0,
+  group: "",
   output_schema: StaticOutputSchema::new( StaticKind::String ),
+  error_schema: &[],
+  effect: None,
+  surfaces: &[],
+  annotations: &[],
  };
 
   /// Static multiply command definition
@@ -178,7 +186,15 @@ pub mod cmd1_cli_static {
   auto_help_enabled: true,
   category: "",
   show_version_in_help: true,
+  short_desc: "",
+  hidden_from_list: false,
+  priority: 0,
+  group: "",
   output_schema: StaticOutputSchema::new( StaticKind::String ),
+  error_schema: &[],
+  effect: None,
+  surfaces: &[],
+  annotations: &[],
  };
 
   static COMMANDS: &[&StaticCommandDefinition] = &[&ADD_COMMAND, &MULTIPLY_COMMAND];

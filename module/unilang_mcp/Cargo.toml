@@ -1,0 +1,45 @@
+[package]
+name = "unilang_mcp"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+license = "MIT"
+readme = "readme.md"
+authors = [ "Kostiantyn Mysnyk <wandalen@obox.systems>" ]
+categories = [ "command-line-interface", "network-programming" ]
+keywords = [ "mcp", "model-context-protocol", "unilang", "tools", "json-rpc" ]
+description = """
+MCP server for any unilang command registry: tools, schemas and annotations generated from command definitions, over stdio or Streamable HTTP.
+"""
+documentation = "https://docs.rs/unilang_mcp"
+repository = "https://github.com/Wandalen/unilang/tree/master/module/unilang_mcp"
+homepage = "https://github.com/Wandalen/unilang/tree/master/module/unilang_mcp/readme.md"
+
+[features]
+default = [
+  "enabled",
+]
+# Master switch: the server and its stdio transport, on std alone.
+enabled = [ "dep:unilang", "dep:unilang_schema", "dep:serde_json" ]
+# Streamable HTTP transport: an axum router. Calls run, and origins are checked, as
+# unilang_http does it; its axum and tokio set this feature's MSRV.
+http = [ "enabled", "dep:unilang_http", "dep:axum" ]
+full = [
+  "enabled",
+  "http",
+]
+
+[dependencies]
+unilang = { workspace = true, optional = true, features = [ "enabled", "json_parser" ] }
+unilang_schema = { workspace = true, optional = true, features = [ "enabled" ] }
+serde_json = { workspace = true, optional = true }
+unilang_http = { workspace = true, optional = true, features = [ "enabled" ] }
+axum = { workspace = true, optional = true }
+
+[dev-dependencies]
+# Checks generated tool schemas against the draft 2020-12 meta-schema, and results against them.
+jsonschema = { workspace = true }
+# `router`'s example serves on a socket; tests send requests to the router directly.
+axum = { workspace = true, features = [ "tokio", "http1" ] }
+tokio = { workspace = true, features = [ "rt", "rt-multi-thread", "macros", "net", "time" ] }
+tower = { workspace = true, features = [ "util" ] }

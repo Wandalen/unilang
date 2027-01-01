@@ -110,7 +110,15 @@ fn bare_scalar_output_schema_is_preserved()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : SCHEMA,
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -151,7 +159,15 @@ fn record_output_schema_with_fields_is_preserved()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : SCHEMA,
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();
@@ -200,7 +216,15 @@ fn list_of_object_output_schema_with_fields_is_preserved()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : SCHEMA,
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   let dynamic_cmd : CommandDefinition = ( &STATIC_CMD ).into();

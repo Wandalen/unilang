@@ -66,7 +66,15 @@ fn old_yaml_without_category_loads_successfully()
     auto_help_enabled : true,
     category : "", // Build script defaults to "" when YAML lacks category
     show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : StaticOutputSchema::new( StaticKind::String ),
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   // Convert to dynamic - should succeed
@@ -107,7 +115,15 @@ fn old_yaml_produces_same_behavior()
     auto_help_enabled : true,
     category : "", // Old YAML → empty category
     show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : StaticOutputSchema::new( StaticKind::String ),
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   let dynamic_cmd : CommandDefinition = ( &OLD_CMD ).into();
@@ -151,7 +167,15 @@ fn mixed_old_and_new_yaml()
     auto_help_enabled : true,
     category : "",
     show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : StaticOutputSchema::new( StaticKind::String ),
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   // New-style command (has category in YAML)
@@ -175,7 +199,15 @@ fn mixed_old_and_new_yaml()
     auto_help_enabled : true,
     category : "utilities",
     show_version_in_help : true,
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     output_schema : StaticOutputSchema::new( StaticKind::String ),
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 
   // Both should convert successfully
@@ -221,7 +253,15 @@ fn generated_code_backward_compatible()
       auto_help_enabled : true,
       category : "", // Old YAML defaults to empty
       show_version_in_help : true,
+      short_desc : "",
+      hidden_from_list : false,
+      priority : 0,
+      group : "",
       output_schema : StaticOutputSchema::new( StaticKind::String ),
+      error_schema : &[],
+      effect : None,
+      surfaces : &[],
+      annotations : &[],
     },
   };
 

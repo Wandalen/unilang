@@ -276,6 +276,8 @@ pub struct HelpGenerator< 'a >
   registry : & 'a CommandRegistry,
   verbosity : HelpVerbosity,
   display_options : HelpDisplayOptions,
+  /// Lists only commands exposed on this surface, when set.
+  surface : Option< String >,
 }
 
 impl< 'a > HelpGenerator< 'a >
@@ -291,6 +293,7 @@ impl< 'a > HelpGenerator< 'a >
       registry,
       verbosity : HelpVerbosity::default(),
       display_options : HelpDisplayOptions::default().with_env_overrides(),
+      surface : None,
     }
   }
 
@@ -306,6 +309,7 @@ impl< 'a > HelpGenerator< 'a >
       registry,
       verbosity : HelpVerbosity::from_env(),
       display_options : HelpDisplayOptions::default().with_env_overrides(),
+      surface : None,
     }
   }
 
@@ -315,7 +319,17 @@ impl< 'a > HelpGenerator< 'a >
   #[ must_use ]
   pub fn with_verbosity( registry : & 'a CommandRegistry, verbosity : HelpVerbosity ) -> Self
   {
-    Self { registry, verbosity, display_options : HelpDisplayOptions::default().with_env_overrides() }
+    Self { registry, verbosity, display_options : HelpDisplayOptions::default().with_env_overrides(), surface : None }
+  }
+
+  ///
+  /// Lists only the commands exposed on `surface` (`CommandDefinition::is_exposed_on`).
+  ///
+  #[ must_use ]
+  pub fn with_surface( mut self, surface : impl Into< String > ) -> Self
+  {
+    self.surface = Some( surface.into() );
+    self
   }
 
   ///
@@ -439,8 +453,9 @@ impl< 'a > HelpGenerator< 'a >
         // Apply prefix filter if provided
         let matches_prefix = prefix.map_or( true, |p| name.starts_with( p ) );
 
-        // Hide commands marked as hidden_from_list
-        let is_visible = !cmd.hidden_from_list();
+        // Hide commands marked as hidden_from_list, and those not exposed on the surface
+        let is_visible = !cmd.hidden_from_list()
+          && self.surface.as_deref().map_or( true, | surface | cmd.is_exposed_on( surface ) );
 
         matches_prefix && is_visible
       })

@@ -14,10 +14,8 @@ use std::process::Command;
 /// (written to `src/generated.rs`) and has `main_body` as its `main`; returns its stdout.
 ///
 /// The crate depends on this `unilang` by path with `static_registry`, as `tests/validation/`
-/// does, and shares its target directory, so `unilang` is compiled once for all of them. The
-/// workspace's `Cargo.lock`, when there is one, pins the same dependency versions the
-/// workspace builds with. Panics with cargo's output when the crate doesn't build or the
-/// binary fails.
+/// does, and shares its target directory, so `unilang` is compiled once for all of them.
+/// Panics with cargo's output when the crate doesn't build or the binary fails.
 pub fn run( name : &str, generated : &str, main_body : &str ) -> String
 {
   let dir = Path::new( env!( "CARGO_TARGET_TMPDIR" ) ).join( name );
@@ -32,12 +30,6 @@ pub fn run( name : &str, generated : &str, main_body : &str ) -> String
   write( &dir.join( "Cargo.toml" ), &manifest );
   write( &src.join( "generated.rs" ), generated );
   write( &src.join( "main.rs" ), &format!( "include!( \"generated.rs\" );\n\nfn main()\n{{\n{main_body}\n}}\n" ) );
-  let workspace_lock = Path::new( env!( "CARGO_MANIFEST_DIR" ) ).join( "../../Cargo.lock" );
-  if workspace_lock.is_file() && !dir.join( "Cargo.lock" ).exists()
-  {
-    std::fs::copy( &workspace_lock, dir.join( "Cargo.lock" ) )
-      .unwrap_or_else( | error | panic!( "can't copy {}: {error}", workspace_lock.display() ) );
-  }
 
   let output = Command::new( "cargo" )
     .args( [ "run", "--quiet" ] )
@@ -67,6 +59,19 @@ pub fn describe( definition : &unilang::data::CommandDefinition ) -> String
 pub const PRINT_DEFINITION : &str =
   "let definition = ::unilang::data::CommandDefinition::from( command );\n  \
    println!( \"{}\\t{:?}\\t{:?}\", definition.full_name(), definition.arguments(), definition.output_schema() );";
+
+/// Every field of `definition` on one line — its `Debug` form — as the scratch binary prints
+/// it with `PRINT_ALL_FIELDS`, so a field either path forgets shows up as a difference.
+pub fn describe_all( definition : &unilang::data::CommandDefinition ) -> String
+{
+  format!( "{definition:?}" )
+}
+
+/// The `main_body` statement that prints `describe_all()`'s line for a `&'static
+/// StaticCommandDefinition` named `command`.
+pub const PRINT_ALL_FIELDS : &str =
+  "let definition = ::unilang::data::CommandDefinition::from( command );\n  \
+   println!( \"{definition:?}\" );";
 
 fn write( path : &Path, content : &str )
 {

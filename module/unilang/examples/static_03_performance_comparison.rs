@@ -54,7 +54,15 @@ const TEST_COMMAND_0000: StaticCommandDefinition = StaticCommandDefinition
   auto_help_enabled: true,
   category: "",
   show_version_in_help: true,
+  short_desc: "",
+  hidden_from_list: false,
+  priority: 0,
+  group: "",
   output_schema: StaticOutputSchema::new( StaticKind::String ),
+  error_schema: &[],
+  effect: None,
+  surfaces: &[],
+  annotations: &[],
 };
 
 /// Static commands array for performance testing

@@ -9,9 +9,9 @@
 
 The `unilang_meta` crate must provide `#[derive( CommandOutput )]`, implementing `unilang::data::CommandOutput` and `unilang::data::OutputValue` for a struct with named fields, so a `#[command]` function or a `register_typed()` routine can return a record whose declared schema can't drift from its output.
 
-- **Schema:** `Kind::Object` with one `OutputFieldDefinition` per field, in declaration order: the field's name (a raw identifier without its `r#`), its type's `OutputValue::output_kind()`, its doc comment as the description, and optional exactly when the type is `Option<T>`. The struct's doc comment becomes the schema's description.
+- **Schema:** a `Kind::Record` with one `FieldDefinition` per field, in declaration order: the field's name (a raw identifier without its `r#`), its type's `OutputValue::output_kind()`, its doc comment as the description, optional exactly when the type is `Option<T>`, and sensitive when the field carries `#[ output( sensitive ) ]`. The struct's doc comment becomes the schema's description.
 - **Output:** a JSON object with one key per field, in declaration order, with format `"json"`; an absent `Option` field is written as `null`.
-- **Field types:** any `OutputValue` — the scalars `unilang` implements it for, `Option<T>`, `Vec<T>`, and other derived records. A nested record is described as `Object` without fields of its own: `OutputSchema` describes one level.
+- **Field types:** any `OutputValue` — the scalars `unilang` implements it for, `Option<T>`, `Vec<T>`, and other derived records. A nested record is described all the way down; a record that contains itself (a tree) describes its nested occurrences as an undescribed `Object`, since it can't be spelled out by value.
 - **Rejected at compile time:** enums, unions, tuple structs, unit structs, structs with no fields, generic structs, and fields whose type doesn't implement `OutputValue`.
 
 ### Cross-References

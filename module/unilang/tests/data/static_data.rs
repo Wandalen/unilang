@@ -1,4 +1,3 @@
-// BUG-143 task/unilang/bug/143_static_commands_drop_listing_fields.md — no test sets short_desc, hidden_from_list, priority or group before converting
 //!
 //! Tests for the `static_data` module - Static to Dynamic Command Conversion
 //!
@@ -105,7 +104,15 @@ fn test_in2_static_data_type_conversion_accessible()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema::new(StaticKind::String),
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   };
 
   let dynamic_cmd: unilang::data::CommandDefinition = (&STATIC_CMD).into();
@@ -351,7 +358,15 @@ fn test_static_command_definition_with_empty_arrays()
     auto_help_enabled: true,
     category: "",
     show_version_in_help: true,
+    short_desc: "",
+    hidden_from_list: false,
+    priority: 0,
+    group: "",
     output_schema: StaticOutputSchema::new(StaticKind::String),
+    error_schema: &[],
+    effect: None,
+    surfaces: &[],
+    annotations: &[],
   };
 
   let dynamic_cmd: unilang::data::CommandDefinition = (&STATIC_CMD).into();

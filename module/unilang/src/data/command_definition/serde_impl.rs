@@ -6,7 +6,10 @@ use super::super::version_type::VersionType;
 use super::super::command_status::{ CommandStatus, construct_full_command_name };
 use super::super::argument_types::ArgumentDefinition;
 use super::super::output_schema::OutputSchema;
+use super::super::error_schema::ErrorSchema;
+use super::super::command_semantics::{ Effect, check_exposure };
 use super::core::CommandDefinition;
+use std::collections::BTreeMap;
 
 impl serde::Serialize for CommandDefinition
 {
@@ -16,7 +19,7 @@ impl serde::Serialize for CommandDefinition
   {
     use serde::ser::SerializeStruct;
 
-    let mut state = serializer.serialize_struct( "CommandDefinition", 23 )?;
+    let mut state = serializer.serialize_struct( "CommandDefinition", 27 )?;
 
     state.serialize_field( "name", &self.name )?;
     state.serialize_field( "description", &self.description )?;
@@ -41,6 +44,10 @@ impl serde::Serialize for CommandDefinition
     state.serialize_field( "group", &self.group )?;
     state.serialize_field( "show_version_in_help", &self.show_version_in_help )?;
     state.serialize_field( "output_schema", &self.output_schema )?;
+    state.serialize_field( "error_schema", &self.error_schema )?;
+    state.serialize_field( "effect", &self.effect )?;
+    state.serialize_field( "surfaces", &self.surfaces )?;
+    state.serialize_field( "annotations", &self.annotations )?;
 
     state.end()
   }
@@ -82,6 +89,10 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
       Group,
       ShowVersionInHelp,
       OutputSchema,
+      ErrorSchema,
+      Effect,
+      Surfaces,
+      Annotations,
     }
 
     struct CommandDefinitionVisitor;
@@ -123,6 +134,10 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
         let mut group : Option< String > = None;
         let mut show_version_in_help : Option< bool > = None;
         let mut output_schema : Option< Option< OutputSchema > > = None;
+        let mut error_schema : Option< ErrorSchema > = None;
+        let mut effect : Option< Option< Effect > > = None;
+        let mut surfaces : Option< Vec< String > > = None;
+        let mut annotations : Option< BTreeMap< String, String > > = None;
 
         while let Some( key ) = map.next_key()?
         {
@@ -312,6 +327,38 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
               }
               output_schema = Some( map.next_value()? );
             },
+            Field::ErrorSchema =>
+            {
+              if error_schema.is_some()
+              {
+                return Err( de::Error::duplicate_field( "error_schema" ) );
+              }
+              error_schema = Some( map.next_value()? );
+            },
+            Field::Effect =>
+            {
+              if effect.is_some()
+              {
+                return Err( de::Error::duplicate_field( "effect" ) );
+              }
+              effect = Some( map.next_value()? );
+            },
+            Field::Surfaces =>
+            {
+              if surfaces.is_some()
+              {
+                return Err( de::Error::duplicate_field( "surfaces" ) );
+              }
+              surfaces = Some( map.next_value()? );
+            },
+            Field::Annotations =>
+            {
+              if annotations.is_some()
+              {
+                return Err( de::Error::duplicate_field( "annotations" ) );
+              }
+              annotations = Some( map.next_value()? );
+            },
           }
         }
 
@@ -401,6 +448,14 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
         let priority = priority.unwrap_or( 0 );
         let group = group.unwrap_or_default();
         let show_version_in_help = show_version_in_help.unwrap_or( true );
+        let error_schema = error_schema.unwrap_or_default();
+        let effect = effect.flatten();
+        let surfaces = surfaces.unwrap_or_default();
+        let annotations = annotations.unwrap_or_default();
+        check_exposure( surfaces.iter().map( String::as_str ), annotations.keys().map( String::as_str ) ).map_err( | problem | de::Error::custom( format!(
+          "command '{}': {problem}",
+          construct_full_command_name( &namespace, name.as_str() )
+        )))?;
 
         Ok( CommandDefinition
         {
@@ -427,6 +482,10 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
           group,
           show_version_in_help,
           output_schema,
+          error_schema,
+          effect,
+          surfaces,
+          annotations,
         })
       }
     }
@@ -455,6 +514,10 @@ impl< 'de > serde::Deserialize< 'de > for CommandDefinition
       "group",
       "show_version_in_help",
       "output_schema",
+      "error_schema",
+      "effect",
+      "surfaces",
+      "annotations",
     ];
 
     deserializer.deserialize_struct( "CommandDefinition", FIELDS, CommandDefinitionVisitor )

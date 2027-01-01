@@ -4,8 +4,9 @@
 //! ## What This Tests
 //!
 //! `OutputSchema::check_output()`'s rules (FR-SCHEMA-7) — conforming output passes and each
-//! kind of mismatch is reported with the offending field or kind — and the interpreter's
-//! debug-build hook that turns a non-conforming routine into an `InternalError`.
+//! kind of mismatch is reported with the offending field or kind — the interpreter's
+//! debug-build hook that turns a non-conforming routine into an `InternalError`, and
+//! `output_json()`, which reads a conforming output as a JSON value.
 //!
 //! ## Why This Matters
 //!
@@ -21,6 +22,8 @@
 //!   naming the field or kind at fault.
 //! - `interpreter_reports_*` fails: `Interpreter::run()` no longer calls `check_output()` in
 //!   debug builds, or reports the mismatch as something other than `InternalError`.
+//! - `sensitive_*` fails: a mismatch on a `sensitive` schema quotes the content, which then
+//!   reaches logs, terminals, and over MCP or HTTP the client.
 
 use unilang::data::{ CommandDefinition, ErrorCode, FieldDefinition, Kind, OutputData, OutputSchema };
 
@@ -150,6 +153,58 @@ fn record_mismatches_name_the_field()
     let mismatch = schema.check_output( &json( content ) ).expect_err( "mismatch expected" );
     assert!( mismatch.contains( named ), "{content}: message must contain '{named}', got: {mismatch}" );
   }
+}
+
+/// A conforming output reads as the JSON value its kind describes, from either format; a
+/// non-conforming one is refused with `check_output`'s message.
+#[ cfg( feature = "json_parser" ) ]
+#[ test ]
+fn outputs_read_as_json_values_of_their_kind()
+{
+  use serde_json::json;
+
+  let cases =
+  [
+    ( record(), json( r#"{"name":"x","count":2}"# ), json!( { "name" : "x", "count" : 2 } ) ),
+    ( OutputSchema::new( Kind::Integer ), text( " 42\n" ), json!( 42 ) ),
+    ( OutputSchema::new( Kind::Integer ), text( "18446744073709551615" ), json!( u64::MAX ) ),
+    ( OutputSchema::new( Kind::Float ), text( "2.5" ), json!( 2.5 ) ),
+    ( OutputSchema::new( Kind::Boolean ), text( "false\n" ), json!( false ) ),
+    ( choice(), text( " b " ), json!( "b" ) ),
+    ( OutputSchema::new( Kind::String ), text( "kept as is\n" ), json!( "kept as is\n" ) ),
+    ( OutputSchema::new( Kind::JsonString ), text( r#"{"any":[1]}"# ), json!( { "any" : [ 1 ] } ) ),
+    ( OutputSchema::new( Kind::Bytes ), text( "aGk=" ), json!( "aGk=" ) ),
+    ( OutputSchema::new( Kind::Nullable( Box::new( Kind::Integer ) ) ), text( "" ), json!( null ) ),
+    ( OutputSchema::new( Kind::Nullable( Box::new( Kind::Integer ) ) ), text( "5" ), json!( 5 ) ),
+    ( OutputSchema::new( Kind::Union( vec![ Kind::Integer, Kind::Boolean ] ) ), text( "true" ), json!( true ) ),
+  ];
+  for ( schema, output, expected ) in cases
+  {
+    assert_eq!( schema.output_json( &output ), Ok( expected ), "{} / {:?}", schema.kind, output.content );
+  }
+
+  let integer = OutputSchema::new( Kind::Integer );
+  assert_eq!( integer.output_json( &text( "abc" ) ).unwrap_err(), integer.check_output( &text( "abc" ) ).unwrap_err() );
+  assert!( OutputSchema::new( Kind::Float ).output_json( &text( "NaN" ) ).unwrap_err().contains( "no JSON number form" ) );
+}
+
+/// A `sensitive` schema's mismatch names the kind missed, never the content — neither from
+/// `check_output` nor from `output_json` — while one that isn't sensitive says what it found.
+#[ test ]
+fn sensitive_mismatches_withhold_the_content()
+{
+  let secret = text( "sk-live-123" );
+  let sensitive = OutputSchema::new( Kind::Integer ).with_sensitive( true );
+
+  let checked = sensitive.check_output( &secret ).unwrap_err();
+
+  assert!( !checked.contains( "sk-live-123" ) && checked.contains( "kind 'Integer'" ) && checked.contains( "withheld" ), "{checked}" );
+  #[ cfg( feature = "json_parser" ) ]
+  {
+    let read = sensitive.output_json( &secret ).unwrap_err();
+    assert!( !read.contains( "sk-live-123" ) && read.contains( "withheld" ), "{read}" );
+  }
+  assert!( OutputSchema::new( Kind::Integer ).check_output( &secret ).unwrap_err().contains( "sk-live-123" ) );
 }
 
 /// FT-8: in a debug build, a routine whose output contradicts its schema fails with an

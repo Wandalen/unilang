@@ -1,5 +1,3 @@
-// BUG-145 task/unilang/bug/145_aggregated_registry_source_does_not_compile.md — these checks grep the generated text; none compiles it
-// BUG-146 task/unilang/bug/146_aggregator_drops_validation_rules.md — no manifest here declares a validation rule
 //!
 //! # `output_schema` Field Code Generation Tests
 //!

@@ -15,7 +15,12 @@ Core domain types for command definitions, arguments, namespaces, and validated 
 | `command_output.rs` | `CommandOutput`, `OutputValue` — Rust types that carry their schema |
 | `kind.rs` | `Kind`, `FieldDefinition`, and the kind text form's reader and writer |
 | `command_status.rs` | `CommandStatus` enum (active, deprecated, etc.) |
-| `error_types.rs` | Domain-specific error variants for data operations |
+| `command_semantics.rs` | `Effect`, surfaces, and annotations — a command's declared behavior |
+| `error_types.rs` | `ErrorData` — a failure's code, message, details, and cause |
+| `error_code.rs` | `ErrorCode` and the namespaced `CustomCode` |
+| `error_schema.rs` | `ErrorSchema`, `ErrorDefinition` — the failures a command declares |
+| `schema_fingerprint.rs` | `SchemaFingerprint` — stable identity of a schema's shape |
+| `value_conformance.rs` | `Kind::check_value()` and `ErrorSchema::check_error()` |
 | `namespace.rs` | `Namespace` type for command path organization |
 | `command_name.rs` | `CommandName` — validated dot-prefixed command name |
 | `namespace_type.rs` | `NamespaceType` — validated empty-or-dot-prefixed namespace |

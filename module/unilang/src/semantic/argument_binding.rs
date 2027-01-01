@@ -48,7 +48,7 @@ impl SemanticAnalyzer< '_ >
     // Pass 3: Now handle missing arguments (after unknown parameters are checked)
     for arg_def in missing_args
     {
-      Self::handle_missing_argument( arg_def, &mut bound_arguments )?;
+      Self::handle_missing_argument( arg_def, &mut bound_arguments, true )?;
     }
 
     Ok( bound_arguments )
@@ -151,11 +151,15 @@ impl SemanticAnalyzer< '_ >
     Ok( () )
   }
 
-  pub( in super ) fn handle_missing_argument( arg_def : &ArgumentDefinition, bound_arguments : &mut HashMap< String, Value > ) -> Result< (), Error >
+  /// Binds an argument the call left out: its default when optional, else an error —
+  /// `ArgumentInteractiveRequired` for an interactive one when the caller `can_prompt`
+  /// (FR-INTERACTIVE-1), `ArgumentMissing` otherwise, as a structured call has no one to
+  /// prompt (FR-WEBAPI-6, FR-MCP-4).
+  pub( in super ) fn handle_missing_argument( arg_def : &ArgumentDefinition, bound_arguments : &mut HashMap< String, Value >, can_prompt : bool ) -> Result< (), Error >
   {
     if !arg_def.attributes.optional
     {
-      if arg_def.attributes.interactive
+      if arg_def.attributes.interactive && can_prompt
       {
         // Critical REPL Implementation: Interactive Argument Signaling
         // This is the core implementation of FR-INTERACTIVE-1 requirement

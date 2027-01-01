@@ -3,6 +3,9 @@
 use std::marker::PhantomData;
 use super::super::argument_types::ArgumentDefinition;
 use super::super::output_schema::OutputSchema;
+use super::super::error_schema::ErrorSchema;
+use super::super::command_semantics::Effect;
+use std::collections::BTreeMap;
 
 // Type-state markers for compile-time enforcement
 
@@ -106,6 +109,10 @@ pub struct CommandDefinitionBuilder< Name, Description, Namespace, Hint, Status,
   pub( super ) group : String,
   pub( super ) show_version_in_help : bool,
   pub( super ) output_schema : Option< OutputSchema >,
+  pub( super ) error_schema : ErrorSchema,
+  pub( super ) effect : Option< Effect >,
+  pub( super ) surfaces : Vec< String >,
+  pub( super ) annotations : BTreeMap< String, String >,
   _marker : PhantomData< ( Name, Description, Namespace, Hint, Status, Version, Schema ) >,
 }
 
@@ -148,6 +155,10 @@ impl CommandDefinitionBuilder< NotSet, NotSet, NotSet, NotSet, NotSet, NotSet, N
       group : String::new(),
       show_version_in_help : true,
       output_schema : None,
+      error_schema : ErrorSchema::default(),
+      effect : None,
+      surfaces : Vec::new(),
+      annotations : BTreeMap::new(),
       _marker : PhantomData,
     }
   }
@@ -186,6 +197,10 @@ impl< Name, Desc, Ns, Hint, Status, Version, Schema >
       group : self.group,
       show_version_in_help : self.show_version_in_help,
       output_schema : self.output_schema,
+      error_schema : self.error_schema,
+      effect : self.effect,
+      surfaces : self.surfaces,
+      annotations : self.annotations,
       _marker : PhantomData,
     }
   }

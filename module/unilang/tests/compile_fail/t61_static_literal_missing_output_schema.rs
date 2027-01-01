@@ -21,6 +21,14 @@ fn main()
     examples : &[],
     auto_help_enabled : true,
     category : "",
+    short_desc : "",
+    hidden_from_list : false,
+    priority : 0,
+    group : "",
     show_version_in_help : true,
+    error_schema : &[],
+    effect : None,
+    surfaces : &[],
+    annotations : &[],
   };
 }

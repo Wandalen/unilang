@@ -1,0 +1,49 @@
+# Every optional command-level field set to a value other than its default — listing
+# metadata, declared failures, effect, surfaces and annotations. Both generators' output must
+# convert back to exactly the definition the runtime loader reads from this file, field by field.
+- name: ".deploy"
+  namespace: ".ops"
+  description: "Deploys a release"
+  hint: "Deploy a release"
+  status: "experimental"
+  version: "2.3.4"
+  tags: [ release, ops ]
+  aliases: [ ship ]
+  permissions: [ deployer ]
+  idempotent: false
+  deprecation_message: ""
+  http_method_hint: "POST"
+  examples: [ ".ops.deploy target::prod" ]
+  auto_help_enabled: false
+  category: "operations"
+  show_version_in_help: false
+  short_desc: "Deploy"
+  hidden_from_list: true
+  priority: 5
+  group: "release"
+  output_schema:
+    kind: Object
+    description: "The deployment"
+    fields:
+      - { name: id, kind: String, description: "Deployment id" }
+      - { name: token, kind: String, optional: true, sensitive: true }
+  error_schema:
+    - code: ops.TARGET_LOCKED
+      description: "Another deployment holds the target"
+      details: Record(holder:String,since?:DateTime)
+    - code: ops.QUOTA_EXCEEDED
+      description: "The release exceeds the target's quota"
+  effect: destructive
+  surfaces: [ cli, mcp ]
+  annotations:
+    docs.url: "https://example.com/deploy"
+    audit: "high"
+  arguments:
+    - name: target
+      kind: Enum(staging,prod)
+      description: "Where to deploy"
+      hint: ""
+      aliases: []
+      tags: []
+      validation_rules: []
+      attributes: { optional: false, multiple: false, sensitive: false, interactive: false }

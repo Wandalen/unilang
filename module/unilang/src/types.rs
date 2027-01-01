@@ -478,11 +478,18 @@ fn json_type_name( json : &serde_json::Value ) -> &'static str
   }
 }
 
-/// Converts a parsed JSON value to the `Value` of `kind`, recursing through lists, maps,
-/// records, nullables and unions. A JSON string standing for a scalar (a path, a URL, an
-/// enum choice, base64 bytes) is parsed exactly as argument text is.
+/// Converts a parsed JSON value to the `Value` of `kind` — `parse_value`'s counterpart for
+/// structured input — recursing through lists, maps, records, nullables and unions. A JSON
+/// string standing for a scalar (a path, a URL, an enum choice, base64 bytes) is parsed
+/// exactly as argument text is; anything else must already have the kind's JSON shape.
+/// Numbers follow JSON Schema: a whole number written with a fraction (`5.0`) is an
+/// integer, within `i64`'s range.
+///
+/// # Errors
+///
+/// A `TypeError` naming the expected kind and the JSON type found, never the value itself.
 #[ cfg( feature = "json_parser" ) ]
-fn json_to_value( json : &serde_json::Value, kind : &Kind ) -> Result< Value, TypeError >
+pub fn json_to_value( json : &serde_json::Value, kind : &Kind ) -> Result< Value, TypeError >
 {
   use serde_json::Value as Json;
 
@@ -492,7 +499,7 @@ fn json_to_value( json : &serde_json::Value, kind : &Kind ) -> Result< Value, Ty
     ( Kind::Nullable( _ ), Json::Null ) => Ok( Value::Null ),
     ( Kind::Nullable( inner ), _ ) => json_to_value( json, inner ),
     ( Kind::Union( members ), _ ) => members.iter().find_map( | member | json_to_value( json, member ).ok() ).ok_or_else( mismatch ),
-    ( Kind::Integer, Json::Number( number ) ) => number.as_i64().map( Value::Integer ).ok_or_else( mismatch ),
+    ( Kind::Integer, Json::Number( number ) ) => number.as_i64().or_else( || whole_number( number ) ).map( Value::Integer ).ok_or_else( mismatch ),
     ( Kind::Float, Json::Number( number ) ) => number.as_f64().map( Value::Float ).ok_or_else( mismatch ),
     ( Kind::Boolean, Json::Bool( flag ) ) => Ok( Value::Boolean( *flag ) ),
     ( Kind::JsonString, _ ) => Ok( Value::JsonString( json.to_string() ) ),
@@ -509,6 +516,46 @@ fn json_to_value( json : &serde_json::Value, kind : &Kind ) -> Result< Value, Ty
     ( Kind::String | Kind::Path | Kind::File | Kind::Directory | Kind::Url | Kind::DateTime | Kind::Pattern | Kind::Enum( _ ) | Kind::Bytes, Json::String( text ) ) =>
       parse_value( text, kind ),
     _ => Err( mismatch() ),
+  }
+}
+
+/// A whole number written with a fraction (`5.0`) as an integer, if `i64` holds it: JSON
+/// Schema's `integer` takes it, so a client validating against a published schema sends it.
+#[ cfg( feature = "json_parser" ) ]
+fn whole_number( number : &serde_json::Number ) -> Option< i64 >
+{
+  // -2^63 and 2^63: every whole f64 in between converts to i64 exactly.
+  const LOWEST : f64 = -9_223_372_036_854_775_808.0;
+  const BEYOND : f64 = 9_223_372_036_854_775_808.0;
+  number.as_f64()
+    .filter( | float | float.fract() == 0.0 && ( LOWEST..BEYOND ).contains( float ) )
+    .map( | float | float as i64 )
+}
+
+/// Converts a `Value` to JSON — `json_to_value`'s counterpart: converting the result back
+/// with the value's kind gives the same value. Text-shaped values (paths, URLs, date-times,
+/// patterns, enum choices, base64 bytes) become their text form, lists arrays, maps and
+/// records objects, and a JSON string the JSON it holds.
+#[ cfg( feature = "json_parser" ) ]
+#[ must_use ]
+pub fn value_to_json( value : &Value ) -> serde_json::Value
+{
+  use serde_json::Value as Json;
+
+  match value
+  {
+    Value::Integer( number ) => Json::from( *number ),
+    Value::Float( number ) => Json::from( *number ),
+    Value::Boolean( flag ) => Json::Bool( *flag ),
+    Value::List( items ) => Json::Array( items.iter().map( value_to_json ).collect() ),
+    Value::Map( entries ) | Value::Record( entries ) => Json::Object( entries.iter()
+      .map( | ( key, entry ) | ( key.clone(), value_to_json( entry ) ) )
+      .collect() ),
+    Value::JsonString( text ) => serde_json::from_str( text ).unwrap_or_else( | _ | Json::String( text.clone() ) ),
+    Value::Object( json ) => json.clone(),
+    Value::Null => Json::Null,
+    Value::String( _ ) | Value::Enum( _ ) | Value::Path( _ ) | Value::File( _ ) | Value::Directory( _ )
+    | Value::Url( _ ) | Value::DateTime( _ ) | Value::Pattern( _ ) | Value::Bytes( _ ) => Json::String( value.to_string() ),
   }
 }
 
@@ -554,6 +601,8 @@ mod_interface::mod_interface!
   exposed use private::Value;
   exposed use private::TypeError;
   exposed use private::parse_value;
+  #[ cfg( feature = "json_parser" ) ]
+  exposed use private::{ json_to_value, value_to_json };
   
   prelude use private::Value;
   prelude use private::TypeError;

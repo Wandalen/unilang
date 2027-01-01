@@ -5,10 +5,12 @@
 //!
 //! Both code generators — the build script's `generate_static_commands()` (compiled in from
 //! `build/codegen.rs`) and `MultiYamlAggregator::generate_static_registry_source()` — run on
-//! `tests/test_data/build_time/valid/every_argument_shape.yaml`. Their output is compiled in a
-//! scratch crate that depends on this `unilang` (`consumer_crate.rs`); it converts every
-//! generated static command back to a `CommandDefinition` and prints the arguments and output
-//! schema, which must equal what the runtime loader reads from the same file.
+//! two fixtures in `tests/test_data/build_time/valid/`: `every_argument_shape.yaml` (every
+//! argument and schema shape) and `every_command_field.yaml` (every optional command field off
+//! its default). Their output is compiled in a scratch crate that depends on this `unilang`
+//! (`consumer_crate.rs`); it converts every generated static command back to a
+//! `CommandDefinition` and prints it, and that must equal what the runtime loader reads from
+//! the same file — arguments and output schema for the first fixture, every field for the second.
 //!
 //! ## Why This Matters
 //!
@@ -26,23 +28,37 @@
 //!   command, and the `Debug` text shows which argument or schema part differs.
 
 use super::codegen_harness::{ destination, manifest };
-use super::consumer_crate::{ self, describe, PRINT_DEFINITION };
+use super::consumer_crate::{ self, describe, describe_all, PRINT_DEFINITION, PRINT_ALL_FIELDS };
+use unilang::data::CommandDefinition;
 
 const FIXTURE : &str = "valid/every_argument_shape.yaml";
+const EVERY_FIELD : &str = "valid/every_command_field.yaml";
 
-fn fixture_text() -> String
+fn fixture_text( fixture : &str ) -> String
 {
-  let path = std::path::Path::new( env!( "CARGO_MANIFEST_DIR" ) ).join( "tests/test_data/build_time" ).join( FIXTURE );
+  let path = std::path::Path::new( env!( "CARGO_MANIFEST_DIR" ) ).join( "tests/test_data/build_time" ).join( fixture );
   std::fs::read_to_string( &path ).unwrap_or_else( | error | panic!( "can't read {}: {error}", path.display() ) )
 }
 
-/// The runtime loader's reading of the fixture, one `describe()` line per command, sorted.
-fn loader_lines() -> Vec< String >
+/// The runtime loader's reading of `fixture`, one `describe` line per command, sorted.
+fn loader_lines( fixture : &str, describe : fn( &CommandDefinition ) -> String ) -> Vec< String >
 {
-  let commands = unilang::loader::load_command_definitions_from_yaml_str( &fixture_text() ).expect( "the fixture loads at runtime" );
+  let commands = unilang::loader::load_command_definitions_from_yaml_str( &fixture_text( fixture ) ).expect( "the fixture loads at runtime" );
   let mut lines : Vec< String > = commands.iter().map( describe ).collect();
   lines.sort();
   lines
+}
+
+/// The build script's generated source for `fixture`, ready to include in a scratch crate.
+fn build_script_source( fixture : &str ) -> String
+{
+  let dest = destination( fixture );
+  crate::codegen::generate_static_commands( &dest, &manifest( fixture ) );
+  let source = std::fs::read_to_string( &dest ).unwrap_or_else( | error | panic!( "can't read {}: {error}", dest.display() ) );
+  // The build script's output is compiled inside unilang's own package (its examples), where
+  // `phf` — which `phf_map!` and the map's type name — is a direct dependency. Importing
+  // unilang's re-export gives the scratch crate that same `phf`.
+  format!( "use unilang::phf;\n{source}" )
 }
 
 fn sorted_lines( output : &str ) -> Vec< String >
@@ -52,15 +68,15 @@ fn sorted_lines( output : &str ) -> Vec< String >
   lines
 }
 
-/// A `main` printing every command of the generated map `map`.
-fn print_every_command( map : &str ) -> String
+/// A `main` running `print` for every command of the generated map `map`.
+fn print_every_command( map : &str, print : &str ) -> String
 {
-  format!( "  for command in {map}.values()\n  {{\n  let command = *command;\n  {PRINT_DEFINITION}\n  }}" )
+  format!( "  for command in {map}.values()\n  {{\n  let command = *command;\n  {print}\n  }}" )
 }
 
-/// The aggregator's generated source for the fixture.
+/// The aggregator's generated source for `fixture`.
 #[ cfg( feature = "multi_file" ) ]
-fn aggregated_source() -> String
+fn aggregated_source( fixture : &str ) -> String
 {
   use std::collections::HashMap;
   use unilang::multi_yaml::{ AggregationConfig, ConflictResolutionStrategy, ModuleConfig, MultiYamlAggregator, NamespaceIsolation };
@@ -68,7 +84,7 @@ fn aggregated_source() -> String
   let config = AggregationConfig
   {
     base_dir : std::path::PathBuf::from( "." ),
-    modules : vec![ ModuleConfig { name : "shapes".into(), yaml_path : FIXTURE.into(), prefix : None, enabled : true } ],
+    modules : vec![ ModuleConfig { name : "shapes".into(), yaml_path : fixture.into(), prefix : None, enabled : true } ],
     global_prefix : None,
     detect_conflicts : true,
     env_overrides : HashMap::new(),
@@ -78,7 +94,7 @@ fn aggregated_source() -> String
     namespace_isolation : NamespaceIsolation { enabled : true, separator : ".".into(), strict_mode : false },
   };
   let mut aggregator = MultiYamlAggregator::new( config );
-  aggregator.yaml_files_mut().insert( "shapes".into(), fixture_text() );
+  aggregator.yaml_files_mut().insert( "shapes".into(), fixture_text( fixture ) );
   aggregator.process_yaml_files().expect( "the fixture loads in the aggregator" );
   aggregator.generate_static_registry_source()
 }
@@ -117,7 +133,7 @@ fn aggregated_source() -> String
 #[ test ]
 fn aggregator_output_compiles_in_a_user_crate()
 {
-  let output = consumer_crate::run( "aggregated_registry_compiles", &aggregated_source(), &print_every_command( "AGGREGATED_COMMANDS" ) );
+  let output = consumer_crate::run( "aggregated_registry_compiles", &aggregated_source( FIXTURE ), &print_every_command( "AGGREGATED_COMMANDS", PRINT_DEFINITION ) );
 
   let names : Vec< String > = sorted_lines( &output ).iter().map( | line | line.split( '\t' ).next().unwrap_or_default().to_string() ).collect();
   assert_eq!( names, vec![ ".plain".to_string(), ".shapes".to_string() ] );
@@ -156,9 +172,9 @@ fn aggregator_output_compiles_in_a_user_crate()
 #[ test ]
 fn aggregator_output_keeps_every_argument_field()
 {
-  let output = consumer_crate::run( "aggregated_registry_fields", &aggregated_source(), &print_every_command( "AGGREGATED_COMMANDS" ) );
+  let output = consumer_crate::run( "aggregated_registry_fields", &aggregated_source( FIXTURE ), &print_every_command( "AGGREGATED_COMMANDS", PRINT_DEFINITION ) );
 
-  assert_eq!( sorted_lines( &output ), loader_lines() );
+  assert_eq!( sorted_lines( &output ), loader_lines( FIXTURE, describe ) );
 }
 
 /// The build script's output converts back to exactly what the runtime loader reads.
@@ -196,11 +212,57 @@ fn aggregator_output_keeps_every_argument_field()
 #[ test ]
 fn build_script_output_matches_the_runtime_loader()
 {
-  let dest = destination( FIXTURE );
-  crate::codegen::generate_static_commands( &dest, &manifest( FIXTURE ) );
-  let source = std::fs::read_to_string( &dest ).unwrap_or_else( | error | panic!( "can't read {}: {error}", dest.display() ) );
+  let output = consumer_crate::run( "build_script_registry", &build_script_source( FIXTURE ), &print_every_command( "STATIC_COMMANDS", PRINT_DEFINITION ) );
 
-  let output = consumer_crate::run( "build_script_registry", &source, &print_every_command( "STATIC_COMMANDS" ) );
+  assert_eq!( sorted_lines( &output ), loader_lines( FIXTURE, describe ) );
+}
 
-  assert_eq!( sorted_lines( &output ), loader_lines() );
+/// Every command-level field the manifest sets survives the build script's generated source:
+/// listing metadata, declared failures, effect, surfaces and annotations.
+///
+/// ## Root Cause
+///
+/// `StaticCommandDefinition` had no `short_desc`, `hidden_from_list`, `priority` or `group`,
+/// so the build script couldn't write a manifest's values and the static-to-dynamic
+/// conversion substituted `""`, `false`, `0` and `""`.
+///
+/// ## Why Not Caught
+///
+/// Conversion tests built static commands by hand and checked the fields the struct had;
+/// nothing compared a whole generated command with the runtime loader's reading of the same
+/// manifest.
+///
+/// ## Fix Applied
+///
+/// The struct carries the four fields; `build/codegen.rs` reads them with the runtime's types
+/// and defaults (`validation::parse_command_fields`), the aggregator writes them from the
+/// loaded definition, and the conversion copies them.
+///
+/// ## Prevention
+///
+/// This test and `aggregator_output_keeps_every_command_field` compare each generated
+/// command's full `Debug` form with the loader's, on a fixture setting every optional
+/// command field off its default, so a field added to one side only fails them.
+///
+/// ## Pitfall
+///
+/// A hand-maintained static twin of a type needs the struct, every generator and the
+/// conversion updated together; compare whole values, not chosen fields.
+// test_kind: bug_reproducer(BUG-143)
+#[ test ]
+fn build_script_output_keeps_every_command_field()
+{
+  let output = consumer_crate::run( "build_script_every_field", &build_script_source( EVERY_FIELD ), &print_every_command( "STATIC_COMMANDS", PRINT_ALL_FIELDS ) );
+
+  assert_eq!( sorted_lines( &output ), loader_lines( EVERY_FIELD, describe_all ) );
+}
+
+/// The aggregator's twin of `build_script_output_keeps_every_command_field`.
+#[ cfg( feature = "multi_file" ) ]
+#[ test ]
+fn aggregator_output_keeps_every_command_field()
+{
+  let output = consumer_crate::run( "aggregated_every_field", &aggregated_source( EVERY_FIELD ), &print_every_command( "AGGREGATED_COMMANDS", PRINT_ALL_FIELDS ) );
+
+  assert_eq!( sorted_lines( &output ), loader_lines( EVERY_FIELD, describe_all ) );
 }

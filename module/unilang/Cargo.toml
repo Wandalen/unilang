@@ -82,6 +82,7 @@ multi_file = [ "dep:walkdir" ]               # Multi-file auto-discovery (any fo
 full = [
   "enabled",
   "on_unknown_suggest",
+  "async",
   "simd",
   "repl",
   "enhanced_repl",
@@ -150,6 +151,10 @@ enhanced_repl = [ "repl", "dep:rustyline" ]
 
 # Command suggestions when command is unknown
 on_unknown_suggest = [ ]
+
+# Async routines (`register_async`, `process_command_async`). Pulls in no runtime: any
+# executor drives the futures, and sync callers block on them with std alone.
+async = [ "enabled" ]
 
 [dependencies]
 # Core dependencies (gated by `enabled` feature):

@@ -265,7 +265,7 @@ impl CommandRegistry
     // Force-register the global help command bypassing normal validation
     // This is the only exception to the rule that all commands must have help
     self.dynamic_commands.insert( ".help".to_string(), global_help_command );
-    self.routines.insert( ".help".to_string(), global_help_routine );
+    self.routines.insert( ".help".to_string(), std::sync::Arc::new( global_help_routine ) );
   }
 
   ///
