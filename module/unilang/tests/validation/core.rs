@@ -196,6 +196,7 @@ fn test_validate_full_name_core_invalid_no_dot()
 // Full Name Computation
 // ============================================================================
 
+// BUG-149 task/unilang_types/bug/149_compute_full_name_core_diverges_from_registry.md — tests the helper with bare names only
 #[test]
 fn test_compute_full_name_core_empty_namespace()
 {

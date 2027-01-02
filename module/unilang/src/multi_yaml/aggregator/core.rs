@@ -59,6 +59,7 @@ impl MultiYamlAggregator
       let yaml_path = self.config.base_dir.join( &module.yaml_path );
 
       // Try to read the actual file first, fallback to mock data for testing
+      // BUG-148 task/unilang/bug/148_aggregator_invents_yaml_for_missing_file.md — a missing file loads generated sample YAML, and no load error names the module or path
       let yaml_content = if yaml_path.exists()
       {
         fs::read_to_string( &yaml_path )

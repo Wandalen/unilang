@@ -302,13 +302,21 @@ fn test_ft15_hide_version_env_var_suppresses_show_version_flag()
 // Test Matrix (task 113): HelpDisplayOptions wiring to rendering
 //
 
-/// T01: Baseline — default `HelpDisplayOptions`, no suppression active, version present.
+/// The levels whose command pages can show a version line: Standard (2), Detailed (3) and Comprehensive (4).
+const VERSION_LEVELS : [ unilang::help::HelpVerbosity; 3 ] =
+[
+  unilang::help::HelpVerbosity::Standard,
+  unilang::help::HelpVerbosity::Detailed,
+  unilang::help::HelpVerbosity::Comprehensive,
+];
+
+/// T01: Baseline — default `HelpDisplayOptions`, no suppression active, version present at Levels 2, 3 and 4.
 // test_kind: ft_spec(T01)  [task/unilang/113_wire_help_display_options_to_rendering]
 #[ test ]
 fn test_t01_default_display_options_shows_version()
 {
   use unilang::registry::CommandRegistry;
-  use unilang::help::{ HelpGenerator, HelpVerbosity };
+  use unilang::help::HelpGenerator;
 
   let cmd = CommandDefinition::former()
     .name( ".test_t01" )
@@ -320,20 +328,23 @@ fn test_t01_default_display_options_shows_version()
   let mut registry = CommandRegistry::new();
   let _ = registry.register( cmd );
 
-  let help_text = HelpGenerator::with_verbosity( &registry, HelpVerbosity::Standard )
-    .command( ".test_t01" )
-    .expect( "Command should exist" );
+  for level in VERSION_LEVELS
+  {
+    let help_text = HelpGenerator::with_verbosity( &registry, level )
+      .command( ".test_t01" )
+      .expect( "Command should exist" );
 
-  assert!( help_text.contains( "1.2.3" ), "Version must be present with default HelpDisplayOptions" );
+    assert!( help_text.contains( "1.2.3" ), "Version must be present with default HelpDisplayOptions at {level:?}" );
+  }
 }
 
-/// T02: Registry-wide suppression via explicit `HelpDisplayOptions::default().hide_version()`.
+/// T02: Registry-wide suppression via explicit `HelpDisplayOptions::default().hide_version()`, at Levels 2, 3 and 4.
 // test_kind: ft_spec(T02)  [task/unilang/113_wire_help_display_options_to_rendering]
 #[ test ]
 fn test_t02_explicit_hide_version_suppresses_version()
 {
   use unilang::registry::CommandRegistry;
-  use unilang::help::{ HelpGenerator, HelpVerbosity };
+  use unilang::help::HelpGenerator;
 
   let cmd = CommandDefinition::former()
     .name( ".test_t02" )
@@ -345,18 +356,21 @@ fn test_t02_explicit_hide_version_suppresses_version()
   let mut registry = CommandRegistry::new();
   let _ = registry.register( cmd );
 
-  let help_text = HelpGenerator::with_verbosity( &registry, HelpVerbosity::Standard )
-    .with_display_options( HelpDisplayOptions::default().hide_version() )
-    .command( ".test_t02" )
-    .expect( "Command should exist" );
+  for level in VERSION_LEVELS
+  {
+    let help_text = HelpGenerator::with_verbosity( &registry, level )
+      .with_display_options( HelpDisplayOptions::default().hide_version() )
+      .command( ".test_t02" )
+      .expect( "Command should exist" );
 
-  assert!(
-    !help_text.contains( "1.2.3" ),
-    "Version must be absent when HelpDisplayOptions::hide_version() is set explicitly, even though the command's own show_version_in_help() defaults to true"
-  );
+    assert!(
+      !help_text.contains( "1.2.3" ),
+      "Version must be absent at {level:?} when HelpDisplayOptions::hide_version() is set explicitly, even though the command's own show_version_in_help() defaults to true"
+    );
+  }
 }
 
-/// T03: Registry-wide suppression via `UNILANG_HELP_HIDE_VERSION` env var through `HelpGenerator::from_env`.
+/// T03: Registry-wide suppression via `UNILANG_HELP_HIDE_VERSION` env var through `HelpGenerator::from_env`, at Levels 2, 3 and 4.
 // test_kind: ft_spec(T03)  [task/unilang/113_wire_help_display_options_to_rendering]
 #[ test ]
 fn test_t03_env_var_via_from_env_suppresses_version()
@@ -376,15 +390,25 @@ fn test_t03_env_var_via_from_env_suppresses_version()
   let mut registry = CommandRegistry::new();
   let _ = registry.register( cmd );
 
+  // The level is set after construction so the options still come from the environment, whatever UNILANG_HELP_VERBOSITY says.
+  let render_each_level = || -> Vec< String >
+  {
+    VERSION_LEVELS
+      .iter()
+      .map( | level |
+      {
+        let mut generator = HelpGenerator::from_env( &registry );
+        generator.set_verbosity( *level );
+        generator.command( ".test_t03" ).expect( "Command should exist" )
+      })
+      .collect()
+  };
+
   std::env::set_var( "UNILANG_HELP_HIDE_VERSION", "1" );
-  let help_text_hidden = HelpGenerator::from_env( &registry )
-    .command( ".test_t03" )
-    .expect( "Command should exist" );
+  let help_texts_hidden = render_each_level();
 
   std::env::remove_var( "UNILANG_HELP_HIDE_VERSION" );
-  let help_text_shown = HelpGenerator::from_env( &registry )
-    .command( ".test_t03" )
-    .expect( "Command should exist" );
+  let help_texts_shown = render_each_level();
 
   match old_value
   {
@@ -392,8 +416,11 @@ fn test_t03_env_var_via_from_env_suppresses_version()
     None => std::env::remove_var( "UNILANG_HELP_HIDE_VERSION" ),
   }
 
-  assert!( !help_text_hidden.contains( "5.5.5" ), "UNILANG_HELP_HIDE_VERSION=1 must suppress version via HelpGenerator::from_env" );
-  assert!( help_text_shown.contains( "5.5.5" ), "Unsetting UNILANG_HELP_HIDE_VERSION must restore version via HelpGenerator::from_env" );
+  for ( index, level ) in VERSION_LEVELS.iter().enumerate()
+  {
+    assert!( !help_texts_hidden[ index ].contains( "5.5.5" ), "UNILANG_HELP_HIDE_VERSION=1 must suppress version via HelpGenerator::from_env at {level:?}" );
+    assert!( help_texts_shown[ index ].contains( "5.5.5" ), "Unsetting UNILANG_HELP_HIDE_VERSION must restore version via HelpGenerator::from_env at {level:?}" );
+  }
 }
 
 /// T04: Same env var, exercised through the `.command.help` access path (`registry.help_for_command()`).

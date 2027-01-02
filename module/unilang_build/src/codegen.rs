@@ -10,13 +10,13 @@
 //! Adding one means updating all of them, or manifest values are read and never reach run
 //! time — silently:
 //!
-//! 1. the struct (`unilang/src/static_data/mod.rs`);
+//! 1. the struct (`module/unilang/src/static_data/mod.rs`);
 //! 2. `render_command` here, which writes it;
-//! 3. the conversion back to `CommandDefinition` (`unilang/src/static_data/private/conversions.rs`);
-//! 4. unilang's other generator, `MultiYamlAggregator` (`unilang/src/multi_yaml/aggregator/codegen.rs`).
+//! 3. the conversion back to `CommandDefinition` (`module/unilang/src/static_data/private/conversions.rs`);
+//! 4. unilang's other generator, `MultiYamlAggregator` (`module/unilang/src/multi_yaml/aggregator/codegen.rs`).
 //!
 //! BUG-088 was step 2 missing `auto_help_enabled`: every static command lost its `.help`.
-//! unilang's `tests/build/generated_source_round_trip.rs` compiles this output and compares
+//! `module/unilang/tests/build/generated_source_round_trip.rs` compiles this output and compares
 //! each command, field by field, with the runtime loader's reading of the same manifest, so a
 //! field missed in any of the four places fails it.
 //!

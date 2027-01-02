@@ -34,6 +34,7 @@
 //! - Its `tests/discovery.rs` tests which files are found. Discovery takes only names ending
 //!   `.commands.yaml`, `.commands.yml` or `.commands.json`, so it would skip the `multi/`
 //!   fixtures here.
+// BUG-150 task/unilang/bug/150_build_time_tests_never_run_generator.md — the matrix marks seven generator cases tested; these tests never run the generator
 
 use std::path::Path;
 

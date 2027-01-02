@@ -28,6 +28,7 @@
 //! same way, but neither path calls it. The manifest path itself is pinned by
 //! `unilang_types`' `tests/command_manifest.rs` (`name_forms_normalize_alike`) and
 //! by `tests/build/build_runtime_parity.rs`.
+// BUG-149 task/unilang_types/bug/149_compute_full_name_core_diverges_from_registry.md — IN-3's test calls the helper with bare names only
 
 
 use unilang::data::{ ArgumentAttributes, ArgumentDefinition, CommandDefinition, Kind, OutputData };

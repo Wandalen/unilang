@@ -2,6 +2,7 @@
 
 use std::path::{ Path, PathBuf };
 
+// BUG-151 task/unilang/bug/151_doc_citation_check_skips_line_and_test_paths.md — keeps only bare src/ and build/ spans, so line-suffixed and tests/ citations are never resolved
 /// The `src/…` and `build/…` Rust files `line` cites in backticks, as paths from the crate root.
 fn cited_source_paths( line : &str ) -> Vec< &str >
 {

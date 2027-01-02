@@ -528,6 +528,7 @@ serde_yaml_ng = "0.10"
     .stdout( predicate::str::contains( "serde_yaml_ng" ) );
 }
 
+// BUG-147 task/cargo_unilang/bug/147_check_flags_registry_new_as_deprecated.md — expects .check to fail a project using a constructor that isn't deprecated
 #[test]
 fn test_check_detects_deprecated_api()
 {

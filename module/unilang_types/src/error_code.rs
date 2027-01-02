@@ -146,8 +146,10 @@
   /// same text.
   ///
   /// `#[non_exhaustive]`: a `match` on `ErrorCode` outside this crate needs a wildcard arm, so
-  /// adding a built-in code isn't a breaking change. See unilang's
-  /// `tests/api/error_codes.rs::test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible`.
+  /// adding a built-in code isn't a breaking change. See
+  /// `module/unilang/tests/api/error_codes.rs::test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible`,
+  /// and `module/unilang/tests/compile_fail/t65_error_code_match_without_wildcard.rs`, which fails to
+  /// compile without the wildcard.
   #[ derive( Debug, Clone, PartialEq, Eq, Hash ) ]
   #[ non_exhaustive ]
   pub enum ErrorCode

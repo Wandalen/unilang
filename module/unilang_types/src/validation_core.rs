@@ -149,6 +149,7 @@ pub fn validate_full_name_core( full_name : &str ) -> Result< (), String >
   Ok(())
 }
 
+// BUG-149 task/unilang_types/bug/149_compute_full_name_core_diverges_from_registry.md — keeps a dot-prefixed name's dot when joining, unlike construct_full_command_name(), and validate_full_name_core accepts the result
 /// Computes full command name from namespace and name.
 ///
 /// This mirrors the logic in CommandDefinition::full_name() for use in build.rs.

@@ -6,6 +6,8 @@ By default, unilang **ONLY** enables **Approach #2** (Multi-YAML Build-Time Stat
 
 **To use any other approach, you must explicitly enable its feature flag in `Cargo.toml`.**
 
+<!-- BUG-152 task/unilang/bug/152_default_features_enable_opt_in_approaches.md — the default features also enable approaches #1, #3, #8 and #18 -->
+
 This document catalogs **all realistic ways** to define CLI commands in the unilang framework - current implementations, planned features, and practical possibilities.
 
 **Complete YAML/JSON parity**: For every YAML approach, there is an equivalent JSON approach (3 YAML + 3 JSON = 6 core variants).
@@ -145,6 +147,8 @@ Ridiculous/impractical approaches have been excluded (e.g., Windows Registry, HT
 ```
 
 **Performance**: <100ns per command lookup (50x faster than runtime)
+
+<!-- BUG-151 task/unilang/bug/151_doc_citation_check_skips_line_and_test_paths.md — five Code locations entries cite src/registry.rs, which no longer exists -->
 
 **Code locations**:
 - Generator: `module/unilang_build/src/lib.rs` (`generate_static_registry()`), `module/unilang_build/src/codegen.rs`

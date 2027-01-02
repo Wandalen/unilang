@@ -132,6 +132,7 @@ fn test_namespace_isolation_configuration()
   assert!( isolation.strict_mode );
 }
 
+// BUG-148 task/unilang/bug/148_aggregator_invents_yaml_for_missing_file.md — accepts Ok for module files that don't exist
 #[test]
 fn test_yaml_file_loading()
 {

@@ -230,6 +230,8 @@ Based on roadmap.md and invariant/002_non_functional_requirements.md:
 
 ## References
 
+<!-- BUG-151 task/unilang/bug/151_doc_citation_check_skips_line_and_test_paths.md — cites tests/performance/test_performance.rs, which doesn't exist -->
+
 - Performance NFRs: `invariant/002_non_functional_requirements.md` (NFR-PERF-1, NFR-PERF-2, NFR-PERF-3)
 - Benchmark examples: `examples/static_03_performance_comparison.rs`
 - Performance tests: `tests/performance/test_performance.rs`

@@ -5,6 +5,7 @@
 /// Internal namespace.
 mod private
 {
+  // BUG-149 task/unilang_types/bug/149_compute_full_name_core_diverges_from_registry.md — re-exports the diverging full-name helper and the validator that accepts its output
   pub use unilang_types::
   {
     validate_command_name_core,

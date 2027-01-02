@@ -9,6 +9,8 @@
 
 `cargo_unilang` must provide a `.check [path::<dir>]` command that detects common anti-patterns in existing `unilang` projects — a `build.rs` that reads manifests or generates the registry itself instead of calling `unilang_build` (one that calls it is the intended setup), duplicate dependencies already provided transitively by `unilang`, and deprecated API usage — reporting each issue with location and suggested fix, and exiting with code `1` when any issues are found.
 
+<!-- BUG-147 task/cargo_unilang/bug/147_check_flags_registry_new_as_deprecated.md — scope lists deprecated-API usage, which has nothing to detect -->
+
 ### Cross-References
 
 | Type | File | Responsibility |

@@ -6,6 +6,7 @@ use cargo_unilang::checks::{ check_deprecated_api, check_build_rs, check_duplica
 use assert_fs::prelude::*;
 
 // Tests for API checks
+// BUG-147 task/cargo_unilang/bug/147_check_flags_registry_new_as_deprecated.md — pins a method that doesn't exist as the fix and as the passing fixture
 #[test]
 fn test_no_deprecated_api_passes()
 {

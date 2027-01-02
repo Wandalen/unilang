@@ -68,7 +68,7 @@ From a shell, `?` and `??` are glob patterns: bash replaces `?` with the one-cha
 
 **History:** v0.60.0 (2026-08-20) removed the parser-level `?` help operator and made `?` an ordinary value. On 2026-12-31 `?` came back as a semantic-layer shorthand for `help::1`; the grammar still has no help operator (`architecture/003_vision_scope.md` Rule 4).
 
-**Implementation status:** ✅ Implemented in `src/semantic/core.rs` (`is_help_token()`, the bare-token listing) and, for argv, `unilang_parser`'s absorption boundary; covered in `tests/help/detection_matrix.rs`, `tests/help/cli_invocation.rs`, and `unilang_parser`'s `tests/parse_from_argv_boundary_test.rs`.
+**Implementation status:** ✅ Implemented in `src/semantic/core.rs` (`is_help_token()`, the bare-token listing) and, for argv, `unilang_parser`'s absorption boundary; covered in `tests/help/detection_matrix.rs`, `tests/help/cli_invocation.rs`, and `module/unilang_parser/tests/parse_from_argv_boundary_test.rs`.
 
 ### FR-HELP-6 (Automatic Help Command Generation API)
 
@@ -170,7 +170,7 @@ No command **may** declare a parameter, or an alias, named `help` (invariant 009
 
 Only the exact name is reserved: `helper` or `help_text` are ordinary parameter names. The rule lives in `unilang_types`' `reserved_parameter.rs`, which unilang re-exports: `StaticArgumentDefinition`'s constructors, registration, `unilang_meta` and `unilang_build` all call it, so every path reserves the same name, and the build and registration word the rejection identically. Constant evaluation can only panic with a fixed message, which names the reserved name but not the command.
 
-**Implementation status:** ✅ Implemented in `unilang_types` (`reserved_parameter.rs`), `src/static_data/private/argument_types.rs` (the `const` asserts), `src/command_validation.rs` (`validate_reserved_parameters()`), `unilang_build` (the manifest check, `registry_check.rs`), and `unilang_meta`'s `#[command]`; covered in `tests/semantic/command_validation.rs`, `tests/build/help_parameter_build_time.rs`, `tests/compile_fail/t62_static_argument_named_help.rs` and `t63_static_argument_alias_help.rs`, `tests/help/help_parameter.rs` (the static registry routes), and `unilang_meta`'s `tests/ui/31_help_param_fails.rs`.
+**Implementation status:** ✅ Implemented in `unilang_types` (`reserved_parameter.rs`), `src/static_data/private/argument_types.rs` (the `const` asserts), `src/command_validation.rs` (`validate_reserved_parameters()`), `unilang_build` (the manifest check, `registry_check.rs`), and `unilang_meta`'s `#[command]`; covered in `tests/semantic/command_validation.rs`, `tests/build/help_parameter_build_time.rs`, `tests/compile_fail/t62_static_argument_named_help.rs` and `t63_static_argument_alias_help.rs`, `tests/help/help_parameter.rs` (the static registry routes), and `module/unilang_meta/tests/ui/31_help_param_fails.rs`.
 
 ### Analyses
 

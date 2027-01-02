@@ -36,7 +36,7 @@ This is one string, read by `Kind::from_str`, written by `Kind`'s `Display` — 
 
 Both code generators — `unilang_build` and the multi-YAML aggregator — write a kind into generated source through one renderer, `Kind::static_expr()`, so a kind is generated one way whichever path generates it.
 
-Pinned by `unilang_types`' `tests/kind_text_round_trip.rs`: every composite form, nested, with explicit, skipped and escaped slots, is written back as exactly the text it was read from, survives JSON and YAML, and malformed text fails naming the problem.
+Pinned by `module/unilang_types/tests/kind_text_round_trip.rs`: every composite form, nested, with explicit, skipped and escaped slots, is written back as exactly the text it was read from, survives JSON and YAML, and malformed text fails naming the problem.
 
 ### Violation Consequences
 

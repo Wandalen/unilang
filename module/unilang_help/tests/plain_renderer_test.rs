@@ -204,6 +204,7 @@ fn hide_version_option()
   assert!( !page.contains( "(v1.2.0)" ) );
 }
 
+// BUG-155 task/unilang_help/bug/155_hide_status_hides_version_at_level_4.md — checks hide_status() at Standard only; no case checks that the version survives it at Comprehensive
 /// P2.2: `hide_status` removes the Status line.
 #[ test ]
 fn hide_status_option()

@@ -4,6 +4,7 @@
 //! - Universal help via `.` and `.help`
 //! - Command-specific help via `.command.help`
 
+// BUG-147 task/cargo_unilang/bug/147_check_flags_registry_new_as_deprecated.md — the general help (and check_help's item 3) repeat the check's deprecated-API issue and fix
 /// General help text (for `.` and `.help`)
 pub fn general_help() -> String
 {

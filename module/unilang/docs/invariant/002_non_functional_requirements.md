@@ -109,6 +109,8 @@ The framework implements an **opinionated defaults strategy** where only **Appro
 
 To use any approach other than #2, integrators **must** explicitly enable the corresponding feature flag.
 
+<!-- BUG-152 task/unilang/bug/152_default_features_enable_opt_in_approaches.md — the default features also enable approaches #1, #3, #8 and #18 -->
+
 #### Feature Architecture
 
 The framework uses a two-tier feature architecture:

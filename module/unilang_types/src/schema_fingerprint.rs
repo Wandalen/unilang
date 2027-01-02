@@ -4,7 +4,7 @@
 //! Each schema has one canonical byte encoding, hashed with FNV-1a. What the encoding includes
 //! is what a fingerprint promises; what it leaves out (descriptions, record field order) can
 //! change without changing the fingerprint. The encoding is part of the contract — changing it
-//! changes every fingerprint — so unilang's `tests/data/schema_fingerprint.rs` pins known values.
+//! changes every fingerprint — so `module/unilang/tests/data/schema_fingerprint.rs` pins known values.
 
 use crate::error_schema::ErrorSchema;
 use crate::kind::Kind;

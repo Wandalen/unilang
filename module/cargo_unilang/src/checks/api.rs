@@ -27,6 +27,7 @@ pub fn check_deprecated_api( project_path : &Path ) -> CheckResult
     };
 
     // Check for deprecated API
+    // BUG-147 task/cargo_unilang/bug/147_check_flags_registry_new_as_deprecated.md — flags a constructor that isn't deprecated and prescribes a replacement that doesn't exist
     if content.contains( "CommandRegistry::new()" )
     {
       let relative_path = entry.path()

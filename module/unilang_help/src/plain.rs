@@ -362,6 +362,7 @@ impl PlainRenderer
         writeln!( &mut help, "\n  Status: {}", data.status ).unwrap();
       }
     }
+    // BUG-155 task/unilang_help/bug/155_hide_status_hides_version_at_level_4.md — the status line above is this level's only version output, so hide_status() hides the version too
     if !data.aliases.is_empty() && self.options.show_aliases
     {
       writeln!( &mut help, "  Aliases: {}", data.aliases.join( ", " ) ).unwrap();
