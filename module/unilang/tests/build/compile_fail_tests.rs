@@ -24,6 +24,7 @@
 //! - Core source: `src/data/command_definition/core.rs`
 //! - Static source: `src/static_data/mod.rs`, `src/static_data/private/argument_types.rs`
 
+// BUG-156 task/unilang/bug/156_spec_mirrors_describe_nonexistent_api.md — the module doc and the type-state test's doc don't name everything the runner runs
 /// T40/T50/T60/T61: Type-state builder, private field, and mandatory output schema
 /// compile-fail verification.
 ///

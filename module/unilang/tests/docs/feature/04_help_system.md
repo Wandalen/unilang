@@ -19,6 +19,8 @@
 - **When:** `help_command(&registry, ".greet")` is called
 - **Then:** Output contains both `"name"` and `"The recipient's name"` in the help text
 
+<!-- BUG-156 task/unilang/bug/156_spec_mirrors_describe_nonexistent_api.md — the cases call pipeline.run(), which Pipeline doesn't have -->
+
 ### FT-3: bare `??` alone produces command list output
 
 - **Given:** A `Pipeline` with a registry containing `.foo`

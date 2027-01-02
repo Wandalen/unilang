@@ -42,7 +42,7 @@ Integrators interact with error codes in two ways:
 | `DeadlineExceeded` | `UNILANG_DEADLINE_EXCEEDED` | The execution context's deadline passed before the command ran |
 | `Custom(CustomCode)` | The namespaced code itself, e.g. `billing.CARD_DECLINED` | A routine reports a domain-specific failure; build one with `ErrorCode::custom( "billing.CARD_DECLINED" )`, which rejects bare text and the reserved `unilang` namespace |
 
-`ErrorCode::BUILTIN` lists every built-in variant, in the order above.
+`ErrorCode::BUILTIN` lists every built-in variant, in the order `ErrorCode` declares them.
 
 ### Error Handling
 
@@ -69,10 +69,12 @@ The recommended pattern for handling interactive arguments in a REPL loop is to 
 
 The `HelpRequested` code is an internal pipeline signal. Integrators using `Pipeline::process_command` receive successful `OutputData` containing formatted help text when help is requested — no special error handling is required at the integrator level.
 
+<!-- BUG-156 task/unilang/bug/156_spec_mirrors_describe_nonexistent_api.md — the first guarantee calls every built-in string UNILANG_*, though HelpRequested's is HELP_REQUESTED -->
+
 ### Compatibility Guarantees
 
 - Existing `ErrorCode` variants and their `UNILANG_*` string representations are stable after v1.0 and will not be renamed or removed
-- `ErrorCode` is `#[non_exhaustive]` — new named variants may be added in minor releases, and the compiler *requires* a wildcard (`_`) arm in any match written outside this crate, not merely recommends one
+- `ErrorCode` is `#[non_exhaustive]` — new named variants may be added in minor releases, and the compiler *requires* a wildcard (`_`) arm in any match written outside `unilang_types`, where it's defined (`unilang`'s own matches included), not merely recommends one
 - `Custom(CustomCode)` lets integrators carry a domain-specific code without waiting for a new named variant. Custom codes are namespaced and built-in codes never contain a `.`, so the two spaces can't collide: `as_str()` then `parse()` gives back the same code for every code, and a new built-in code can never take over a custom one. `FromStr` returns `Err(CustomCodeError)` for bare text that names no built-in code
 - The `InternalError` string representation (`UNILANG_INTERNAL_ERROR`) is stable; its message field is not guaranteed stable
 - The `ErrorCode` enum implements `Display`, `FromStr`, `Debug`, `Clone`, `PartialEq`, `Eq`, `Hash`, and serde `Serialize`/`Deserialize` (as its text form)

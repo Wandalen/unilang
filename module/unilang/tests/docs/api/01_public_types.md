@@ -13,6 +13,8 @@
 - **When:** The code is compiled
 - **Then:** Compilation fails with a type error from the type-state builder; the error message references the missing `name` field
 
+<!-- BUG-156 task/unilang/bug/156_spec_mirrors_describe_nonexistent_api.md — a case calls pipeline.run(), which Pipeline doesn't have -->
+
 ### AP-2: Full Pipeline round-trip returns VerifiedCommand with correct arguments
 
 - **Given:** A `Pipeline` with `.echo` registered; `echo` has one `String` argument `"msg"` and input `".echo msg::hello"`

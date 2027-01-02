@@ -4,8 +4,10 @@
 
 - **Purpose:** Verify the public error code taxonomy defined in `docs/api/002_error_codes.md` — typed variants, string representations, and stability guarantees
 - **Responsibility:** Test cases confirming that each `ErrorCode` variant is produced under its documented condition, that string representations match the catalog, and that the enum derives are present
-- **In Scope:** `CommandNotFound`, `ArgumentMissing`, `ArgumentTypeMismatch`, `TooManyArguments`, `UnknownParameter`, `ValidationRuleFailed`, `ArgumentInteractiveRequired`, `CommandAlreadyExists`, `CommandNotImplemented`, `TypeMismatch`, `HelpRequested` (pipeline converts to output), `InternalError`, `ParseError`, `Cancelled`, `DeadlineExceeded`, `Custom` (integrator-defined, namespaced domain codes); string form stability; non-exhaustive forward-compatibility; `ErrorCode` derives (`Display`, `Debug`, `Clone`, `PartialEq`, `Eq`)
+- **In Scope:** `CommandNotFound`, `ArgumentMissing`, `ArgumentTypeMismatch`, `TooManyArguments`, `UnknownParameter`, `ValidationRuleFailed`, `ArgumentInteractiveRequired`, `CommandAlreadyExists`, `CommandNotImplemented`, `TypeMismatch`, `HelpRequested` (pipeline converts to output), `InternalError`, `ParseError`, `Cancelled`, `DeadlineExceeded`, `Custom` (integrator-defined, namespaced domain codes); string form stability; non-exhaustive forward-compatibility; `ErrorCode`'s `Debug`, `Clone`, `PartialEq` and `Eq` derives and its hand-written `Display`
 - **Out of Scope:** Error logging or tracing configuration; panic recovery; internal error wrapping mechanics; behavioral feature tests (covered in `feature/`)
+
+<!-- BUG-156 task/unilang/bug/156_spec_mirrors_describe_nonexistent_api.md — AP-1–13 name calls, kinds and fixtures their tests don't have -->
 
 ### AP-1: CommandNotFound is returned for an unregistered command path
 
@@ -99,12 +101,12 @@
 
 ### AP-16: Non-exhaustive matching on ErrorCode remains forward-compatible with a wildcard arm
 
-- **Given:** Integrator code that matches on `ErrorCode` using explicit arms for all 15 named variants (`ErrorCode::BUILTIN`, in order) plus a trailing `_ => ErrorCode::InternalError` wildcard arm
+- **Given:** Integrator code that matches on `ErrorCode` using explicit arms for all 15 named variants (`ErrorCode::BUILTIN`, in order), each returning `Some` of its own variant, plus a trailing `_ => None` wildcard arm
 - **When:** The match expression is evaluated against each of the 15 named variants, and separately against a `Custom` code (`ErrorCode::custom( "integrator.SOME_CODE" )`)
-- **Then:** Each of the 15 named variants is matched by its own explicit arm, never the wildcard; the `Custom` value — carrying arbitrary runtime data no fixed arm can match — is matched by the wildcard. `ErrorCode` is `#[non_exhaustive]`, so integrator code in a different crate must include a wildcard to compile at all — a match naming every variant, `Custom` included, but no wildcard fails with E0004 (`tests/compile_fail/t65_error_code_match_without_wildcard.rs`); this is no longer a forward-looking guarantee about hypothetical future variants — `Custom` makes the wildcard genuinely reachable today.
+- **Then:** Each of the 15 named variants is matched by its own explicit arm, never the wildcard, and gives `Some` of itself — `None`, the wildcard's value, would mean its arm is missing; the `Custom` value — carrying arbitrary runtime data no fixed arm can match — is matched by the wildcard and gives `None`. `ErrorCode` is `#[non_exhaustive]`, so integrator code in a different crate must include a wildcard to compile at all — a match naming every variant, `Custom` included, but no wildcard fails with E0004 (`tests/compile_fail/t65_error_code_match_without_wildcard.rs`); this is no longer a forward-looking guarantee about hypothetical future variants — `Custom` makes the wildcard genuinely reachable today.
 
 ### AP-17: A namespaced Custom code round-trips, and FromStr rejects bare text naming no built-in code
 
 - **Given:** A namespaced code (`"myapp.MY_DOMAIN_CODE"`) and bare text naming no built-in code (`"MY_DOMAIN_CODE"`)
 - **When:** `ErrorCode::custom()` is called on the namespaced code and its `as_str()` parsed back, and separately the bare text is parsed with `parse::<ErrorCode>()`
-- **Then:** the custom code's `as_str()` echoes it and parses back to the same code, and a built-in spelling (`UNILANG_COMMAND_NOT_FOUND`) still parses to its named variant; the bare text is rejected with a `CustomCodeError` naming it and saying a namespace is missing — `FromStr` never guesses a custom code, so a built-in code added later can't change what existing text means (BUG-140)
+- **Then:** the custom code's `as_str()` echoes it and parses back to the same code, and a built-in spelling (`UNILANG_COMMAND_NOT_FOUND`) still parses to its named variant; the bare text is rejected with a `CustomCodeError` whose `code` is the text and whose `reason` is the missing-namespace one, `a custom code needs a namespace, e.g. 'myapp.MY_DOMAIN_CODE'` — `FromStr` never guesses a custom code, so a built-in code added later can't change what existing text means (BUG-140)

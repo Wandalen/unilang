@@ -37,6 +37,8 @@
 - **When:** The semantic analyzer processes the input
 - **Then:** The positional argument receives `Value::String("hello")` without requiring `name::value` syntax
 
+<!-- BUG-156 task/unilang/bug/156_spec_mirrors_describe_nonexistent_api.md — three cases declare Kind::I32 or Kind::I64, which Kind doesn't have -->
+
 ### FT-6: Type coercion — integer token parsed into Kind::I64 value
 
 - **Given:** A command `.cmd` with argument `"count"` of type `Kind::I64` and input `[".cmd", "count::42"]`

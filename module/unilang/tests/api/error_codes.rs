@@ -584,6 +584,7 @@ fn test_ap12_internal_error_for_unexpected_failure()
   }
 }
 
+// BUG-156 task/unilang/bug/156_spec_mirrors_describe_nonexistent_api.md — AP-13 accepts ArgumentTypeMismatch too, so it passes without TypeMismatch
 /// AP-13: `TypeMismatch` is returned for internal type conversion error.
 ///
 /// Triggering a type conversion failure (e.g., `TypeError`) must produce
@@ -683,10 +684,11 @@ fn test_ap15_error_code_derives_debug_for_diagnostic_formatting()
 /// AP-16: Non-exhaustive matching on `ErrorCode` remains forward-compatible with a wildcard arm.
 ///
 /// Integrator code matching on `ErrorCode` with explicit arms for every built-in variant
-/// (`ErrorCode::BUILTIN`, 15 today) plus a trailing `_ => ErrorCode::InternalError` wildcard must
-/// compile, each built-in variant must be matched by its own explicit arm (never the wildcard),
-/// and `Custom` values — which carry arbitrary runtime data and so cannot be matched by a fixed
-/// explicit arm — must route through the wildcard.
+/// (`ErrorCode::BUILTIN`, 15 today) plus a trailing wildcard must compile, each built-in variant
+/// must be matched by its own explicit arm (never the wildcard), and `Custom` values — which carry
+/// arbitrary runtime data and so cannot be matched by a fixed explicit arm — must route through the
+/// wildcard. Each explicit arm returns `Some` of its own variant and the wildcard `None`, a value no
+/// explicit arm returns, so a dropped arm fails the test instead of passing through the wildcard.
 ///
 /// # Implementation Note
 ///
@@ -705,26 +707,26 @@ fn test_ap15_error_code_derives_debug_for_diagnostic_formatting()
 #[ test ]
 fn test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible()
 {
-  fn classify( code : &ErrorCode ) -> ErrorCode
+  fn classify( code : &ErrorCode ) -> Option< ErrorCode >
   {
     match code
     {
-      ErrorCode::CommandNotFound => ErrorCode::CommandNotFound,
-      ErrorCode::ArgumentMissing => ErrorCode::ArgumentMissing,
-      ErrorCode::ArgumentTypeMismatch => ErrorCode::ArgumentTypeMismatch,
-      ErrorCode::ArgumentInteractiveRequired => ErrorCode::ArgumentInteractiveRequired,
-      ErrorCode::ValidationRuleFailed => ErrorCode::ValidationRuleFailed,
-      ErrorCode::TooManyArguments => ErrorCode::TooManyArguments,
-      ErrorCode::UnknownParameter => ErrorCode::UnknownParameter,
-      ErrorCode::CommandAlreadyExists => ErrorCode::CommandAlreadyExists,
-      ErrorCode::CommandNotImplemented => ErrorCode::CommandNotImplemented,
-      ErrorCode::TypeMismatch => ErrorCode::TypeMismatch,
-      ErrorCode::InternalError => ErrorCode::InternalError,
-      ErrorCode::HelpRequested => ErrorCode::HelpRequested,
-      ErrorCode::ParseError => ErrorCode::ParseError,
-      ErrorCode::Cancelled => ErrorCode::Cancelled,
-      ErrorCode::DeadlineExceeded => ErrorCode::DeadlineExceeded,
-      _ => ErrorCode::InternalError,
+      ErrorCode::CommandNotFound => Some( ErrorCode::CommandNotFound ),
+      ErrorCode::ArgumentMissing => Some( ErrorCode::ArgumentMissing ),
+      ErrorCode::ArgumentTypeMismatch => Some( ErrorCode::ArgumentTypeMismatch ),
+      ErrorCode::ArgumentInteractiveRequired => Some( ErrorCode::ArgumentInteractiveRequired ),
+      ErrorCode::ValidationRuleFailed => Some( ErrorCode::ValidationRuleFailed ),
+      ErrorCode::TooManyArguments => Some( ErrorCode::TooManyArguments ),
+      ErrorCode::UnknownParameter => Some( ErrorCode::UnknownParameter ),
+      ErrorCode::CommandAlreadyExists => Some( ErrorCode::CommandAlreadyExists ),
+      ErrorCode::CommandNotImplemented => Some( ErrorCode::CommandNotImplemented ),
+      ErrorCode::TypeMismatch => Some( ErrorCode::TypeMismatch ),
+      ErrorCode::InternalError => Some( ErrorCode::InternalError ),
+      ErrorCode::HelpRequested => Some( ErrorCode::HelpRequested ),
+      ErrorCode::ParseError => Some( ErrorCode::ParseError ),
+      ErrorCode::Cancelled => Some( ErrorCode::Cancelled ),
+      ErrorCode::DeadlineExceeded => Some( ErrorCode::DeadlineExceeded ),
+      _ => None,
     }
   }
 
@@ -753,14 +755,14 @@ fn test_ap16_non_exhaustive_match_with_wildcard_arm_is_forward_compatible()
   {
     let result = classify( variant );
     assert_eq!(
-      &result, variant,
+      result, Some( variant.clone() ),
       "Each named variant must be matched by its own explicit arm, not the wildcard; got: {:?}", result
     );
   }
 
   let custom = ErrorCode::custom( "integrator.SOME_CODE" ).unwrap();
   assert_eq!(
-    classify( &custom ), ErrorCode::InternalError,
+    classify( &custom ), None,
     "Custom carries runtime data no fixed arm can match, so it must route through the wildcard"
   );
 }
@@ -780,7 +782,7 @@ fn test_ap17_custom_round_trips_and_from_str_rejects_bare_unknown_codes()
 
   let error = "MY_DOMAIN_CODE".parse::< ErrorCode >().expect_err( "bare text naming no built-in code must be rejected" );
   assert_eq!( error.code, "MY_DOMAIN_CODE" );
-  assert!( error.reason.contains( "namespace" ), "the rejection must say a namespace is missing, got: {error}" );
+  assert_eq!( error.reason, "a custom code needs a namespace, e.g. 'myapp.MY_DOMAIN_CODE'", "the rejection must say a namespace is missing" );
 }
 
 /// Every code — built-in or custom — survives a print/parse round trip, and no custom code can

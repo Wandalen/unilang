@@ -79,6 +79,8 @@
 - **When:** `register_with_routine(&mut registry, definition_for(".dynamic.cmd"))` is called, then both `".db.migrate"` and `".dynamic.cmd"` are queried
 - **Then:** Both lookups succeed; static commands from the builder coexist with dynamically registered commands
 
+<!-- BUG-156 task/unilang/bug/156_spec_mirrors_describe_nonexistent_api.md — a case declares Kind::I32 or Kind::I64, which Kind doesn't have -->
+
 ### FT-13: Declarative JSON loading produces valid CommandDefinition
 
 - **Given:** A JSON string defining command `.calc` with one `I64` argument `"value"` and description `"Calculate"`

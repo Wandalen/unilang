@@ -7,6 +7,8 @@
 - **In Scope:** Minimum Implicit Magic (no hidden registrations), Fail-Fast (first stage rejects bad input), Make Illegal States Unrepresentable (type-state builder, three-layer defense), Consistent Help Access (`??`/`.cmd.help` identity), Single Source of Truth (no duplicate definitions), Explicit Dependencies (required argument rejection), Explicit Command Naming (dot-prefix enforcement), Opt-In Default Command (empty-path routing stays bounded: opt-in only, never overrides an explicit path, never bypasses validation)
 - **Out of Scope:** NFR thresholds (invariant 002); specific FR behaviors (feature specs)
 
+<!-- BUG-156 task/unilang/bug/156_spec_mirrors_describe_nonexistent_api.md — a case calls pipeline.run(), which Pipeline doesn't have -->
+
 ### IN-1: Fail-Fast — malformed command string rejected at Parse stage, not Interpret stage
 
 - **Given:** A `Pipeline` and input `"@invalid!command"` (unparseable token)
