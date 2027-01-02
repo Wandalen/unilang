@@ -1,7 +1,7 @@
 # Unilang Crate/Framework Implementation Roadmap
 
 ### Current Status (as of 2027_01_01)
-Phases 1–5, 7, and 9 are complete. Phase 6 (Performance Hardening) has 3 of 4 milestones done; the final benchmark audit (M6.4) is not started. Phase 8 (Web API, MCP & Query Modalities) is in progress: the modality design (M8.1), `OutputSchema` (M8.2a), its mandatory, typed enforcement (M8.2c), the JSON Schema crate `unilang_schema` (M8.2b), the MCP server `unilang_mcp` and its example (M8.5, M8.6), and the REST API `unilang_http` and its example (M8.4) are done; OpenAPI document generation (M8.3) is in progress, and the query crate (M8.7, M8.8) is not started. `OutputSchema` and the universal `help` parameter (invariant 009) are on `master` but not in the published `0.60.0` crate — see the Unreleased section of `changelog.md`.
+Phases 1–5, 7, and 9 are complete. Phase 6 (Performance Hardening) has 3 of 4 milestones done; the final benchmark audit (M6.4) is not started. Phase 8 (Web API, MCP & Query Modalities) is in progress: the modality design (M8.1), `OutputSchema` (M8.2a), its mandatory, typed enforcement (M8.2c), the JSON Schema crate `unilang_schema` (M8.2b), the MCP server `unilang_mcp` and its example (M8.5, M8.6), and the REST API `unilang_http` and its example (M8.4) are done; OpenAPI document generation (M8.3) is in progress, and the query crate and its example (M8.7, M8.8) are not started. `OutputSchema` and the universal `help` parameter (invariant 009) are on `master` but not in the published `0.60.0` crate — see the Unreleased section of `changelog.md`.
 
 **Legend:**
 *   ⚫ : Not Started
